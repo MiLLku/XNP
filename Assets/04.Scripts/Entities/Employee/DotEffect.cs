@@ -67,7 +67,8 @@ public class DotEffect : UnityEngine.MonoBehaviour
 
     private void Update()
     {
-        if (_employee == null || _employee.State == EmployeeState.Dead)
+        // 쓰러지면 지속 피해도 끝난다 — 프레임마다 들어오는 피해가 쓰러짐 사망 판정(20%)을 프레임마다 굴리지 않도록
+        if (_employee == null || _employee.IsIncapacitated)
         {
             Destroy(this);
             return;
