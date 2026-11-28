@@ -244,7 +244,7 @@ public class EnemyNavigator : MonoBehaviour
             // 들어온 직원이 없으면 자리로 — 2칸 넘게 벗어났을 때만
             if (Vector2.Distance(transform.position, GuardAnchor.Value) > 2f)
             {
-                var p = _walkFinder.FindPath(foot, FootOf(GuardAnchor.Value));
+                var p = _walkFinder.FindPath(foot, FootOf(GuardAnchor.Value), null, logFailure: false);
                 if (p != null) _path.AddRange(p);
             }
             return;
@@ -263,7 +263,7 @@ public class EnemyNavigator : MonoBehaviour
                 if (Vector2.Distance(transform.position, e.transform.position) > SABOTAGE_ENGAGE_RADIUS) break; // 가까운 순
                 var ef = FootOf(e.transform.position);
                 if (reach != null && !reach.IsReachable(foot, ef)) continue;
-                var p = _walkFinder.FindPath(foot, ef);
+                var p = _walkFinder.FindPath(foot, ef, null, logFailure: false);
                 if (p == null) continue;
                 TargetEmployee = e;
                 _path.AddRange(p);
@@ -277,7 +277,7 @@ public class EnemyNavigator : MonoBehaviour
         {
             var ef = FootOf(e.transform.position);
             if (reach != null && !reach.IsReachable(foot, ef)) continue;
-            var p = _walkFinder.FindPath(foot, ef);
+            var p = _walkFinder.FindPath(foot, ef, null, logFailure: false);
             if (p == null) continue;
             TargetEmployee = e;
             _path.AddRange(p);
@@ -290,7 +290,7 @@ public class EnemyNavigator : MonoBehaviour
         for (int i = 0; finder != null && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
         {
             var e = staff[i];
-            var p = finder.FindPath(foot, FootOf(e.transform.position));
+            var p = finder.FindPath(foot, FootOf(e.transform.position), null, logFailure: false);
             if (p == null) continue;
             TargetEmployee = e;
             _path.AddRange(p);
@@ -308,7 +308,7 @@ public class EnemyNavigator : MonoBehaviour
             if (d >= bestD) continue;
             var bf = FootOf(b.transform.position);
             if (reach != null && !reach.IsReachable(foot, bf) && !reach.IsReachable(foot, bf + Vector2Int.up)) continue;
-            var p = _walkFinder.FindPath(foot, bf);
+            var p = _walkFinder.FindPath(foot, bf, null, logFailure: false);
             if (p == null) continue;
             best = b; bestD = d; bestPath = p;
         }
@@ -318,7 +318,7 @@ public class EnemyNavigator : MonoBehaviour
         bool canDig = _xenops == null || _xenops.Data == null || _xenops.Data.canDigTerrain;
         for (int i = 0; canDig && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
         {
-            var p = _digFinder.FindPath(foot, FootOf(staff[i].transform.position));
+            var p = _digFinder.FindPath(foot, FootOf(staff[i].transform.position), null, logFailure: false);
             if (p == null) continue;
             TargetEmployee = staff[i];
             _path.AddRange(p);
@@ -359,7 +359,7 @@ public class EnemyNavigator : MonoBehaviour
         var finder = canBuild ? _breachBuildFinder : _breachFinder;
         for (int i = 0; i < Mathf.Min(cands.Count, MAX_BREACH_TARGETS); i++)
         {
-            var p = finder.FindPath(foot, FootOf(cands[i].transform.position));
+            var p = finder.FindPath(foot, FootOf(cands[i].transform.position), null, logFailure: false);
             if (p == null) continue;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
@@ -389,10 +389,10 @@ public class EnemyNavigator : MonoBehaviour
             var bf = FootOf(cands[i].transform.position);
             List<Vector2Int> p = null;
             if (reach == null || reach.IsReachable(foot, bf) || reach.IsReachable(foot, bf + Vector2Int.up))
-                p = _walkFinder.FindPath(foot, bf);
+                p = _walkFinder.FindPath(foot, bf, null, logFailure: false);
             if (p != null) { TargetBuilding = cands[i]; _path.AddRange(p); return true; }
             if (breach == null) continue;
-            p = breach.FindPath(foot, bf);
+            p = breach.FindPath(foot, bf, null, logFailure: false);
             if (p == null) continue;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
