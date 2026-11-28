@@ -82,8 +82,8 @@ public class DotEffect : UnityEngine.MonoBehaviour
             return;
         }
 
-        // 초당 피해를 프레임 단위로 적용 (받는 피해 배율 적용)
-        _employee.TakeDamage(damagePerSecond * UnityEngine.Time.deltaTime);
+        // 초당 피해를 프레임 단위로 적용 (받는 피해 배율 적용). 피격 횟수로는 세지 않는다 — 옷 내구도는 직격에만 닳는다
+        _employee.TakeDamage(damagePerSecond * UnityEngine.Time.deltaTime, countsAsHit: false);
     }
 
     #endregion
