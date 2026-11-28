@@ -1038,6 +1038,13 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         // 모든 스폰 개체가 제거될 때까지 대기
         while (true)
         {
+            // 불러오는 중에는 판정하지 않는다 — 불러오기는 여러 프레임에 걸쳐 옛 적을 먼저 지우고 이 감시는
+            // Restore에서야 취소되므로, 그 사이에 '전부 처치'로 오판해 격퇴 알림과 습격 완료가 나갔다
+            if (SaveManager.instance != null && SaveManager.instance.IsLoading)
+            {
+                await UniTask.Delay(TimeSpan.FromSeconds(1f), cancellationToken: ct);
+                continue;
+            }
             spawnedEntities.RemoveAll(x => x == null);
             if (spawnedEntities.Count == 0) break;
             if (ShouldRetreat()) { Retreat(); break; }
