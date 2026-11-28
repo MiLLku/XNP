@@ -185,7 +185,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a4a515eb760f0348aca3e03293b65b1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  buildingData: {fileID: 11400000, guid: f99f4068e33bca649a2802dd3e6fac60, type: 2}
+  buildingData: {fileID: 11400000, guid: 031031e292ba4afc82970c02a8b44e1d, type: 2}
   manualFunctionalScripts: []
   showDebugInfo: 0
 --- !u!114 &8326720956829031295
