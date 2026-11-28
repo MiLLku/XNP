@@ -160,16 +160,33 @@ public class ErosionManager : DestroySingleton<ErosionManager>, ISaveModule
             EmployeeManager.instance.RemoveEmployee(employee);
 
         // 침식자 스폰
+        Xenops mutated = null;
         if (corrodedXenopsDataId > 0 && XenopsManager.instance != null)
         {
-            var xenops = XenopsManager.instance.SpawnXenops(corrodedXenopsDataId, position);
-            if (showDebugLogs && xenops != null)
-                Debug.Log($"[ErosionManager] {name} → 침식자 변이 완료 (XenopsID: {xenops.InstanceId})");
+            mutated = XenopsManager.instance.SpawnXenops(corrodedXenopsDataId, position);
+            if (showDebugLogs && mutated != null)
+                Debug.Log($"[ErosionManager] {name} → 침식자 변이 완료 (XenopsID: {mutated.InstanceId})");
         }
         else
         {
             Debug.LogWarning($"[ErosionManager] corrodedXenopsDataId({corrodedXenopsDataId})가 설정되지 않았거나 XenopsManager가 없습니다. 직원만 제거됩니다.");
         }
+
+        // 알림 — 직원이 말없이 사라지고 적만 늘던 것을 알린다. 누르면 새 적(없으면 변이한 자리)으로 (사용자 결정)
+        NotificationManager.instance?.PushLetter(new Letter
+        {
+            title = "침식 변이",
+            body = $"{name}이(가) 침식자로 변했습니다.",
+            type = LetterType.Threat,
+            pauseUntilRead = true,
+            onClick = () =>
+            {
+                var cam = Camera.main;
+                Vector3 at = mutated != null ? mutated.transform.position : position;
+                if (cam != null) cam.transform.position = new Vector3(at.x, at.y, cam.transform.position.z);
+            }
+        });
+        TimeManager.instance?.ForcePause();
 
         GameMessageBus.Publish(new EmployeeMutatedMessage(employee));
     }
