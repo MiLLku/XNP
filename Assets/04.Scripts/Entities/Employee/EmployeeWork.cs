@@ -2441,11 +2441,6 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             // 이어서 movement.MoveTo가 거부하면 직원이 그 자리에서 멈춘다.
             List<Vector2Int> path = pathfinder.FindPath(startPos, candidate.position, PathOptions.Default);
             if (path == null || path.Count == 0) { rejectedNoPath++; continue; }
-            // 돌아올 길도 있어야 한다 — 뛰어내려야만 닿는 칸에 서면 다시 올라오지 못해 굶어 죽는다
-            // (작업 선택기와 같은 기준. 이미 갇힌 직원은 지금 칸이 같은 구덩이 안이라 그대로 통과한다)
-            if (pathfinder.FindPath(candidate.position, startPos, PathOptions.Default,
-                    allowGoalFallback: false, logFailure: false) == null)
-            { rejectedNoPath++; continue; }
 
             if (showDebugInfo)
                 Debug.Log($"[Work] {employee?.DisplayName}: 작업 위치 선정 완료. " +

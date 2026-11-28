@@ -317,10 +317,9 @@ public class MiningTaskSelector
             if (pos == context.footTile)
                 return true;
 
-            // 작업 칸에서 돌아올 길도 있어야 한다 — 사다리 없이 뛰어내려야만 닿는 웅덩이 안의 수확·제초에 보내면
-            // 다시 올라오지 못해 그 안에서 굶어 죽었다. 채광도 같다: KeepsReturnPath는 '캔 뒤에' 길이 남는지만 보고,
-            // 이미 갇힌 칸이면 허락하므로, 굴이 엇갈려 생긴 구덩이로 뛰어내려 캐러 간 직원이 굶어 죽었다.
-            if (GetPathLength(context, pos) >= 0 && CanReturnFrom(context, pos))
+            // 채광 외 작업은 돌아올 길도 있어야 한다 — 사다리 없이 뛰어내려야만 닿는 웅덩이 안의 수확·제초에 보내면
+            // 다시 올라오지 못해 그 안에서 굶어 죽었다 (채광은 MiningOrder.KeepsReturnPath가 따로 본다)
+            if (GetPathLength(context, pos) >= 0 && (mining != null || CanReturnFrom(context, pos)))
                 return true;
         }
 
