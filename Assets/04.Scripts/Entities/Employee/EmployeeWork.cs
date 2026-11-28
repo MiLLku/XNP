@@ -2312,6 +2312,15 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 candidatePositions.Add(new Vector2Int(targetTilePos.x + sx, targetTilePos.y + j));
             }
             for (int i = 0; i < sx; i++) candidatePositions.Add(new Vector2Int(targetTilePos.x + i, targetTilePos.y + sy));
+            // 그 밖에 작업 범위(좌우 1칸, 아래 2칸·위 1칸)에 드는 칸 — 한 칸 낮은 옆 칸처럼 둘레가 아니어도
+            // 일할 수 있는 자리. 작업 선택기는 이런 자리로 '닿는다'고 골라 주는데 여기서 빠지면 맡기·취소가 끝없이 되풀이됐다.
+            for (int dy = -2; dy <= sy; dy++)
+                for (int i = -1; i <= sx; i++)
+                {
+                    var p = new Vector2Int(targetTilePos.x + i, targetTilePos.y + dy);
+                    bool inFootprint = i >= 0 && i < sx && dy >= 0 && dy < sy;
+                    if (!inFootprint && !candidatePositions.Contains(p)) candidatePositions.Add(p);
+                }
         }
         else
         {
