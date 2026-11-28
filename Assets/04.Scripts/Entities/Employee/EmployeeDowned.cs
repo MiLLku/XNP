@@ -6,7 +6,7 @@ using UnityEngine;
 ///
 ///   - 움직이지 못하고 작업·욕구 행동이 멈춘다 (욕구도 멈춘다).
 ///   - 쓰러진 채로 피해를 입을 때마다 <see cref="DEATH_CHANCE"/> 확률로 사망.
-///   - 2게임시간 안에 소생 치료를 받지 못하면 같은 확률로 사망, 살아남으면 다시 2시간을 센다.
+///   - 2게임시간 안에 소생 치료를 받지 못하면 같은 확률로 사망, 살아남으면 다시 2시간을 센다. 업혀 가는 동안은 세지 않는다.
 ///   - '치료' 담당이 침대(본인 침대 또는 의료 침대)로 옮겨 소생시키면 체력 <see cref="REVIVE_HEALTH_RATIO"/>로 깨어난다.
 ///
 /// 소생 작업물은 <see cref="MedicalManager"/>가 걸고, 옮기기·소생은 EmployeeWork(RescueOrder)가 한다.
@@ -139,7 +139,8 @@ public class EmployeeDowned : MonoBehaviour
             else transform.position = carrier.transform.position + new Vector3(0f, 0.6f, 0f);
         }
 
-        timer -= Time.deltaTime;
+        // 업혀 가는 동안은 사망 타이머가 멈춘다 (사용자 결정)
+        if (carrier == null) timer -= Time.deltaTime;
         if (timer <= 0f)
         {
             if (Random.value < DEATH_CHANCE) { Die("치료를 받지 못해"); return; }
