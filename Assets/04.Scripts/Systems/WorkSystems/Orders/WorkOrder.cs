@@ -15,6 +15,7 @@ using System.Linq;
 [System.Serializable]
 public class WorkOrder
 {
+    internal bool IsForcedOnly { get; set; }
     #region 필드 및 설정
 
     [Header("작업 기본 정보")]

@@ -14,6 +14,8 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
     [Header("필수 연결")]
     [SerializeField] private StampLibrary stampLibrary;
     [SerializeField] private ResourceManager resourceManager;
+    private readonly List<ExplorationSiteSaveData> explorationSites = new List<ExplorationSiteSaveData>();
+    private readonly List<ExplorationCache> explorationCaches = new List<ExplorationCache>();
     [Header("맵 생성 시드")]
     [Tooltip("0이면 새 게임마다 무작위로 정합니다. 특정 지형을 재현하려면 값을 넣으세요.")]
     [SerializeField] private int mapSeed = 0;
@@ -191,6 +193,7 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
 
         Debug.Log("--- 맵 데이터 생성 완료 ---");
         MapRendererInstance.RenderMap(GameMapInstance);
+        RenderExplorationCaches();
 
         // 화면을 시작 방에 맞춘다 — 탐색하지 않은 곳은 새까맣기 때문에 다른 곳에서 시작하면 검은 화면뿐이다
         CameraController.Instance?.FocusOn(new Vector3(StartingRoomX + 0.5f, StartingRoomY + 4f, 0f));
@@ -298,6 +301,8 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
             PlaceStartingRoom(groundHeightMap);              // 스타팅 룸 배치
             PlaceNaturalEntities(groundHeightMap);           // 식생물 배치 (정의 에셋 기반)
             PlaceLakes(groundHeightMap);                     // 지하 호수·담수 분출구·용암 웅덩이
+            explorationSites.Clear();
+            ExplorationStampPlacement.Place(this, _stamper, groundHeightMap, explorationSites);
         }
         finally
         {
@@ -1453,7 +1458,8 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
             tileGrid = tiles,
             wallGrid = walls,
             seed = ActiveSeed,
-            entities = CaptureMapEntities()
+            entities = CaptureMapEntities(),
+            explorationSites = new List<ExplorationSiteSaveData>(explorationSites)
         };
     }
 
@@ -1506,6 +1512,9 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
 
             // 자연물 복원
             RestoreMapEntities(mapData.entities);
+            explorationSites.Clear();
+            if (mapData.explorationSites != null) explorationSites.AddRange(mapData.explorationSites);
+            RenderExplorationCaches();
         }
         finally
         {
@@ -1518,6 +1527,39 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
         ErosionFloorField.instance?.RefreshFromMap();
         EntityErosionField.instance?.Repaint();
         ReapplyOccupancyAfterLoadAsync().Forget();
+    }
+
+    private void RenderExplorationCaches()
+    {
+        foreach (var cache in explorationCaches)
+        {
+            if (cache == null) continue;
+            cache.gameObject.SetActive(false);
+            Destroy(cache.gameObject);
+        }
+        explorationCaches.Clear();
+
+        var chest = DefinitionDatabase.Instance?.GetEntity(EntityType.Chest)?.prefab;
+        var sprite = chest != null ? chest.GetComponentInChildren<SpriteRenderer>()?.sprite : null;
+        if (sprite == null) return;
+
+        foreach (var site in explorationSites)
+        {
+            if (site == null || site.demolished || !ExplorationStampPlacement.TryGetRule(site.stampKey, out var rule))
+                continue;
+            var go = new GameObject(rule.Name, typeof(SpriteRenderer), typeof(BoxCollider2D));
+            go.transform.SetParent(MapRendererInstance.entityParent, false);
+            go.transform.position = new Vector3(site.x + 0.5f, site.y, 0f);
+            var cache = go.AddComponent<ExplorationCache>();
+            cache.Initialize(site, sprite);
+            explorationCaches.Add(cache);
+        }
+    }
+
+    internal ExplorationCache FindExplorationCache(Vector2Int cell)
+    {
+        return explorationCaches.Find(cache => cache != null && cache.isActiveAndEnabled &&
+            Vector2Int.FloorToInt(cache.transform.position) == cell);
     }
 
     /// <summary>

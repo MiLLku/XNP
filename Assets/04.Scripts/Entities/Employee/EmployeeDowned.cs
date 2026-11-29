@@ -132,6 +132,9 @@ public class EmployeeDowned : MonoBehaviour
             return;
         }
 
+        // 직원과 운반 작업이 모두 복원되기 전에는 사망 시간을 차감하지 않는다.
+        if (SaveManager.instance?.IsLoading == true) return;
+
         // 옮기는 사람이 사라지거나 쓰러지면 그 자리에 떨어진다
         if (carrier != null)
         {

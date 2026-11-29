@@ -547,7 +547,20 @@ public class EmployeeManager : DestroySingleton<EmployeeManager>, ISaveModule
         }
     }
 
-    public void PostRestore(SaveData data) { }
+    public void PostRestore(SaveData data)
+    {
+        if (data.employees == null || data.runStats?.ended == true) return;
+        var medical = FindAnyObjectByType<MedicalManager>();
+        if (medical == null) return;
+
+        foreach (var entry in data.employees)
+        {
+            if (entry.downedCarrierId <= 0) continue;
+            var patient = allEmployees.Find(e => e != null && e.InstanceId == entry.instanceId);
+            var carrier = allEmployees.Find(e => e != null && e.InstanceId == entry.downedCarrierId);
+            medical.ResumeRescue(patient, carrier);
+        }
+    }
 
     /// <summary>
     /// 저장 데이터로 직원 개체를 만든다 — 직원 목록에는 넣지 않는다(호출자가 정함).

@@ -437,6 +437,15 @@ public class WorkTaskQueue
     public IReadOnlyList<WorkTask> PendingTasks => pendingTasks;
     /// <summary>할당 작업 목록 (읽기 전용)</summary>
     public IReadOnlyList<WorkTask> AssignedTasks => assignedTasks;
+
+    internal bool AssignSpecific(WorkTask task, Employee worker)
+    {
+        if (!pendingTasks.Contains(task) || !task.CanBeAssignedTo(worker) || !task.Assign(worker))
+            return false;
+        pendingTasks.Remove(task);
+        assignedTasks.Add(task);
+        return true;
+    }
     /// <summary>완료 작업 목록 (읽기 전용)</summary>
     public IReadOnlyList<WorkTask> CompletedTasks => completedTasks;
 

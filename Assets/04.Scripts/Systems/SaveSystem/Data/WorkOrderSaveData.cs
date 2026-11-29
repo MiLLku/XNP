@@ -158,6 +158,10 @@ public class BuildTargetData
 public class DemolishTargetData
 {
     public int buildingInstanceId;
+    public bool isExplorationCache;
+    public int cellX;
+    public int cellY;
+    public float accumulatedWork;
 }
 
 /// <summary>

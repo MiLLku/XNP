@@ -21,6 +21,7 @@ public class DemolishOrder : IWorkTarget, IProgressiveWork
 
     /// <summary>철거 대상 건물</summary>
     public Building building;
+    public ExplorationCache cache;
 
     /// <summary>작업 위치</summary>
     public Vector3 position;
@@ -51,7 +52,7 @@ public class DemolishOrder : IWorkTarget, IProgressiveWork
     public float GetWorkTime() => DEMOLISH_WORK_AMOUNT;
 
     /// <inheritdoc/>
-    public bool IsWorkAvailable() => !completed && building != null;
+    public bool IsWorkAvailable() => !completed && (building != null || (cache != null && cache.CanDemolish));
 
     #endregion
 
@@ -80,7 +81,7 @@ public class DemolishOrder : IWorkTarget, IProgressiveWork
     /// <inheritdoc/>
     public void CompleteWork(Employee worker)
     {
-        if (completed) return; // 이중 호출 방지 (자원 이중 반환 차단 — 형제 오더와 동일 패턴)
+        if (!IsWorkAvailable()) return;
         completed = true;
 
         if (building != null)
@@ -92,6 +93,7 @@ public class DemolishOrder : IWorkTarget, IProgressiveWork
             GameObject.Destroy(building.gameObject);
             Debug.Log($"[DemolishOrder] 철거 완료: {buildingName}");
         }
+        else cache.Demolish();
 
         assignedWorker = null;
     }

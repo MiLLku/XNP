@@ -1557,6 +1557,7 @@ public class EmployeeAI : MonoBehaviour
         var equipment = employee != null ? employee.Equipment : null;
         if (mgr == null || movement == null || equipment == null || !isActiveAndEnabled ||
             employee.IsIncapacitated || employee.State == EmployeeState.MentalBreak ||
+            employee.Draft?.BlocksAutonomousCombat == true ||
             RunStatsManager.instance?.HasEnded == true) return false;
 
         if (finishEquipmentMove != null && !movement.IsMovingFor(finishEquipmentMove))

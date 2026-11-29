@@ -113,7 +113,10 @@ public class CombatStanceBarUI : MonoBehaviour
 
         bool drafted = draft != null && draft.IsDrafted;
 
-        if (nameText != null) nameText.text = selected.DisplayName;
+        if (nameText != null)
+            nameText.text = draft != null && draft.IsWaitingAfterForcedWork
+                ? $"{selected.DisplayName} · 소집 해제 필요"
+                : selected.DisplayName;
 
         if (draftButtonText != null) draftButtonText.text = drafted ? "해제" : "소집";
         SetButtonColor(draftButton, drafted ? ColDrafted : ColInactive);
@@ -128,7 +131,7 @@ public class CombatStanceBarUI : MonoBehaviour
     {
         if (btn == null) return;
 
-        bool usable = drafted && combat != null && combat.CanUseStance(stance);
+        bool usable = drafted && draft.BlocksAutonomousCombat == false && combat != null && combat.CanUseStance(stance);
         btn.interactable = usable;
 
         bool current = drafted && combat != null && combat.Stance == stance;

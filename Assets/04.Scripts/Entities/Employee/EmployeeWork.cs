@@ -281,6 +281,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     /// </summary>
     public bool CanPerformWork(WorkType type)
     {
+        if (employee.Draft?.ForcedWorkType == type)
+            return type == WorkType.None || !IsPermanentlyBlocked(type);
+
         // 1. 기본 능력 체크
         WorkAbilities abilities = Abilities;
         if (abilities == null || !abilities.CanPerformWork(type)) return false;
@@ -312,6 +315,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
     public float GetWorkSpeed(WorkType type)
     {
+        if (type == WorkType.None && employee.Draft?.ForcedWorkType == type) return 1f;
         if (!CanPerformWork(type)) return 0f;
         if (SpeedSource != null && SpeedSource != employee) return SpeedSource.GetWorkSpeed(type) * SpeedScale;
 
@@ -568,6 +572,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         if (target is BuildingHaulOrder buildingHaulOrder)
         {
             AssignBuildingHaulWork(workOrder, buildingHaulOrder);
+            return;
+        }
+
+        if (target is ExplorationCache cache)
+        {
+            currentWorkOrder = workOrder;
+            currentWorkTarget = target;
+            OpenCacheAsync(cache, RestartWorkTask()).Forget();
             return;
         }
 
@@ -1707,7 +1719,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         if (target == null || !target.IsWorkAvailable())
         {
-            CompleteWork();
+            if (employee.Draft?.ForcedWorkType.HasValue == true) CancelWork();
+            else CompleteWork();
+            return;
+        }
+
+        if (target is InteractionManager.DraftToolWork tool && !tool.IsInRange)
+        {
+            CancelWork();
             return;
         }
 
@@ -1801,7 +1820,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         {
             workProgress += Time.deltaTime / workTime;
 
-            if (employee.State != EmployeeState.Working || !target.IsWorkAvailable())
+            if (employee.State != EmployeeState.Working || !target.IsWorkAvailable() ||
+                (target is ExplorationCache && !movement.IsAtWorkPosition(target.GetWorkPosition())) ||
+                (target is InteractionManager.DraftToolWork tool && !tool.IsInRange))
             {
                 // 작업이 중단된 사유 명확히 로깅
                 string reason = (employee.State != EmployeeState.Working)
@@ -1875,7 +1896,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 workProgress = 0f;
                 CancelWorkTask();
 
-                employee.SetState(EmployeeState.Idle);
+                employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
                 return;
             }
 
@@ -1902,7 +1923,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             if (currentWorkTarget == null)
             {
                 currentWorkOrder = null;
-                employee.SetState(EmployeeState.Idle);
+                employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
             }
         }
         else
@@ -1951,14 +1972,29 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         reservedMedicalBed = null;
     }
 
-    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct)
+    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct, bool exactTile = false)
     {
         bool arrived = false, failed = false;
         employee.SetState(EmployeeState.Moving);
-        movement.MoveTo(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+        if (exactTile)
+            movement.MoveToExactTile(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+        else
+            movement.MoveTo(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
         await UniTask.WaitUntil(() => arrived || failed || !stillValid(), GameLoop.Frame, ct);
         if (!arrived && !failed) movement.StopMoving();
         return arrived && stillValid();
+    }
+
+    private async UniTaskVoid OpenCacheAsync(ExplorationCache cache, CancellationToken ct)
+    {
+        var position = cache.GetWorkPosition();
+        if (!await WalkToAsync(position, cache.IsWorkAvailable, ct, exactTile: true) ||
+            !movement.IsAtWorkPosition(position))
+        {
+            CancelWork();
+            return;
+        }
+        StartWork(cache);
     }
 
     /// <summary>소생: 환자에게 가서 들고 → 침대로 옮겨 → 소생 작업 → 깨운다</summary>
@@ -1966,6 +2002,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         var patient = order.patient;
         var downed = patient != null ? patient.GetComponent<EmployeeDowned>() : null;
+        bool alreadyCarrying = downed != null && downed.Carrier == employee;
+        if (alreadyCarrying) carriedPatient = downed;
         Func<bool> valid = () => patient != null && patient.IsDowned && downed != null &&
                                  (downed.Carrier == null || downed.Carrier == employee);
 
@@ -1974,13 +2012,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         reservedMedicalBed = medical;
         carriedPatient = downed;
 
-        // 1) 환자에게
-        if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
-            !await WalkToAsync(patient.transform.position, valid, ct))
-        { CancelWork(); return; }
+        if (!alreadyCarrying)
+        {
+            if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
+                !await WalkToAsync(patient.transform.position, valid, ct))
+            { CancelWork(); return; }
+            downed.PickUp(employee);
+        }
 
-        // 2) 들어서 침대로
-        downed.PickUp(employee);
         if (!await WalkToAsync(bedPos, valid, ct)) { CancelWork(); return; }
         downed.PutDown(bedPos);
 
@@ -2087,7 +2126,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             movement.StopMoving();
         }
 
-        employee.SetState(EmployeeState.Idle);
+        if (employee.State != EmployeeState.MentalBreak)
+            employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
     }
 
     #endregion

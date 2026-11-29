@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 using UnityEngine.EventSystems;
@@ -15,7 +15,7 @@ using System.Linq;
 /// - 기존 placementGhost 관련 코드 제거 (ConstructionManager로 이전)
 /// - 건설 현장 클릭 처리 추가
 /// </summary>
-public class InteractionManager : DestroySingleton<InteractionManager> 
+public partial class InteractionManager : DestroySingleton<InteractionManager>
 {
     public enum InteractMode
     {
@@ -161,6 +161,7 @@ public class InteractionManager : DestroySingleton<InteractionManager>
     
     void OnDestroy()
     {
+        CloseDraftMenu();
         _placementModeSubscription?.Dispose();
         _placementModeSubscription = null;
     }
@@ -171,7 +172,9 @@ public class InteractionManager : DestroySingleton<InteractionManager>
         
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (_currentMode != InteractMode.Normal)
+            if (_draftMenu != null)
+                CloseDraftMenu();
+            else if (_currentMode != InteractMode.Normal)
                 SetMode(InteractMode.Normal);
             else
                 DeselectEmployee();
@@ -359,6 +362,7 @@ public class InteractionManager : DestroySingleton<InteractionManager>
         if (Input.GetMouseButtonDown(0))
         {
             if (IsPointerOverInteractiveUI()) return;
+            CloseDraftMenu();
 
             // 클릭 처리: 모든 콜라이더를 검사해 우선순위 높은 오브젝트부터 처리
             // (TilemapCollider가 BuildingCollider를 가리는 문제 방지)
@@ -369,95 +373,17 @@ public class InteractionManager : DestroySingleton<InteractionManager>
             if (!consumed) DeselectEmployee();
         }
 
-        // 우클릭: 선택된 소집 직원에게 이동 명령
+        // 우클릭: 가능한 행동이 있으면 메뉴, 빈 지점은 곧바로 이동.
         if (Input.GetMouseButtonDown(1))
         {
-            if (!IsPointerOverInteractiveUI() &&
-                _selectedEmployee != null && _selectedEmployee.IsDrafted &&
-                !TryThrowPurifyGrenade(_selectedEmployee, mousePos) &&
-                !TryThrowLure(_selectedEmployee, mousePos) &&
-                !TryUseSerum(_selectedEmployee, mousePos))
-            {
-                _selectedEmployee.CommandMoveTo(mousePos);
-            }
+            bool overUi = IsPointerOverInteractiveUI();
+            CloseDraftMenu();
+            if (!overUi) HandleDraftRightClick(mousePos, Input.mousePosition);
         }
     }
 
-    private const float GRENADE_RANGE = 6f; // shortcut: 임시 수치 — 정화 수류탄 사거리
-
-    /// <summary>
-    /// 소집 직원 우클릭이 적 구조물(거점 습격) 위면 다용도구 칸의 정화 수류탄을 던진다.
-    /// 수류탄이 없거나 구조물이 아니면 false(평소처럼 이동). 사거리 밖이면 그쪽으로 걸어간다.
-    /// </summary>
-    private bool TryThrowPurifyGrenade(Employee employee, Vector3 mousePos)
-    {
-        IPurifyTarget target = null;
-        foreach (var c in Physics2D.OverlapPointAll(mousePos))
-            if ((target = c.GetComponentInParent<IPurifyTarget>()) != null) break;
-        if (target == null || !HasCommandTool(employee, ItemType.PurifyGrenade)) return false;
-
-        var targetPos = ((Component)target).transform.position;
-        if (Vector2.Distance(employee.transform.position, targetPos) > GRENADE_RANGE)
-        {
-            employee.CommandMoveTo(targetPos);
-            return true;
-        }
-        if (employee.GetComponent<EmployeeEquipment>().UseCommandConsumable(EquipmentSlot.MultiTool)) target.HitByPurifyGrenade();
-        return true;
-    }
-
-    private const float LURE_RADIUS = 8f;    // shortcut: 임시 수치 — 증식 핵 미끼 끄는 반경·시간
+    private const float LURE_RADIUS = 8f;
     private const float LURE_SECONDS = 10f;
-
-    /// <summary>
-    /// 소집 직원 우클릭 지점 반경 LURE_RADIUS 안에 적이 있으면 다용도구 칸의 증식 핵 미끼를 던진다 —
-    /// 그 적들이 LURE_SECONDS 동안 그 지점으로 끌려간다. 미끼가 없거나 근처에 적이 없으면 false(평소처럼 이동).
-    /// 사거리(GRENADE_RANGE) 밖이면 그쪽으로 걸어간다.
-    /// </summary>
-    private bool TryThrowLure(Employee employee, Vector3 mousePos)
-    {
-        if (!HasCommandTool(employee, ItemType.SpawnerCoreLure) || XenopsManager.instance == null) return false;
-        var lured = new List<EnemyNavigator>();
-        foreach (var x in XenopsManager.instance.GetXenopsByType(XenopsType.Hostile))
-        {
-            var nav = x != null ? x.GetComponent<EnemyNavigator>() : null;
-            if (nav != null && Vector2.Distance(x.transform.position, mousePos) <= LURE_RADIUS) lured.Add(nav);
-        }
-        if (lured.Count == 0) return false;
-
-        if (Vector2.Distance(employee.transform.position, mousePos) > GRENADE_RANGE)
-        {
-            employee.CommandMoveTo(mousePos);
-            return true;
-        }
-        if (!employee.GetComponent<EmployeeEquipment>().UseCommandConsumable(EquipmentSlot.MultiTool)) return false;
-        foreach (var nav in lured) nav.Lure(mousePos, LURE_SECONDS);
-        ShowLureMarker(mousePos);
-        Debug.Log($"[Interaction] 증식 핵 미끼 — {lured.Count}마리 유인 @ {mousePos}");
-        return true;
-    }
-
-    private const float SERUM_RANGE = 2f; // shortcut: 임시 수치 — 정화 혈청은 곁에서 놓는다
-
-    /// <summary>
-    /// 소집 직원 우클릭이 제압된 침식된 인간 위면 다용도구 칸의 정화 혈청을 쓴다 — 직원으로 되돌린다.
-    /// 혈청이 없거나 제압 상태가 아니면 false(평소처럼 이동). 멀면 그쪽으로 걸어간다.
-    /// </summary>
-    private bool TryUseSerum(Employee employee, Vector3 mousePos)
-    {
-        ErodedHuman target = null;
-        foreach (var c in Physics2D.OverlapPointAll(mousePos))
-            if ((target = c.GetComponentInParent<ErodedHuman>()) != null) break;
-        if (target == null || !target.IsDowned || !HasCommandTool(employee, ItemType.PurificationSerum)) return false;
-
-        if (Vector2.Distance(employee.transform.position, target.transform.position) > SERUM_RANGE)
-        {
-            employee.CommandMoveTo(target.transform.position);
-            return true;
-        }
-        if (employee.GetComponent<EmployeeEquipment>().UseCommandConsumable(EquipmentSlot.MultiTool)) target.Purify();
-        return true;
-    }
 
     /// <summary>다용도구 칸에 그 종류의 명령형 1회용이 끼워져 있는지</summary>
     private static bool HasCommandTool(Employee employee, ItemType type)
@@ -703,7 +629,8 @@ public class InteractionManager : DestroySingleton<InteractionManager>
     {
         if (_hoveredObject != null && _hoveredRenderer != null)
         {
-            _hoveredRenderer.color = _originalColor;
+            _hoveredRenderer.color = _hoveredRenderer.TryGetComponent(out ExplorationCache cache)
+                ? cache.DisplayColor : _originalColor;
         }
         _hoveredObject = null;
         _hoveredRenderer = null;
@@ -726,6 +653,7 @@ public class InteractionManager : DestroySingleton<InteractionManager>
     /// <summary>직원 선택을 해제합니다 (선택이 없으면 무시).</summary>
     public void DeselectEmployee()
     {
+        CloseDraftMenu();
         if (_selectedEmployee == null) return;
         _selectedEmployee = null;
         GameMessageBus.Publish(new EmployeeSelectionChangedMessage(null));
@@ -1135,7 +1063,10 @@ public class InteractionManager : DestroySingleton<InteractionManager>
         SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
         if (sr != null) 
         {
-            sr.color = highlight ? new Color(1.5f, 1.5f, 1.5f) : Color.white;
+            var baseColor = obj.TryGetComponent(out ExplorationCache cache) ? cache.DisplayColor : Color.white;
+            sr.color = highlight
+                ? new Color(baseColor.r * 1.5f, baseColor.g * 1.5f, baseColor.b * 1.5f, baseColor.a)
+                : baseColor;
         }
     }
     
@@ -1275,8 +1206,9 @@ public class InteractionManager : DestroySingleton<InteractionManager>
         {
             Building building = collider.GetComponent<Building>();
             ConstructionSite constructionSite = collider.GetComponent<ConstructionSite>();
+            var cache = collider.GetComponent<ExplorationCache>();
             
-            if (building != null || constructionSite != null)
+            if (building != null || constructionSite != null || (cache != null && cache.CanDemolish))
             {
                 _selectedObjects.Add(collider.gameObject);
                 SetObjectHighlight(collider.gameObject, true);
@@ -1291,6 +1223,18 @@ public class InteractionManager : DestroySingleton<InteractionManager>
         
         foreach (var obj in _selectedObjects)
         {
+            if (obj == null) continue;
+            if (obj.TryGetComponent(out ExplorationCache cache))
+            {
+                if (cache.CanDemolish && _workSystemManager.FindCacheDemolition(cache) == null)
+                {
+                    var order = _workSystemManager.CreateWorkOrder($"철거: {cache.name}", WorkType.Building, 0, 6);
+                    order.AddTarget(new DemolishOrder { cache = cache, position = cache.transform.position, priority = 6 });
+                }
+                SetObjectHighlight(obj, false);
+                continue;
+            }
+
             // 건설 현장이면 즉시 취소 (자원 환불)
             ConstructionSite constructionSite = obj.GetComponent<ConstructionSite>();
             if (constructionSite != null)
