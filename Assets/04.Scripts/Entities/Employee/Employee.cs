@@ -440,7 +440,8 @@ public class Employee : MonoBehaviour
     /// 회복·이벤트 등 배율을 적용하면 안 되는 체력 변화는 ModifyHealth를 직접 사용하세요.
     /// </summary>
     /// <param name="amount">감산할 피해량(양수). 0 이하는 무시.</param>
-    public void TakeDamage(float amount)
+    /// <param name="countsAsHit">한 번의 피격인지. 매 프레임 들어오는 지속 피해는 false — 옷·보호구가 프레임마다 닳지 않도록.</param>
+    public void TakeDamage(float amount, bool countsAsHit = true)
     {
         if (amount <= 0f || currentState == EmployeeState.Dead) return;
 
@@ -465,7 +466,7 @@ public class Employee : MonoBehaviour
                 reduction = Mathf.Min(90f, reduction * (cfg != null ? cfg.defendReductionMultiplier : 1.5f));
             }
             if (reduction > 0f) amount *= 1f - reduction / 100f;
-            equipment.NotifyDamageTaken();
+            if (countsAsHit) equipment.NotifyDamageTaken();
         }
 
         float mult = statsController != null ? statsController.CachedDamageTakenMult : 1f;
