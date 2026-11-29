@@ -199,6 +199,22 @@ public class TilePathfinder
         return FindPath(start, goal, null);
     }
 
+    internal float GetPathCost(Vector2Int start, Vector2Int goal, bool allowGoalFallback)
+    {
+        if (start == goal && IsValidPosition(start)) return 0f;
+
+        var path = FindPath(start, goal, null, allowGoalFallback, logFailure: false);
+        if (path == null) return float.PositiveInfinity;
+
+        float cost = 0f;
+        foreach (var tile in path)
+        {
+            cost += GetMovementCost(start, tile);
+            start = tile;
+        }
+        return cost;
+    }
+
     /// <summary>
     /// PathOptions를 적용하여 A* 탐색합니다.
     /// options가 null이면 제한 없는 전역 탐색을 수행합니다.
