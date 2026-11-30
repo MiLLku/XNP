@@ -671,7 +671,8 @@ public class Employee : MonoBehaviour
         currentState = (EmployeeState)data.state;
         // 이동·작업·휴식·식사는 되살리지 않는 행동이다 — 상태만 복원하면 AI가 Idle만 보고 판단하므로 영원히 멈춘다
         if (currentState == EmployeeState.Moving || currentState == EmployeeState.Working ||
-            currentState == EmployeeState.Resting || currentState == EmployeeState.Eating)
+            currentState == EmployeeState.Resting || currentState == EmployeeState.Eating ||
+            currentState == EmployeeState.Drafted) // 소집은 EmployeeDraft가 되살릴 때만 — 아니면 소집이 풀린 채 멈춰 있었다
             currentState = EmployeeState.Idle;
         transform.position = new Vector3(data.posX, data.posY, 0f);
 
