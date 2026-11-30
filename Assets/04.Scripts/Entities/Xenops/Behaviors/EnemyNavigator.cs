@@ -61,6 +61,9 @@ public class EnemyNavigator : MonoBehaviour
 
     /// <summary>방해 습격 — 직원보다 시설(기반시설 제외)을 먼저 부순다. 이 반경 안에서 막아서는 직원만 상대한다</summary>
     public bool PreferBuildings { get; set; }
+
+    /// <summary>시설을 노리는 중(PreferBuildings)에 상대하는 직원까지의 거리 — 걸어갈 길도 있어야 한다</summary>
+    public float EngageRadius { get; set; } = SABOTAGE_ENGAGE_RADIUS;
     private const float SABOTAGE_ENGAGE_RADIUS = 3f;
 
     /// <summary>지키기 (거점 습격 경비) — 이 자리 GuardRadius 안에 들어온 직원만 노리고, 없으면 자리로 돌아간다. null이면 해제</summary>
@@ -260,7 +263,7 @@ public class EnemyNavigator : MonoBehaviour
         {
             foreach (var e in staff)
             {
-                if (Vector2.Distance(transform.position, e.transform.position) > SABOTAGE_ENGAGE_RADIUS) break; // 가까운 순
+                if (Vector2.Distance(transform.position, e.transform.position) > EngageRadius) break; // 가까운 순
                 var ef = FootOf(e.transform.position);
                 if (reach != null && !reach.IsReachable(foot, ef)) continue;
                 var p = _walkFinder.FindPath(foot, ef, null, logFailure: false);
@@ -330,6 +333,24 @@ public class EnemyNavigator : MonoBehaviour
             if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
             return;
         }
+    }
+
+    /// <summary>두 지점 사이에 시야를 막는 칸(지형·벽)이 없는지 — 양 끝 칸은 보지 않는다</summary>
+    public static bool HasTileLineOfSight(Vector2 from, Vector2 to)
+    {
+        var map = MapGenerator.instance != null ? MapGenerator.instance.GameMapInstance : null;
+        if (map == null) return true;
+        Vector2Int a = Vector2Int.FloorToInt(from), b = Vector2Int.FloorToInt(to);
+        int steps = Mathf.CeilToInt(Vector2.Distance(from, to) / 0.25f);
+        for (int i = 1; i < steps; i++)
+        {
+            var c = Vector2Int.FloorToInt(Vector2.Lerp(from, to, i / (float)steps));
+            if (c == a || c == b) continue;
+            if (c.x < 0 || c.x >= GameMap.MAP_WIDTH || c.y < 0 || c.y >= GameMap.MAP_HEIGHT) return false;
+            if (map.TileGrid[c.x, c.y] != 0 && !map.IsLadder(c.x, c.y)) return false;
+            if (map.DoesTileBlockMovement(c.x, c.y)) return false;
+        }
+        return true;
     }
 
     /// <summary>지형 한 칸을 없앤다 (침식 사수 탄처럼 자원 없음)</summary>

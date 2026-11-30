@@ -429,6 +429,7 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             {
                 if (!CombatTargeting.IsTargetable(emp)) continue;
                 if (excludeBlacklisted && IsBlacklisted(emp)) continue;
+                if (IsSaboteur && !CanEngage(emp)) continue;
                 float d = CombatTargeting.EffectiveDistance(myPos, emp);
                 if (d < bestDist) { bestDist = d; nearest = emp; }
             }
@@ -447,7 +448,17 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
                 if (d < bestDist) { bestDist = d; nearest = b; }
             }
         }
+        // 시설을 노리는데 추적 대상이 직원뿐이면 길찾기가 고른 건물로
+        if (nearest == null && IsSaboteur) nearest = _nav.TargetBuilding;
         return nearest;
+    }
+
+    /// <summary>시설을 노리는 중에 상대할 직원인지 — 길찾기가 고른(가깝고 걸어서 닿는) 직원이거나, 지금 자리에서 쏠 수 있는 직원</summary>
+    private bool CanEngage(Employee emp)
+    {
+        if (_nav.TargetEmployee == emp) return true;
+        Vector2 d = emp.transform.position - transform.position;
+        return Mathf.Abs(d.x) <= attackRangeX && Mathf.Abs(d.y) <= attackRangeY && HasLineOfSight(emp);
     }
 
     /// <summary>대상이 '도달 불가'로 일시 제외 중인지 확인합니다 (만료 시 자동 정리).</summary>

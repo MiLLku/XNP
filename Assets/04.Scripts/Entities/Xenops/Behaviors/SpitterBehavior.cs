@@ -131,6 +131,19 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
 
     private void UpdatePositioning()
     {
+        // 시설을 노리는 중이라도 사거리 안에 보이는 직원은 그 자리에서 쏜다
+        if (_nav.PreferBuildings && !_nav.IsGuarding && !_nav.IsLured)
+        {
+            var seen = FindVisibleEmployeeInRange();
+            if (seen != null)
+            {
+                _target = seen;
+                _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+                _state = State.Firing;
+                return;
+            }
+        }
+
         // 길을 막은 건물 — 사거리 안이면 산을 뱉어 부순다
         var wall = _nav.TargetBuilding;
         if (wall != null && EnemyNavigator.DistanceToBuilding(transform.position, wall) <= _attackRange)
@@ -243,9 +256,31 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
     // ─────────────────────────────────────────
     private Employee FindNearestEmployee()
     {
-        if (_nav.IsGuarding) return null; // 지키는 중엔 반경 안 직원만 (EnemyNavigator가 고름)
+        // 지키는 중·시설을 노리는 중엔 반경 안 직원만 (EnemyNavigator가 고름)
+        if (_nav.IsGuarding || _nav.PreferBuildings) return null;
         // 방어 태세 직원 어그로 가중 (CombatTargeting 공통 헬퍼)
         return CombatTargeting.PickEmployeeTarget(transform.position);
+    }
+
+    /// <summary>지금 자리에서 쏠 수 있는(사거리·같은 층·시야) 가장 가까운 직원. 없으면 null</summary>
+    private Employee FindVisibleEmployeeInRange()
+    {
+        if (EmployeeManager.instance == null) return null;
+        Employee best = null;
+        float bestScore = float.MaxValue;
+        Vector2 eye = (Vector2)transform.position + Vector2.up;
+        foreach (var e in EmployeeManager.instance.AllEmployees)
+        {
+            if (!CombatTargeting.IsTargetable(e)) continue;
+            float d = HorizontalDist(e);
+            if (d < _minRange || d > _attackRange) continue;
+            if (Mathf.Abs(e.transform.position.y - transform.position.y) > SAME_LEVEL_DY) continue;
+            float score = CombatTargeting.EffectiveDistance(transform.position, e);
+            if (score >= bestScore || !EnemyNavigator.HasTileLineOfSight(eye, (Vector2)e.transform.position + Vector2.up)) continue;
+            best = e;
+            bestScore = score;
+        }
+        return best;
     }
 
     private float HorizontalDist(Employee emp)

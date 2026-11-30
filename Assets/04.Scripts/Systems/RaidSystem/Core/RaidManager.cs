@@ -173,6 +173,9 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Range(0f, 1f)] [SerializeField] private float deepSharePerStage = 0.15f;
     [Range(0f, 1f)] [SerializeField] private float deepShareMax = 0.5f;
 
+    [Tooltip("기지를 부수러 온 습격의 적이 상대하는 직원까지의 거리(칸) — 걸어갈 길이 있어야 한다 (방해 습격은 별도 3칸)")]
+    [Min(0f)] [SerializeField] private float staffEngageRadius = 6f;
+
     [Tooltip("단계마다 적 체력·피해 +이 비율")]
     [Min(0f)] [SerializeField] private float statBonusPerStage = 0.2f;
 
@@ -913,7 +916,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     }
 
     /// <summary>
-    /// 습격 종류에 따른 개체 설정 — 땅굴 적은 직원만 노린다(건물만 있으면 부수러 가지 않음),
+    /// 습격 종류에 따른 개체 설정 — 일반·브리칭·분산·침식된 인간 습격은 시설을 부수러 온다(직원은 staffEngageRadius 안에서만 상대),
+    /// 땅굴 적은 직원만 노린다(건물만 있으면 부수러 가지 않음),
     /// 거점 경비는 구조물이 서 있는 동안 그 자리를 지킨다.
     /// </summary>
     private void ApplyRaidTypeTo(Xenops xenops)
@@ -921,9 +925,12 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         if (xenops == null || xenops.GetComponent<OutpostStructure>() != null || xenops.GetComponent<SpawnerStructure>() != null) return;
         bool tunnel = activeRaidType == RaidType.Tunnel;
         bool guard = activeRaidType == RaidType.Outpost && !outpostGuardReleased && activeOutpostSite.HasValue;
-        if (!tunnel && !guard && !activeDisruption) return;
+        bool baseFirst = activeDisruption || activeRaidType == RaidType.Normal || activeRaidType == RaidType.Breach
+                         || activeRaidType == RaidType.Split || activeRaidType == RaidType.ErodedHumans;
+        if (!tunnel && !guard && !baseFirst) return;
         var nav = xenops.GetComponent<EnemyNavigator>() ?? xenops.gameObject.AddComponent<EnemyNavigator>();
-        if (activeDisruption) nav.PreferBuildings = true;
+        if (baseFirst) nav.PreferBuildings = true;
+        if (baseFirst && !activeDisruption) nav.EngageRadius = staffEngageRadius;
         if (tunnel) nav.StaffOnly = true;
         if (guard) { nav.GuardAnchor = activeOutpostSite.Value; nav.GuardRadius = outpostGuardRadius; }
     }
