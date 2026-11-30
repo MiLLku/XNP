@@ -264,6 +264,9 @@ public class TilePathfinder
         while (openHeap.Count > 0 && iterations < MAX)
         {
             iterations++;
+            // 발판 모드는 하늘까지 칸이라, 막힌 굴 속 목표면 반복 상한까지 헛돈다 — 목표 쪽이 막혔는지 먼저 본다
+            if (iterations == SEAL_CHECK_AT && BuildMode && !DigMode && IsGoalSealed(start, goal)) return null;
+
             PathNode current = openHeap.Pop();
             openSet.Remove(current.position);
 
@@ -314,6 +317,41 @@ public class TilePathfinder
             Debug.LogWarning($"[Pathfinder] 경로 없음: {start} -> {goal}");
 
         return null;
+    }
+
+    /// <summary>발판 모드 탐색이 이만큼 돌고도 못 찾으면 목표가 막혔는지 확인한다</summary>
+    private const int SEAL_CHECK_AT = 500;
+    /// <summary>막힘 확인에서 훑는 최대 칸 수 — 넘으면 트인 곳으로 보고 탐색을 계속한다</summary>
+    private const int SEAL_CHECK_CELLS = 400;
+
+    /// <summary>
+    /// 목표에서 거꾸로 훑어 출발 칸에 닿기 전에 막다른지 (발판 모드 이동 규칙보다 느슨하게 봐서, 갈 수 있는 길을 막혔다고 하지 않는다).
+    /// </summary>
+    private bool IsGoalSealed(Vector2Int start, Vector2Int goal)
+    {
+        var seen = new HashSet<Vector2Int> { goal };
+        var queue = new Queue<Vector2Int>();
+        queue.Enqueue(goal);
+        while (queue.Count > 0)
+        {
+            var cell = queue.Dequeue();
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                // 옆 칸에서 위아래 2칸까지 걸어오거나 MAX_ENEMY_DROP칸 위에서 뛰어내린다. 같은 열은 한 칸씩
+                int low = dx == 0 ? -1 : -2, high = dx == 0 ? 1 : MAX_ENEMY_DROP;
+                for (int dy = low; dy <= high; dy++)
+                {
+                    var from = new Vector2Int(cell.x + dx, cell.y + dy);
+                    if (seen.Contains(from)) continue;
+                    if (from == start) return false;
+                    if (!IsValidPosition(from)) continue;
+                    if (seen.Count >= SEAL_CHECK_CELLS) return false;
+                    seen.Add(from);
+                    queue.Enqueue(from);
+                }
+            }
+        }
+        return true;
     }
 
     private Vector2Int? FindNearestValidPosition(Vector2Int target)
