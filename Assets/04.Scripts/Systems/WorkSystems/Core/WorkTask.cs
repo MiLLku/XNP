@@ -87,6 +87,19 @@ public class WorkTask
     /// <summary>캐면 돌아올 길이나 남의 발판이 사라져 그만둔 채광의 재시도 대기 시간 (초). shortcut: 임시 수치</summary>
     public const float REFUSED_COOLDOWN = 30f;
 
+    // 돌아올 길은 캐는 사람이 어느 쪽에 있느냐에 달렸다 — 그만둔 그 직원만 쉬고 반대편 직원은 바로 해 볼 수 있다
+    private System.Collections.Generic.Dictionary<Employee, float> refusedUntil;
+
+    internal void Refuse(Employee worker)
+    {
+        refusedUntil ??= new System.Collections.Generic.Dictionary<Employee, float>();
+        refusedUntil[worker] = Time.time + REFUSED_COOLDOWN;
+    }
+
+    internal bool IsCoolingDownFor(Employee worker)
+        => Time.time < nextRetryTime
+           || (worker != null && refusedUntil != null && refusedUntil.TryGetValue(worker, out float until) && Time.time < until);
+
     #endregion
 
     #region 생성자

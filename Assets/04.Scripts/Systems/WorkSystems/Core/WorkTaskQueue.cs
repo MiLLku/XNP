@@ -102,7 +102,7 @@ public class WorkTaskQueue
 
         // nextRetryTime이 지나지 않은 태스크는 재시도 대상에서 제외 (도달불가 타일 무한재시도 방지)
         // CanBeAssigned: IsValid(영구 무효 아님) + IsWorkAvailable(일시 조건 만족)
-        var validTasks = pendingTasks.Where(t => t.CanBeAssignedTo(worker) && Time.time >= t.nextRetryTime).ToList();
+        var validTasks = pendingTasks.Where(t => t.CanBeAssignedTo(worker) && !t.IsCoolingDownFor(worker)).ToList();
 
         if (validTasks.Count == 0)
             return null;
@@ -132,7 +132,7 @@ public class WorkTaskQueue
         if (worker == null || pendingTasks.Count == 0)
             return null;
 
-        var validTasks = pendingTasks.Where(t => t.CanBeAssignedTo(worker) && Time.time >= t.nextRetryTime).ToList();
+        var validTasks = pendingTasks.Where(t => t.CanBeAssignedTo(worker) && !t.IsCoolingDownFor(worker)).ToList();
 
         if (validTasks.Count == 0)
             return null;
@@ -199,7 +199,7 @@ public class WorkTaskQueue
         var validInZone = pendingTasks.Where(t =>
         {
             if (!t.CanBeAssignedTo(worker)) return false;   // 자격 검사까지 — 다른 할당 경로와 동일
-            if (Time.time < t.nextRetryTime) return false; // 도달불가 재시도 쿨다운 (다른 할당 경로와 동일)
+            if (t.IsCoolingDownFor(worker)) return false; // 도달불가 재시도 쿨다운 (다른 할당 경로와 동일)
             Vector3 pos = t.GetPosition();
             var tile = new Vector2Int(Mathf.FloorToInt(pos.x), Mathf.FloorToInt(pos.y));
             return zone.ContainsTile(tile);

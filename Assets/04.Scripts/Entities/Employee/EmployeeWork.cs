@@ -1849,7 +1849,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             // 캐면 길이 끊기는 칸은 지형이 바뀌기 전엔 또 같은 결과다 — 잠시 미뤄 같은 칸만 끝없이 되캐지 않게 한다
             var refused = WorkSystemManager.instance != null ? WorkSystemManager.instance.GetEmployeeTask(employee) : null;
             CancelWork();
-            if (refused != null) refused.nextRetryTime = Time.time + WorkTask.REFUSED_COOLDOWN;
+            refused?.Refuse(employee);
             return;
         }
 
