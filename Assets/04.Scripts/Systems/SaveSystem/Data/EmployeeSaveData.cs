@@ -41,6 +41,7 @@ public class EmployeeSaveData
 
     /// <summary>쓰러짐 — 다음 사망 판정까지 남은 시간(초). state가 Downed일 때만 의미 (구 세이브 0 → 2시간으로 다시)</summary>
     public float downedTimeLeft;
+    public int downedCarrierId;
 
     #endregion
 
@@ -200,6 +201,8 @@ public class EmployeeSaveData
 
     /// <summary>소집 상태 (로드 후 즉시 해제 권장이나 상태 보존용으로 저장)</summary>
     public bool isDrafted;
+    public bool waitingAfterForcedWork;
+    public bool forcedWorkInProgress;
 
     /// <summary>전투 태세 (CombatStance int 값). 구 세이브는 마이그레이션이 Guard로 보정</summary>
     public int combatStance = (int)CombatStance.Guard;

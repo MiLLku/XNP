@@ -26,11 +26,22 @@ public class MapSaveData
 
     /// <summary>맵 엔티티 목록 (나무, 광물 등 자연물)</summary>
     public List<MapEntitySaveData> entities;
+    public List<ExplorationSiteSaveData> explorationSites;
 
     public MapSaveData()
     {
         entities = new List<MapEntitySaveData>();
     }
+}
+
+[Serializable]
+public class ExplorationSiteSaveData
+{
+    public string stampKey;
+    public int x;
+    public int y;
+    public bool claimed;
+    public bool demolished;
 }
 
 /// <summary>

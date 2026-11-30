@@ -571,6 +571,62 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     public bool AssignEmployeeToOrder(Employee employee, WorkOrder order)
         => AssignEmployeeToOrderInZone(employee, order, null);
 
+    internal bool CanForceWork(Employee worker, WorkType type)
+    {
+        return worker != null && worker.Draft?.CanStartForcedWork == true &&
+            SaveManager.instance?.IsLoading != true && RunStatsManager.instance?.HasEnded != true &&
+            (type == WorkType.None || !worker.GetComponent<EmployeeWork>().IsPermanentlyBlocked(type));
+    }
+
+    internal bool TryAssignForcedWork(Employee worker, WorkOrder order, WorkTask task)
+    {
+        if (order == null || task == null || !CanForceWork(worker, order.workType) ||
+            !HasWorkOrder(order) || !order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
+            !task.CanBeAssignedTo(worker)) return false;
+
+        worker.CancelWork();
+        if (!order.AssignWorker(worker)) return false;
+        if (!order.taskQueue.AssignSpecific(task, worker))
+        {
+            order.UnassignWorker(worker);
+            return false;
+        }
+
+        employeeToOrderMap[worker] = order;
+        employeeToTaskMap[worker] = task;
+        worker.Draft.BeginForcedWork(order.workType);
+        task.Start();
+        worker.AssignWork(order, task.target);
+        return true;
+    }
+
+    internal bool TryStartForcedWork(Employee worker, string label, IWorkTarget target)
+    {
+        if (target == null || !CanForceWork(worker, target.GetWorkType()) || !target.IsWorkAvailable()) return false;
+        foreach (var existing in allOrders)
+            if (existing.IsForcedOnly && existing.targets.Contains(target)) return false;
+
+        var order = CreateWorkOrder(label, target.GetWorkType(), 1);
+        order.IsForcedOnly = true;
+        order.AddTarget(target);
+        if (order.taskQueue.PendingCount > 0 && TryAssignForcedWork(worker, order, order.taskQueue.PendingTasks[0])) return true;
+        RemoveWorkOrder(order, isCancellation: false);
+        return false;
+    }
+
+    internal WorkOrder FindCacheDemolition(ExplorationCache cache)
+    {
+        return allOrders.Find(order => order.isActive && order.targets.Exists(target =>
+            target is DemolishOrder demolition && demolition.cache == cache && demolition.IsWorkAvailable()));
+    }
+
+    internal Employee GetAssignedWorker(IWorkTarget target)
+    {
+        foreach (var entry in employeeToTaskMap)
+            if (ReferenceEquals(entry.Value.target, target)) return entry.Key;
+        return null;
+    }
+
     /// <summary>
     /// 특정 직원을 특정 작업물에 할당합니다.
     /// zone이 null이 아니면 구역 내 태스크만 선택합니다.
@@ -586,7 +642,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             return false;
         }
 
-        if (!employee.CanPerformWork(order.workType))
+        if (employee.IsDrafted || !employee.CanPerformWork(order.workType))
         {
             Debug.LogWarning($"[WorkSystemManager] {employee.Data?.employeeName}: " +
                 $"{order.workType} 작업 수행 불가 (CanPerformWork=false). " +
@@ -719,6 +775,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     public void OnWorkerCompletedTarget(Employee worker, IWorkTarget target, WorkOrder order)
     {
         if (worker == null || order == null) return;
+        bool forced = worker.Draft?.ForcedWorkType.HasValue == true;
         
         // 현재 작업 Task 찾기
         WorkTask completedTask = null;
@@ -732,6 +789,15 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         {
             // 기존 방식으로 폴백
             order.CompleteTarget(target, worker);
+        }
+
+        if (forced)
+        {
+            order.UnassignWorker(worker);
+            employeeToOrderMap.Remove(worker);
+            if (order.IsForcedOnly || order.IsCompleted()) RemoveWorkOrder(order, isCancellation: false);
+            worker.Draft.EndForcedWork(completed: true);
+            return;
         }
         
         if (showDebugInfo)
@@ -878,9 +944,11 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         {
             order.UnassignWorker(worker);
             employeeToOrderMap.Remove(worker);
+            if (order.IsForcedOnly) RemoveWorkOrder(order, isCancellation: false);
         }
 
         employeeToTaskMap.Remove(worker);
+        if (worker.Draft?.ForcedWorkType.HasValue == true) worker.Draft.EndForcedWork(completed: false);
 
         if (showDebugInfo)
         {
@@ -1072,7 +1140,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
         foreach (var order in allOrders)
         {
-            if (!order.isActive) continue;
+            if (!order.isActive || order.IsForcedOnly) continue;
             // Haul(운반) 작업물은 저장하지 않습니다.
             // DroppedItemSaveModule이 아이템 위치를 저장하고,
             // 복원 시 DroppedItem.Start() → DroppedItemManager.Register() → HaulOrder 자동 재생성됩니다.
@@ -1097,7 +1165,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             // 배정된 직원 ID
             foreach (var worker in order.assignedWorkers)
             {
-                if (worker != null)
+                if (worker != null && worker.Draft?.ForcedWorkType.HasValue != true)
                     orderData.assignedWorkerIds.Add(worker.InstanceId);
             }
 
@@ -1329,7 +1397,11 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             taskData.targetType = (int)WorkTargetType.Demolish;
             taskData.targetData = JsonUtility.ToJson(new DemolishTargetData
             {
-                buildingInstanceId = demolish.building != null ? demolish.building.InstanceId : -1
+                buildingInstanceId = demolish.building != null ? demolish.building.InstanceId : -1,
+                isExplorationCache = demolish.cache != null,
+                cellX = Mathf.FloorToInt(demolish.position.x),
+                cellY = Mathf.FloorToInt(demolish.position.y),
+                accumulatedWork = demolish.cache != null ? demolish.GetAccumulatedWork() : 0f
             });
         }
         else if (task.target is TrapRearmOrder || task.target is RescueOrder || task.target is TreatOrder || task.target is BuildingRepairOrder)
@@ -1404,6 +1476,17 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             case WorkTargetType.Demolish:
             {
                 var td = JsonUtility.FromJson<DemolishTargetData>(taskData.targetData);
+                if (td.isExplorationCache)
+                {
+                    var cache = MapGenerator.instance?.FindExplorationCache(new Vector2Int(td.cellX, td.cellY));
+                    if (cache == null) return null;
+                    return new DemolishOrder
+                    {
+                        cache = cache,
+                        position = cache.transform.position,
+                        accumulatedWork = td.accumulatedWork
+                    };
+                }
                 var building = RuntimeIDRegistry.instance?.ResolveComponent<Building>(td.buildingInstanceId);
                 if (building == null)
                 {

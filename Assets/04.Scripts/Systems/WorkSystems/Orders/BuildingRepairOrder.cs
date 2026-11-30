@@ -11,6 +11,7 @@ public class BuildingRepairOrder : IWorkTarget, IProgressiveWork, IExpiringWorkT
     public BuildingRepairOrder(Building building) { this.building = building; }
 
     public bool IsExpired => completed || building == null || !building.NeedsRepair;
+    public Building TargetBuilding => building;
     public Vector2Int BuildingSize => building != null && building.buildingData != null
         ? building.buildingData.size : Vector2Int.one;
 

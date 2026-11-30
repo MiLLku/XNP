@@ -31,6 +31,12 @@ public class MapStamper
             return false;
         }
 
+        PlaceStamp(stamp, worldPosition);
+        return true;
+    }
+
+    public void PlaceStamp(StampData stamp, Vector2Int worldPosition)
+    {
         // 지형 타일 배치
         foreach (var element in stamp.elements)
         {
@@ -65,6 +71,5 @@ public class MapStamper
             _map.SetWall(targetX, targetY, wallElement.id);
         }
 
-        return true;
     }
 }

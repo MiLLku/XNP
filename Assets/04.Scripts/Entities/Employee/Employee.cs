@@ -633,7 +633,8 @@ public class Employee : MonoBehaviour
             posX = transform.position.x,
             posY = transform.position.y,
             state = (int)currentState,
-            downedTimeLeft = TryGetComponent<EmployeeDowned>(out var dn) && dn.IsDowned ? dn.TimeLeft : 0f
+            downedTimeLeft = TryGetComponent<EmployeeDowned>(out var dn) && dn.IsDowned ? dn.TimeLeft : 0f,
+            downedCarrierId = dn != null && dn.IsDowned && dn.Carrier != null ? dn.Carrier.InstanceId : 0
         };
 
         // 각 서브 컴포넌트 데이터 수집

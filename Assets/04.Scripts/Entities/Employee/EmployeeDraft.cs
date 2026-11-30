@@ -35,6 +35,12 @@ public class EmployeeDraft : MonoBehaviour
 
     /// <summary>현재 소집 상태 여부</summary>
     public bool IsDrafted => isDrafted;
+    public bool IsWaitingAfterForcedWork { get; private set; }
+    internal WorkType? ForcedWorkType { get; private set; }
+    internal bool BlocksAutonomousCombat => ForcedWorkType.HasValue || IsWaitingAfterForcedWork;
+
+    internal bool CanStartForcedWork => isDrafted && !BlocksAutonomousCombat && employee != null &&
+        !employee.IsIncapacitated && employee.State != EmployeeState.MentalBreak;
 
     #endregion
 
@@ -94,7 +100,8 @@ public class EmployeeDraft : MonoBehaviour
     /// </summary>
     public void CommandMoveTo(Vector3 worldPosition)
     {
-        if (!isDrafted || employee == null) return;
+        if (!isDrafted || employee == null || employee.IsIncapacitated || IsWaitingAfterForcedWork) return;
+        if (ForcedWorkType.HasValue) work?.CancelWork();
 
         // 전투 기준점을 목적지로 이동 + 현재 교전 해제 (이동 명령 우선)
         GetComponent<EmployeeCombat>()?.OnPlayerMoveCommand(worldPosition);
@@ -122,6 +129,20 @@ public class EmployeeDraft : MonoBehaviour
 
     #endregion
 
+    internal void BeginForcedWork(WorkType type)
+    {
+        GetComponent<EmployeeCombat>()?.OnPlayerMoveCommand(transform.position);
+        ForcedWorkType = type;
+    }
+
+    internal void EndForcedWork(bool completed)
+    {
+        ForcedWorkType = null;
+        IsWaitingAfterForcedWork = completed && isDrafted;
+        if (isDrafted && employee.State != EmployeeState.MentalBreak)
+            employee.SetState(EmployeeState.Drafted);
+    }
+
     #region 내부 로직
 
     private void EnterDraft()
@@ -140,6 +161,9 @@ public class EmployeeDraft : MonoBehaviour
 
     private void ExitDraft()
     {
+        if (ForcedWorkType.HasValue) work?.CancelWork();
+        ForcedWorkType = null;
+        IsWaitingAfterForcedWork = false;
         // 이동 중지
         movement?.StopMoving();
 
@@ -157,13 +181,17 @@ public class EmployeeDraft : MonoBehaviour
     public void PopulateSaveData(EmployeeSaveData data)
     {
         data.isDrafted = isDrafted;
+        data.waitingAfterForcedWork = IsWaitingAfterForcedWork;
+        data.forcedWorkInProgress = ForcedWorkType.HasValue;
     }
 
     /// <summary>EmployeeSaveData에서 소집 상태를 복원합니다.</summary>
     public void RestoreFromSaveData(EmployeeSaveData data)
     {
-        // 로드 시 소집 상태는 항상 해제 (게임 재시작 시 수동으로 다시 소집)
-        isDrafted = false;
+        IsWaitingAfterForcedWork = data.waitingAfterForcedWork;
+        isDrafted = IsWaitingAfterForcedWork || data.forcedWorkInProgress;
+        if (isDrafted && !employee.IsIncapacitated && employee.State != EmployeeState.MentalBreak)
+            employee.ForceState(EmployeeState.Drafted);
     }
 
     #endregion

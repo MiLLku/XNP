@@ -58,7 +58,8 @@ public class EmployeeCombat : MonoBehaviour
     public CombatStance Stance => stance;
 
     /// <summary>방어 태세 중인지 (Employee.TakeDamage 감쇄 증폭 + 적 어그로에서 참조)</summary>
-    public bool IsDefending => draft != null && draft.IsDrafted && stance == CombatStance.Defend;
+    public bool IsDefending => draft != null && draft.IsDrafted && !draft.BlocksAutonomousCombat &&
+        stance == CombatStance.Defend;
 
     private static CombatConfig Cfg => EmployeeManager.instance != null ? EmployeeManager.instance.CombatConfig : null;
 
@@ -159,7 +160,7 @@ public class EmployeeCombat : MonoBehaviour
 
     private void Update()
     {
-        if (draft == null || !draft.IsDrafted) return;
+        if (draft == null || !draft.IsDrafted || draft.BlocksAutonomousCombat) return;
         if (employee == null || employee.IsIncapacitated) return;
         if (stance == CombatStance.Defend) return; // 방어: 공격 안 함 (효과는 TakeDamage/어그로 측)
         if (NonViolent) return;                    // 전투 결격: 소집해도 이동 명령만 따른다

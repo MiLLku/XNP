@@ -281,6 +281,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     /// </summary>
     public bool CanPerformWork(WorkType type)
     {
+        if (employee.Draft?.ForcedWorkType == type)
+            return type == WorkType.None || !IsPermanentlyBlocked(type);
+
         // 1. 기본 능력 체크
         WorkAbilities abilities = Abilities;
         if (abilities == null || !abilities.CanPerformWork(type)) return false;
@@ -312,6 +315,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
     public float GetWorkSpeed(WorkType type)
     {
+        if (type == WorkType.None && employee.Draft?.ForcedWorkType == type) return 1f;
         if (!CanPerformWork(type)) return 0f;
         if (SpeedSource != null && SpeedSource != employee) return SpeedSource.GetWorkSpeed(type) * SpeedScale;
 
@@ -568,6 +572,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         if (target is BuildingHaulOrder buildingHaulOrder)
         {
             AssignBuildingHaulWork(workOrder, buildingHaulOrder);
+            return;
+        }
+
+        if (target is ExplorationCache cache)
+        {
+            currentWorkOrder = workOrder;
+            currentWorkTarget = target;
+            OpenCacheAsync(cache, RestartWorkTask()).Forget();
             return;
         }
 
@@ -1077,16 +1089,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     }
 
     /// <summary>
-    /// 출고 작업을 할당합니다.
-    /// Phase 1: 가장 가까운 자재 보유 Stockpile로 이동 → 출고
-    /// Phase 2: 사용처(IMaterialReceiver)로 이동 → 인계
-    /// </summary>
-    /// <summary>
-    /// 자재를 가지러 갈 곳을 고릅니다 — 창고와 창고 밖 소스(건물 산출물·바닥 더미)를
-    /// 한 줄에 세워 가장 가까운 곳을 반환합니다.
-    ///
-    /// 창고를 우선하지 않습니다: 눈앞의 작업대에 재료가 쌓여 있는데
-    /// 맵 반대편 창고까지 걸어가는 것이 더 이상한 동작이기 때문입니다.
+    /// 경로 비교에 쓸 후보로 충분한 양을 모을 수 없을 때 재고와 도달 가능 여부를 다시 확인합니다.
     /// </summary>
     private IMaterialSource FindNearestMaterialSource(Vector2Int from, ItemData item, int amount,
         Predicate<IMaterialSource> accept)
@@ -1104,6 +1107,105 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         Vector3 p = src.GetWithdrawPosition();
         return Vector2Int.Distance(from, new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y)));
+    }
+
+    private Queue<IMaterialSource> PlanMaterialPickups(MaterialRequest request, int amount, float pickupTime)
+    {
+        var start = movement.GetFootTile();
+        var site = request.receiver as ConstructionSite;
+        var destination = Vector2Int.FloorToInt(request.receiver.GetDeliveryPosition());
+        var sources = new List<IMaterialSource>();
+        if (StockpileManager.instance != null)
+        {
+            foreach (var stock in StockpileManager.instance.All)
+                if (stock != null && stock.CanWithdraw && stock.GetStoredAmount(request.itemData) > 0)
+                    sources.Add(stock);
+        }
+        if (MaterialSourceRegistry.instance != null)
+            sources.AddRange(MaterialSourceRegistry.instance.GetAvailableSources(request.itemData));
+
+        // 후보 타일을 좁혀 대량의 바닥 더미가 있어도 경로 탐색 횟수를 제한한다.
+        // 같은 칸의 더미는 모두 남기고, 전량을 보유한 출처도 별도로 비교한다.
+        var candidates = sources
+            .Select(source => (source, tile: Vector2Int.FloorToInt(source.GetWithdrawPosition()),
+                count: source.GetStoredAmount(request.itemData)))
+            .Where(pickup => ReachabilityMap.CanReach(start, pickup.source.GetWithdrawPosition()))
+            .OrderBy(pickup => Vector2Int.Distance(start, pickup.tile) + Vector2Int.Distance(pickup.tile, destination))
+            .ToList();
+        var nearby = candidates.GroupBy(pickup => pickup.tile).Take(Mathf.Clamp(amount, 12, 24))
+            .SelectMany(group => group).ToList();
+        var full = candidates.Where(pickup => pickup.count >= amount).Take(8);
+
+        var travelTimes = new Dictionary<(Vector2Int from, Vector2Int to), float>();
+        float TravelTime(Vector2Int from, Vector2Int to)
+        {
+            var leg = (from, to);
+            if (!travelTimes.TryGetValue(leg, out float time))
+            {
+                time = movement.EstimateTravelTime(from, to, exactGoal: site != null);
+                travelTimes.Add(leg, time);
+            }
+            return time;
+        }
+
+        var deliveryTimes = new Dictionary<Vector2Int, float>();
+        float DeliveryTime(Vector2Int from)
+        {
+            if (!deliveryTimes.TryGetValue(from, out float time))
+            {
+                if (site == null)
+                    time = TravelTime(from, destination);
+                else
+                    time = site.TryGetDeliveryPosition(from, out var delivery)
+                        ? TravelTime(from, Vector2Int.FloorToInt(delivery))
+                        : float.PositiveInfinity;
+                deliveryTimes.Add(from, time);
+            }
+            return time;
+        }
+
+        IMaterialSource direct = null;
+        float directTime = float.PositiveInfinity;
+        foreach (var pickup in full)
+        {
+            float time = TravelTime(start, pickup.tile) + pickupTime + DeliveryTime(pickup.tile);
+            if (time >= directTime) continue;
+            direct = pickup.source;
+            directTime = time;
+        }
+
+        var route = new Queue<IMaterialSource>();
+        var position = start;
+        float elapsed = 0f;
+        bool usedStockpile = false;
+        while (amount > 0 && elapsed < directTime)
+        {
+            // 매번 다음 수집 지점까지 이동한 뒤 현장에 가는 비용이 가장 작은 곳을 고른다.
+            int bestIndex = -1;
+            float bestTime = float.PositiveInfinity;
+            for (int i = 0; i < nearby.Count; i++)
+            {
+                var pickup = nearby[i];
+                if (usedStockpile && pickup.source is Stockpile) continue;
+                float time = TravelTime(position, pickup.tile) + DeliveryTime(pickup.tile);
+                if (time > bestTime || (time == bestTime &&
+                    (bestIndex < 0 || pickup.count <= nearby[bestIndex].count))) continue;
+                bestIndex = i;
+                bestTime = time;
+            }
+            if (bestIndex < 0) break;
+
+            var next = nearby[bestIndex];
+            elapsed += TravelTime(position, next.tile) + pickupTime;
+            position = next.tile;
+            route.Enqueue(next.source);
+            amount -= next.count;
+            usedStockpile |= next.source is Stockpile; // 창고는 같은 재고를 공유한다.
+            nearby.RemoveAt(bestIndex);
+        }
+
+        if (amount <= 0 && elapsed + DeliveryTime(position) < directTime) return route;
+        return direct == null ? null : new Queue<IMaterialSource>(new[] { direct });
     }
 
     private void AssignWithdrawWork(WorkOrder workOrder, WithdrawOrder withdrawOrder)
@@ -1124,7 +1226,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
     /// <summary>
     /// 2단계 출고 흐름.
-    /// Phase 1: 자재 보유한 가장 가까운 Stockpile로 이동 → Withdraw
+    /// Phase 1: 선택한 경로를 따라 자재를 수집
     /// Phase 2: receiver.GetDeliveryPosition()으로 이동 → OnMaterialDelivered 호출
     /// </summary>
     private async UniTaskVoid WithdrawWorkAsync(WorkOrder order, WithdrawOrder withdrawOrder, CancellationToken ct)
@@ -1137,9 +1239,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         }
 
         // ── Phase 1: 자재 지점을 돌며 요청량 수집 → 출고 ─────────────────────
-        // 한 지점이 전량을 가지면 그곳 한 번으로 끝나고, 아니면(1개짜리 바닥 더미 등)
-        // 가까운 지점부터 차례로 들러 모자란 만큼 꺼냅니다.
-        // 도착하기 전에 다른 직원이 자재를 가져갔으면 현재 위치 기준으로 재탐색합니다.
+        // 전량 출고와 여러 지점 수집의 총비용을 비교한다. 재고가 바뀌면 남은 양을 다시 계획한다.
         const int MAX_EXTRA_ATTEMPTS = 3;
 
         var carryPile = carriedPile = new Dictionary<ItemData, int>();
@@ -1159,6 +1259,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             };
         }
 
+        Queue<IMaterialSource> pickups = null;
         for (int attempt = 0; attempt < maxAttempts && gathered < request.amount; attempt++)
         {
             int need = request.amount - gathered;
@@ -1167,11 +1268,20 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 Mathf.FloorToInt(transform.position.y)
             );
 
-            // 남은 양을 한 번에 댈 지점 우선, 없으면 1개라도 가진 가장 가까운 지점
-            source = FindNearestMaterialSource(footTile, request.itemData, need, accept)
-                  ?? FindNearestMaterialSource(footTile, request.itemData, 1, accept);
+            if (pickups == null || pickups.Count == 0)
+                pickups = PlanMaterialPickups(request, need, withdrawOrder.GetWorkTime());
+
+            source = pickups != null && pickups.Count > 0
+                ? pickups.Dequeue()
+                : FindNearestMaterialSource(footTile, request.itemData, 1, accept);
 
             if (source == null) break;
+            if ((source is UnityEngine.Object sourceObject && sourceObject == null) ||
+                !source.IsSourceAvailable || source.GetStoredAmount(request.itemData) <= 0)
+            {
+                pickups = null;
+                continue;
+            }
 
             Vector3 sourcePos = source.GetWithdrawPosition();
 
@@ -1194,15 +1304,22 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             }
 
             // 도착 후 출고 — 이동하는 사이 자재가 소진됐으면 다음 후보 지점으로 재시도
-            int take = Mathf.Min(need, source.GetStoredAmount(request.itemData));
+            bool sourceStillHere = !(source is UnityEngine.Object arrivedSource && arrivedSource == null) &&
+                source.IsSourceAvailable &&
+                Vector2Int.FloorToInt(source.GetWithdrawPosition()) == Vector2Int.FloorToInt(sourcePos);
+            int take = sourceStillHere ? Mathf.Min(need, source.GetStoredAmount(request.itemData)) : 0;
             if (take > 0 && source.Withdraw(request.itemData, take))
             {
                 gathered += take;
                 AddToCarryPile(carryPile, request.itemData, take);
             }
-            else if (showDebugInfo)
-                Debug.Log($"[Work] {employee.DisplayName}: 출고 실패(도착 전 소진) — " +
-                          $"다른 자재 지점 재탐색 ({attempt + 1}/{maxAttempts})");
+            else
+            {
+                pickups = null;
+                if (showDebugInfo)
+                    Debug.Log($"[Work] {employee.DisplayName}: 출고 실패(도착 전 소진) — " +
+                              $"다른 자재 지점 재탐색 ({attempt + 1}/{maxAttempts})");
+            }
         }
 
         if (gathered < request.amount)
@@ -1602,7 +1719,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         if (target == null || !target.IsWorkAvailable())
         {
-            CompleteWork();
+            if (employee.Draft?.ForcedWorkType.HasValue == true) CancelWork();
+            else CompleteWork();
+            return;
+        }
+
+        if (target is InteractionManager.DraftToolWork tool && !tool.IsInRange)
+        {
+            CancelWork();
             return;
         }
 
@@ -1696,7 +1820,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         {
             workProgress += Time.deltaTime / workTime;
 
-            if (employee.State != EmployeeState.Working || !target.IsWorkAvailable())
+            if (employee.State != EmployeeState.Working || !target.IsWorkAvailable() ||
+                (target is ExplorationCache && !movement.IsAtWorkPosition(target.GetWorkPosition())) ||
+                (target is InteractionManager.DraftToolWork tool && !tool.IsInRange))
             {
                 // 작업이 중단된 사유 명확히 로깅
                 string reason = (employee.State != EmployeeState.Working)
@@ -1770,7 +1896,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 workProgress = 0f;
                 CancelWorkTask();
 
-                employee.SetState(EmployeeState.Idle);
+                employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
                 return;
             }
 
@@ -1797,7 +1923,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             if (currentWorkTarget == null)
             {
                 currentWorkOrder = null;
-                employee.SetState(EmployeeState.Idle);
+                employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
             }
         }
         else
@@ -1846,14 +1972,29 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         reservedMedicalBed = null;
     }
 
-    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct)
+    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct, bool exactTile = false)
     {
         bool arrived = false, failed = false;
         employee.SetState(EmployeeState.Moving);
-        movement.MoveTo(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+        if (exactTile)
+            movement.MoveToExactTile(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+        else
+            movement.MoveTo(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
         await UniTask.WaitUntil(() => arrived || failed || !stillValid(), GameLoop.Frame, ct);
         if (!arrived && !failed) movement.StopMoving();
         return arrived && stillValid();
+    }
+
+    private async UniTaskVoid OpenCacheAsync(ExplorationCache cache, CancellationToken ct)
+    {
+        var position = cache.GetWorkPosition();
+        if (!await WalkToAsync(position, cache.IsWorkAvailable, ct, exactTile: true) ||
+            !movement.IsAtWorkPosition(position))
+        {
+            CancelWork();
+            return;
+        }
+        StartWork(cache);
     }
 
     /// <summary>소생: 환자에게 가서 들고 → 침대로 옮겨 → 소생 작업 → 깨운다</summary>
@@ -1861,6 +2002,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         var patient = order.patient;
         var downed = patient != null ? patient.GetComponent<EmployeeDowned>() : null;
+        bool alreadyCarrying = downed != null && downed.Carrier == employee;
+        if (alreadyCarrying) carriedPatient = downed;
         Func<bool> valid = () => patient != null && patient.IsDowned && downed != null &&
                                  (downed.Carrier == null || downed.Carrier == employee);
 
@@ -1869,13 +2012,14 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         reservedMedicalBed = medical;
         carriedPatient = downed;
 
-        // 1) 환자에게
-        if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
-            !await WalkToAsync(patient.transform.position, valid, ct))
-        { CancelWork(); return; }
+        if (!alreadyCarrying)
+        {
+            if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
+                !await WalkToAsync(patient.transform.position, valid, ct))
+            { CancelWork(); return; }
+            downed.PickUp(employee);
+        }
 
-        // 2) 들어서 침대로
-        downed.PickUp(employee);
         if (!await WalkToAsync(bedPos, valid, ct)) { CancelWork(); return; }
         downed.PutDown(bedPos);
 
@@ -1982,7 +2126,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             movement.StopMoving();
         }
 
-        employee.SetState(EmployeeState.Idle);
+        if (employee.State != EmployeeState.MentalBreak)
+            employee.SetState(employee.IsDrafted ? EmployeeState.Drafted : EmployeeState.Idle);
     }
 
     #endregion

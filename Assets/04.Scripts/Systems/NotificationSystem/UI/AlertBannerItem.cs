@@ -28,6 +28,7 @@ public class AlertBannerItem : MonoBehaviour
     private AlertReport _report;
     private RectTransform _detailRoot;
     private string _shownSignature;
+    private List<AlertDetailRow> _detailRows;
 
     private void Awake()
     {
@@ -89,10 +90,12 @@ public class AlertBannerItem : MonoBehaviour
         {
             if (_detailRoot != null && _detailRoot.gameObject.activeSelf) _detailRoot.gameObject.SetActive(false);
             _shownSignature = null;
+            _detailRows = null;
             return;
         }
 
         var rows = _report.details();
+        _detailRows = rows;
         EnsureRoot();
         _detailRoot.SetSiblingIndex(transform.GetSiblingIndex() + 1);
         if (!_detailRoot.gameObject.activeSelf) _detailRoot.gameObject.SetActive(true);
@@ -104,10 +107,13 @@ public class AlertBannerItem : MonoBehaviour
         _shownSignature = sig.ToString();
 
         RuntimeUI.Clear(_detailRoot);
-        foreach (var r in rows)
+        for (int i = 0; i < rows.Count; i++)
         {
-            var row = r;
-            var btn = RuntimeUI.Btn(_detailRoot, row.label, 0, () => row.onClick?.Invoke(), RowColor);
+            int index = i;
+            var btn = RuntimeUI.Btn(_detailRoot, rows[index].label, 0, () =>
+            {
+                if (_detailRows != null && index < _detailRows.Count) _detailRows[index].onClick?.Invoke();
+            }, RowColor);
             var txt = btn.GetComponentInChildren<TextMeshProUGUI>();
             if (txt != null) { txt.alignment = TextAlignmentOptions.MidlineLeft; txt.margin = new Vector4(10f, 0f, 6f, 0f); }
         }

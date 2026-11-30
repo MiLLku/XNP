@@ -73,6 +73,19 @@ public class MedicalManager : MonoBehaviour
         map[patient] = order;
     }
 
+    internal void ResumeRescue(Employee patient, Employee carrier)
+    {
+        var wsm = WorkSystemManager.instance;
+        if (patient == null || carrier == null || carrier == patient || wsm == null ||
+            carrier.IsIncapacitated || carrier.IsDrafted || !carrier.CanPerformWork(WorkType.Treatment) ||
+            !patient.TryGetComponent(out EmployeeDowned downed) || !downed.IsDowned ||
+            !RescueOrder.FindBed(patient, out _, out _)) return;
+
+        Ensure(rescueOrders, patient, wsm, () => new RescueOrder(patient), "소생");
+        downed.PickUp(carrier);
+        if (!wsm.AssignEmployeeToOrder(carrier, rescueOrders[patient])) downed.PutDown();
+    }
+
     /// <summary>끝났거나 필요 없어진 작업물을 치운다 (맡은 사람이 없을 때만 — 진행 중이면 끝나기를 기다린다)</summary>
     private static void Prune(Dictionary<Employee, WorkOrder> map, WorkSystemManager wsm)
     {

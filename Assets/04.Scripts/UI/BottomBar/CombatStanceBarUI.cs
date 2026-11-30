@@ -113,9 +113,17 @@ public class CombatStanceBarUI : MonoBehaviour
 
         bool drafted = draft != null && draft.IsDrafted;
 
-        if (nameText != null) nameText.text = selected.DisplayName;
+        if (nameText != null)
+        {
+            nameText.text = selected.DisplayName;
+            if (selected.State == EmployeeState.Downed)
+                nameText.text += " · 쓰러짐";
+            else if (draft != null && draft.IsWaitingAfterForcedWork)
+                nameText.text += " · 소집 해제 필요";
+        }
 
         if (draftButtonText != null) draftButtonText.text = drafted ? "해제" : "소집";
+        if (draftButton != null) draftButton.interactable = !selected.IsIncapacitated;
         SetButtonColor(draftButton, drafted ? ColDrafted : ColInactive);
 
         RefreshStanceButton(holdButton,   CombatStance.HoldPosition, drafted);
@@ -128,7 +136,7 @@ public class CombatStanceBarUI : MonoBehaviour
     {
         if (btn == null) return;
 
-        bool usable = drafted && combat != null && combat.CanUseStance(stance);
+        bool usable = drafted && draft.BlocksAutonomousCombat == false && combat != null && combat.CanUseStance(stance);
         btn.interactable = usable;
 
         bool current = drafted && combat != null && combat.Stance == stance;

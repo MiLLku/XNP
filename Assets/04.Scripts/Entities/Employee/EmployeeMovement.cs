@@ -267,6 +267,14 @@ public class EmployeeMovement : MonoBehaviour
         return !isMoving && !isFalling && foot == WorldToFootTile(workPosition) && CanRestAt(foot);
     }
 
+    internal float EstimateTravelTime(Vector2Int from, Vector2Int to, bool exactGoal)
+    {
+        if (pathfinder == null || ReachabilityMap.Current?.IsReachable(from, to) == false)
+            return float.PositiveInfinity;
+
+        return pathfinder.GetPathCost(from, to, allowGoalFallback: !exactGoal) / Mathf.Max(0.1f, tileTransitionSpeed);
+    }
+
     internal bool CanReachExactTile(Vector2Int goal, PathOptions options = null)
     {
         if (pathfinder == null || isFalling || !pathfinder.IsValidPosition(goal)) return false;

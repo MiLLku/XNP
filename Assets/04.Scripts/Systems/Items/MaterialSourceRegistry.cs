@@ -36,6 +36,17 @@ public class MaterialSourceRegistry : DestroySingleton<MaterialSourceRegistry>
 
     #region 조회
 
+    internal IEnumerable<IMaterialSource> GetAvailableSources(ItemData item)
+    {
+        for (int i = _sources.Count - 1; i >= 0; i--)
+        {
+            var source = _sources[i];
+            if (!IsAlive(source)) { _sources.RemoveAt(i); continue; }
+            if (source.IsSourceAvailable && source.GetStoredAmount(item) > 0)
+                yield return source;
+        }
+    }
+
     /// <summary>
     /// 창고 밖에 있는 해당 자재의 총량. 파괴된 소스는 훑는 김에 정리합니다.
     /// </summary>
