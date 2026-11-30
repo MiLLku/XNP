@@ -159,10 +159,14 @@ public class EnemyNavigator : MonoBehaviour
                        || (!ReferenceEquals(TargetBuilding, null) && TargetBuilding == null);
         // 굴착 경로는 끝까지 판다 — 직원이 움직일 때마다 다시 짜면 굴이 이리저리 갈팡질팡한다
         bool keepDigging = _digPath && _path.Count > 0 && !OffPath();
+        if (_path.Count == 0) _repathTimer = Mathf.Min(_repathTimer, REPATH_INTERVAL);
         if ((_repathTimer <= 0f && !keepDigging) || targetGone)
         {
             _repathTimer = REPATH_INTERVAL;
+            _searchedFar = false;
             Replan();
+            // 돌파·발판 탐색은 한 번에 수십 ms — 배속에서도 실제 시간으로 1.5초에 한 번만 다시 짠다
+            if (_searchedFar) _repathTimer = REPATH_INTERVAL * Mathf.Max(1f, Time.timeScale);
         }
 
         // 지나간 경유점 제거
@@ -217,6 +221,31 @@ public class EnemyNavigator : MonoBehaviour
         foreach (var d in new[] { Vector2Int.up, Vector2Int.left, Vector2Int.right, new Vector2Int(-1, -1), new Vector2Int(1, -1) })
             if (_walkFinder.IsValidPosition(foot + d)) return foot + d;
         return null;
+    }
+
+    private bool _searchedFar;
+
+    /// <summary>닿지 못한 목표 — 실패한 탐색은 반복 상한까지 돌므로(수백 ms) 적들이 나눠 쓰고 잠시 다시 찾지 않는다</summary>
+    private static readonly List<(TilePathfinder finder, Vector2Int from, Vector2Int goal, float until)> FailedGoals
+        = new List<(TilePathfinder, Vector2Int, Vector2Int, float)>();
+    private const float FAILED_GOAL_SECONDS = 5f; // 실제 시간
+    private const int FAILED_GOAL_RADIUS = 2;
+    private const int FAILED_FROM_RADIUS = 30;
+
+    /// <summary>돌파·발판 경로 탐색 — 조금 전 가까이에서 실패한 목표는 바로 null</summary>
+    private List<Vector2Int> FindForcedPath(TilePathfinder finder, Vector2Int from, Vector2Int goal)
+    {
+        FailedGoals.RemoveAll(f => Time.unscaledTime >= f.until);
+        foreach (var f in FailedGoals)
+            if (f.finder == finder
+                && Mathf.Abs(f.goal.x - goal.x) <= FAILED_GOAL_RADIUS && Mathf.Abs(f.goal.y - goal.y) <= FAILED_GOAL_RADIUS
+                && Mathf.Abs(f.from.x - from.x) <= FAILED_FROM_RADIUS && Mathf.Abs(f.from.y - from.y) <= FAILED_FROM_RADIUS)
+                return null;
+
+        _searchedFar = true;
+        var p = finder.FindPath(from, goal, null, logFailure: false);
+        if (p == null) FailedGoals.Add((finder, from, goal, Time.unscaledTime + FAILED_GOAL_SECONDS));
+        return p;
     }
 
     private void Replan()
@@ -293,7 +322,7 @@ public class EnemyNavigator : MonoBehaviour
         for (int i = 0; finder != null && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
         {
             var e = staff[i];
-            var p = finder.FindPath(foot, FootOf(e.transform.position), null, logFailure: false);
+            var p = FindForcedPath(finder, foot, FootOf(e.transform.position));
             if (p == null) continue;
             TargetEmployee = e;
             _path.AddRange(p);
@@ -383,7 +412,7 @@ public class EnemyNavigator : MonoBehaviour
         var finder = canBuild ? _breachBuildFinder : _breachFinder;
         for (int i = 0; i < Mathf.Min(cands.Count, MAX_BREACH_TARGETS); i++)
         {
-            var p = finder.FindPath(foot, FootOf(cands[i].transform.position), null, logFailure: false);
+            var p = FindForcedPath(finder, foot, FootOf(cands[i].transform.position));
             if (p == null) continue;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
@@ -416,7 +445,7 @@ public class EnemyNavigator : MonoBehaviour
                 p = _walkFinder.FindPath(foot, bf, null, logFailure: false);
             if (p != null) { TargetBuilding = cands[i]; _path.AddRange(p); return true; }
             if (breach == null) continue;
-            p = breach.FindPath(foot, bf, null, logFailure: false);
+            p = FindForcedPath(breach, foot, bf);
             if (p == null) continue;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
