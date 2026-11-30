@@ -314,6 +314,9 @@ public class EnemyNavigator : MonoBehaviour
         }
         if (best != null && !StaffOnly && !IsGuarding) { TargetBuilding = best; _path.AddRange(bestPath); return; }
 
+        // 3-1. 막힌 기지 — 벽·문을 부숴서라도 시설로 (습격은 기지를 부수러 온다 — 굴에 숨은 직원을 파러 가는 것은 그다음)
+        if (!StaffOnly && !IsGuarding && PlanSabotageTarget(foot, canBreach, canBuild)) return;
+
         // 4. 막힌 굴 — 자연 지형을 파며 가장 가까운 직원 쪽으로 (길 위의 건물은 부순다)
         bool canDig = _xenops == null || _xenops.Data == null || _xenops.Data.canDigTerrain;
         for (int i = 0; canDig && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
