@@ -67,6 +67,8 @@ public class ErosionProjectile : MonoBehaviour, IPoolable
             ReturnToPool();
     }
 
+    private const float HIT_PROBE = 0.4f;
+
     // ─── 충돌 처리 ──────────────────────────────
     private void OnTriggerEnter2D(Collider2D other)
     {
@@ -130,8 +132,8 @@ public class ErosionProjectile : MonoBehaviour, IPoolable
         var mapRenderer = MapGenerator.instance.MapRendererInstance;
         if (gameMap == null || mapRenderer == null) return;
 
-        // 투사체 현재 위치 → 타일 좌표
-        Vector3Int cellPos = tilemap.WorldToCell(transform.position);
+        // 닿은 순간 중심은 아직 벽 바깥 칸이다 — 날아가는 쪽으로 조금 앞을 맞은 칸으로 본다
+        Vector3Int cellPos = tilemap.WorldToCell(transform.position + (Vector3)(_rb.linearVelocity.normalized * HIT_PROBE));
         int x = cellPos.x;
         int y = cellPos.y;
 

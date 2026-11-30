@@ -304,7 +304,7 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
 
         // ── 3. 거리·시야 평가 (박스 사정거리) ──
         Vector2 myPos   = transform.position;
-        Vector2 tgtPos  = _lockedTarget.transform.position;
+        Vector2 tgtPos  = AimPoint(_lockedTarget);
         float   dx      = Mathf.Abs(tgtPos.x - myPos.x);
         float   dy      = Mathf.Abs(tgtPos.y - myPos.y);
         bool    inRange = dx <= attackRangeX && dy <= attackRangeY;
@@ -641,7 +641,7 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
     private bool HasLineOfSight(Component target)
     {
         Vector2 origin = transform.position;
-        Vector2 targetPos = target.transform.position;
+        Vector2 targetPos = AimPoint(target);
         Vector2 dir = targetPos - origin;
         float   dist = dir.magnitude;
 
@@ -661,6 +661,13 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         }
 
         return true; // 아무것도 없으면 LOS OK
+    }
+
+    /// <summary>노릴 지점 — 몸 가운데. 발밑(직원)·왼쪽 아래 모서리(건물)를 노리면 탄이 가는 길에 땅에 먼저 닿는다</summary>
+    private static Vector2 AimPoint(Component target)
+    {
+        var col = target.GetComponent<Collider2D>();
+        return col != null ? (Vector2)col.bounds.center : (Vector2)target.transform.position;
     }
 
     /// <summary>콜라이더가 지정 타겟(Employee/Building)에 속하는지 확인합니다.</summary>
