@@ -615,8 +615,18 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
             new Vector2Int(x + size.x / 2, y + size.y),
             below,
             new Vector2Int(x - 1, y - 1),
-            new Vector2Int(x + size.x, y - 1)
+            new Vector2Int(x + size.x, y - 1),
+            // 건설 작업 범위(위 2칸·아래 1칸)와 맞춘다 — 방 천장, 같은 높이로 잇는 바닥(다리)
+            new Vector2Int(x + size.x / 2, y - 2),
+            new Vector2Int(x - 1, y - 2),
+            new Vector2Int(x + size.x, y - 2),
+            OverEdge(x - 1, x),
+            OverEdge(x + size.x, x + size.x - 1)
         };
+
+        // 옆 바닥 위에 서서 발 한 칸 아래로 건넨다 — 청사진 윗칸이 막혀 있으면 손이 닿지 않는다
+        Vector2Int OverEdge(int standX, int edgeX)
+            => y + size.y < GameMap.MAP_HEIGHT && deliveryMap.TileGrid[edgeX, y + size.y] == 0 ? new Vector2Int(standX, y + size.y) : below;
 
         // 공중 건설에는 발밑 사다리를 우선하고, 사다리 연장·수리에는 옆의 완공 사다리도 우선한다.
         bool ladderBelow = pathfinder.IsLadder(below);
