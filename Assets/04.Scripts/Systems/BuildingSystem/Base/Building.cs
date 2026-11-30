@@ -399,6 +399,17 @@ public class Building : MonoBehaviour, IHeatSource
         else EnsureRepairOrder();
     }
 
+    /// <summary>비를 맞아 낡는다 — floorRatio 아래로는 깎지 않아 비로 부서지지는 않는다</summary>
+    internal void WearFromRain(float ratio, float floorRatio)
+    {
+        if (!_isFunctional || buildingData == null || buildingData.maxHealth <= 0 || DebugManager.IsBlocked(DebugFlag.Damage)) return;
+        int floor = Mathf.CeilToInt(buildingData.maxHealth * floorRatio);
+        int worn = Mathf.Max(floor, _currentHealth - Mathf.Max(1, Mathf.RoundToInt(buildingData.maxHealth * ratio)));
+        if (worn >= _currentHealth) return;
+        _currentHealth = worn;
+        EnsureRepairOrder();
+    }
+
     /// <summary>부서짐 — 사용 불가로 남긴다 (클릭은 되도록 콜라이더는 남긴다)</summary>
     public void Break(bool silent = false)
     {

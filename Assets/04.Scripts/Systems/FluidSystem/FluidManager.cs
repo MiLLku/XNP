@@ -121,6 +121,19 @@ public class FluidManager : DestroySingleton<FluidManager>, ISaveModule
     [Tooltip("이 지속형 이벤트가 진행 중이면 비가 내립니다 (Resources/Events/Rain). 비는 물로 쌓이지 않고, 맞은 직원에게 '축축함'만 붙습니다.")]
     [SerializeField] private EventData rainEvent;
 
+    [Header("비 — 건물이 낡음 (수치는 임시)")]
+    [Tooltip("비 오는 게임 1시간마다 지붕 없는 건물이 잃는 체력 (최대 체력의 비율)")]
+    [Range(0f, 1f)] [SerializeField] private float rainWearPerHour = 0.02f;
+
+    [Tooltip("비로는 체력이 이 비율 아래로 내려가지 않는다 — 비 때문에 부서져 사라지지 않게")]
+    [Range(0f, 1f)] [SerializeField] private float rainWearFloor = 0.1f;
+
+    [Tooltip("비를 맞아도 괜찮은 건물 ID — 원래 바깥용 (풍력 발전기·유정·양수기·전선). 구조물(기반시설)과 밭은 늘 제외")]
+    [SerializeField] private List<int> rainProofBuildingIds = new List<int> { 3400, 3014, 3013, 3402 };
+
+    /// <summary>비가 온 시간 (게임 시간) — 1이 될 때마다 건물이 낡는다. 저장하지 않는다</summary>
+    private float rainedHours;
+
     [Header("그리기")]
     [Tooltip("XNP/Fluid 셰이더 머티리얼. 비우면 계산만 하고 그리지 않습니다.")]
     [SerializeField] private Material fluidMaterial;
@@ -522,6 +535,36 @@ public class FluidManager : DestroySingleton<FluidManager>, ISaveModule
 
     #region 흐름 계산
 
+    /// <summary>비 오는 동안 지붕 없는 건물이 천천히 낡는다 (수리로 되돌린다)</summary>
+    private void UpdateRainWear()
+    {
+        if (!IsRaining || DayCycle.instance == null || (SaveManager.instance != null && SaveManager.instance.IsLoading)) return;
+        rainedHours += Time.deltaTime * 24f / Mathf.Max(1f, DayCycle.instance.DayLengthInSeconds);
+        if (rainedHours < 1f) return;
+        rainedHours -= 1f;
+
+        var rooms = RoomManager.instance;
+        if (rooms == null) return;
+        foreach (var b in FindObjectsByType<Building>(FindObjectsSortMode.None))
+            if (WearsInRain(b) && IsRainedOn(b, rooms)) b.WearFromRain(rainWearPerHour, rainWearFloor);
+    }
+
+    private bool WearsInRain(Building b)
+        => b.buildingData != null && b.buildingData.maxHealth > 0
+           && b.buildingData.category != BuildingCategory.Infrastructure
+           && b.GetComponent<FloorTile>() == null && b.GetComponent<CropPlot>() == null
+           && !rainProofBuildingIds.Contains(b.buildingData.buildingID);
+
+    /// <summary>차지하는 칸 중 하나라도 하늘이 뚫렸는지</summary>
+    private static bool IsRainedOn(Building b, RoomManager rooms)
+    {
+        var origin = Vector2Int.FloorToInt(b.transform.position);
+        for (int x = 0; x < b.buildingData.size.x; x++)
+            for (int y = 0; y < b.buildingData.size.y; y++)
+                if (rooms.IsOpenToSky(origin.x + x, origin.y + y)) return true;
+        return false;
+    }
+
     private void Update()
     {
         if (gameMap == null)
@@ -529,6 +572,8 @@ public class FluidManager : DestroySingleton<FluidManager>, ISaveModule
             EnsureGameMap();
             return;
         }
+        UpdateRainWear();
+
         ventTimer += Time.deltaTime;
         if (ventTimer >= ventInterval)
         {
