@@ -54642,7 +54642,7 @@ MonoBehaviour:
   stageConfig: {fileID: 11400000, guid: 1024491685f93c54ebf14612cd2ef6e8, type: 2}
   recoveryConfig: {fileID: 11400000, guid: 36cc49acc36fddf418452a97d345a195, type: 2}
   washConfig: {fileID: 11400000, guid: 0f7a0e018e5022f458231b3df0dd18da, type: 2}
-  corrodedXenopsDataId: 6100
+  corrodedXenopsDataId: 6109
   showDebugLogs: 0
   runtimeFloorReduction: 0
 --- !u!1 &1788568269

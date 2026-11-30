@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8834010dd0185a74682fc5b84b501adf, type: 3}
+  m_Name: MutantEmployeeData
+  m_EditorClassIdentifier: Assembly-CSharp::ErosionShooterData
+  xenopsID: 6109
+  xenopsName: "\uBCC0\uC774\uCCB4"
+  description: "\uC644\uC804\uD788 \uCE68\uC2DD\uB41C \uC9C1\uC6D0\uC774 \uBCC0\uD55C \uC801. \uCE68\uC2DD \uC0AC\uC218\uCC98\uB7FC \uCE68\uC2DD\uC131 \uD22C\uC0AC\uCCB4\uB97C \uBC1C\uC0AC\uD55C\uB2E4."
+  icon: {fileID: 21300000, guid: 769648aaf4cd9be4a8979156db6f9efe, type: 3}
+  xenopsType: 1
+  grade: 2
+  prefab: {fileID: 5663392544619772851, guid: 7a3f9ef8c49193d4882c9acbf13f5abb, type: 3}
+  benefits: []
+  drawbacks: []
+  canBreachBuildings: 1
+  canBuildFloor: 1
+  canDigTerrain: 1
+  prefersBreaching: 0
+  rangedAimTime: 0.6
+  rangedAccuracy: 0.8
+  codexObservePercent: 3
+  codexKillPercent: 8
+  maxInterpretationLevel: 10
+  baseExpRequired: 50
+  expPerInteraction: 10
+  equipmentSlot: 0
+  effectRadius: 3
+  infiltrateInterval: 30
+  hostileStats:
+    moveSpeed: 2.5
+    maxHealth: 80
+    defense: 0
+    attackSpeed: 1.36
+    attackDamage: 1
+    attackRange: 8
+    size: 1
+    aoeErosionPerSecond: 25
+    aoeErosionRange: 2.5
+    erosionCapPerEmployee: -1
+    subdueDropItemId: 16
+    subdueDropAmount: 1
+  projectilePrefab: {fileID: 1201937194289528831, guid: fbb3f9640d05c064896017bed360a676, type: 3}
+  projectileSpeed: 8
+  projectileLifetime: 3
+  erosionOnHit: 12
+  healthDamageOnHit: 1
+  structureDamage: 50
