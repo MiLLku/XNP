@@ -388,6 +388,8 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             if (showDebugInfo) Debug.LogWarning("[WorkSystemManager] TryAssign 실패: employee=null");
             return false;
         }
+        // 불러오는 동안에는 저장된 배정을 되돌리기 전이라, 먼저 집으면 원래 하던 직원의 일(강제 작업 포함)을 가로챈다
+        if (SaveManager.instance?.IsLoading == true) return false;
         if (!employee.IsAvailableForWork)
         {
             if (showDebugInfo)
@@ -536,7 +538,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return enabledTypes
             .Where(t => employee.CanPerformWork(t))
             .SelectMany(t => allOrders.Where(o =>
-                o.workType == t && o.isActive && !o.isPaused && o.CanAssignWorker() &&
+                o.workType == t && o.isActive && !o.isPaused && !o.IsForcedOnly && o.CanAssignWorker() &&
                 // 전용 할당 작업물은 사전 등록된 직원만 자격을 가짐
                 (o.IsAutoPickup || o.IsWorkerAssigned(employee))
             ))
