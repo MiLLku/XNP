@@ -581,7 +581,13 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     internal bool TryAssignForcedWork(Employee worker, WorkOrder order, WorkTask task)
     {
         if (order == null || task == null || !CanForceWork(worker, order.workType) ||
-            !HasWorkOrder(order) || !order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
+            !HasWorkOrder(order)) return false;
+        return AssignForcedWork(worker, order, task, 0f);
+    }
+
+    private bool AssignForcedWork(Employee worker, WorkOrder order, WorkTask task, float progress)
+    {
+        if (!order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
             !task.CanBeAssignedTo(worker)) return false;
 
         worker.CancelWork();
@@ -595,6 +601,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         employeeToOrderMap[worker] = order;
         employeeToTaskMap[worker] = task;
         worker.Draft.BeginForcedWork(order.workType);
+        worker.GetComponent<EmployeeWork>().ResumeProgress = progress;
         task.Start();
         worker.AssignWork(order, task.target);
         return true;
@@ -1140,7 +1147,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
         foreach (var order in allOrders)
         {
-            if (!order.isActive || order.IsForcedOnly) continue;
+            if (!order.isActive) continue;
             // Haul(운반) 작업물은 저장하지 않습니다.
             // DroppedItemSaveModule이 아이템 위치를 저장하고,
             // 복원 시 DroppedItem.Start() → DroppedItemManager.Register() → HaulOrder 자동 재생성됩니다.
@@ -1159,14 +1166,22 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 createdTime = order.createdTime,
                 maxWorkers = order.maxAssignedWorkers,
                 isActive = order.isActive,
-                isPaused = order.isPaused
+                isPaused = order.isPaused,
+                forcedOnly = order.IsForcedOnly
             };
 
-            // 배정된 직원 ID
+            // 배정된 직원 ID — 강제 작업 중인 직원은 따로 적어 같은 일을 이어서 하게 한다
             foreach (var worker in order.assignedWorkers)
             {
-                if (worker != null && worker.Draft?.ForcedWorkType.HasValue != true)
+                if (worker == null) continue;
+                if (worker.Draft?.ForcedWorkType.HasValue != true)
                     orderData.assignedWorkerIds.Add(worker.InstanceId);
+                else if (employeeToTaskMap.TryGetValue(worker, out var forcedTask))
+                {
+                    orderData.forcedWorkerId = worker.InstanceId;
+                    orderData.forcedTaskId = forcedTask.taskId;
+                    orderData.forcedProgress = worker.GetComponent<EmployeeWork>().WorkProgress;
+                }
             }
 
             // 대기 작업 직렬화
@@ -1189,6 +1204,9 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             if (orderData.pendingTasks.Count == 0 && orderData.assignedTasks.Count == 0
                 && order.targets.Count > 0 && order.targets.TrueForAll(t => t is TrapRearmOrder || t is RescueOrder || t is TreatOrder || t is BuildingRepairOrder))
                 continue;
+
+            // 저장할 수 없는 일(다용도구 던지기 등)만 담은 강제 작업물
+            if (order.IsForcedOnly && orderData.pendingTasks.Count == 0 && orderData.assignedTasks.Count == 0) continue;
 
             data.workOrders.Add(orderData);
         }
@@ -1227,7 +1245,8 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                     createdTime = orderData.createdTime,
                     maxAssignedWorkers = orderData.maxWorkers,
                     isActive = orderData.isActive,
-                    isPaused = orderData.isPaused
+                    isPaused = orderData.isPaused,
+                    IsForcedOnly = orderData.forcedOnly
                 };
 
                 // 물 퍼내기는 같은 주문의 칸들이 '범위'를 나눠 갖는다 — 복원한 칸들로 다시 묶는다
@@ -1322,7 +1341,22 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
             // BuildOrder ↔ ConstructionSite 연결
             LinkBuildOrdersToConstructionSites(order, orderData, registry);
+
+            if (orderData.forcedWorkerId > 0) ResumeForcedWork(order, orderData, registry);
+            if (order.IsForcedOnly && order.assignedWorkers.Count == 0) RemoveWorkOrder(order, isCancellation: false);
         }
+    }
+
+    /// <summary>저장할 때 강제로 시키던 일을 이어서 시킨다. 못 이으면 소집된 채 남는다.</summary>
+    private void ResumeForcedWork(WorkOrder order, WorkOrderSaveData orderData, RuntimeIDRegistry registry)
+    {
+        var worker = registry.ResolveComponent<Employee>(orderData.forcedWorkerId);
+        WorkTask task = null;
+        foreach (var t in order.taskQueue.PendingTasks)
+            if (t.taskId == orderData.forcedTaskId) { task = t; break; }
+        if (worker == null || task == null || worker.Draft?.CanStartForcedWork != true) return;
+        if (!allEmployees.Contains(worker)) allEmployees.Add(worker);
+        AssignForcedWork(worker, order, task, orderData.forcedProgress);
     }
 
     #endregion
@@ -1401,8 +1435,18 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 isExplorationCache = demolish.cache != null,
                 cellX = Mathf.FloorToInt(demolish.position.x),
                 cellY = Mathf.FloorToInt(demolish.position.y),
-                accumulatedWork = demolish.cache != null ? demolish.GetAccumulatedWork() : 0f
+                accumulatedWork = demolish.GetAccumulatedWork()
             });
+        }
+        else if (task.target is ExplorationCache cache)
+        {
+            taskData.targetType = (int)WorkTargetType.CacheOpen;
+            var cell = Vector2Int.FloorToInt(cache.GetWorkPosition());
+            taskData.targetData = JsonUtility.ToJson(new ScoopTargetData { cellX = cell.x, cellY = cell.y });
+        }
+        else if (task.target is InteractionManager.DraftToolWork)
+        {
+            return null; // 던지기·혈청은 잠깐이라 저장하지 않는다
         }
         else if (task.target is TrapRearmOrder || task.target is RescueOrder || task.target is TreatOrder || task.target is BuildingRepairOrder)
         {
@@ -1497,6 +1541,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 {
                     building = building,
                     position = building.transform.position,
+                    accumulatedWork = td.accumulatedWork,
                     completed = false
                 };
             }
@@ -1505,6 +1550,12 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             {
                 var td = JsonUtility.FromJson<ScoopTargetData>(taskData.targetData);
                 return new ScoopOrder { cell = new Vector3Int(td.cellX, td.cellY, 0), priority = taskData.priority, completed = false };
+            }
+
+            case WorkTargetType.CacheOpen:
+            {
+                var td = JsonUtility.FromJson<ScoopTargetData>(taskData.targetData);
+                return MapGenerator.instance?.FindExplorationCache(new Vector2Int(td.cellX, td.cellY));
             }
 
             case WorkTargetType.Crafting:

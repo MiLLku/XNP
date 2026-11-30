@@ -34,6 +34,16 @@ public class WorkOrderSaveData
     /// <summary>일시정지 여부</summary>
     public bool isPaused;
 
+    /// <summary>소집 직원에게 직접 시킨 일 전용 작업물인지 (구 세이브는 false)</summary>
+    public bool forcedOnly;
+
+    /// <summary>강제 작업으로 이 작업물을 하던 직원 (0이면 없음)</summary>
+    public int forcedWorkerId;
+
+    /// <summary>강제 작업 중이던 작업의 ID와 진행도 (시간제 작업)</summary>
+    public int forcedTaskId;
+    public float forcedProgress;
+
     /// <summary>대기 중인 작업 목록</summary>
     public List<WorkTaskSaveData> pendingTasks;
 
@@ -105,7 +115,8 @@ public enum WorkTargetType
     /// <summary>제작 (CraftingOrder)</summary>
     Crafting = 5,
     /// <summary>물 퍼내기 (ScoopOrder)</summary>
-    Scoop = 6
+    Scoop = 6,
+    CacheOpen = 7
 }
 
 /// <summary>물 퍼내기 대상 — 칸 하나. 같이 지시된 범위는 같은 주문의 칸들로 다시 만듭니다.</summary>

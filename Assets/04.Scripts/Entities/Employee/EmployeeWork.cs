@@ -1812,9 +1812,13 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         return Vector2Int.one;
     }
 
+    /// <summary>다음에 시작하는 시간제 작업의 진행도 — 불러온 강제 작업을 하던 데서 이어 한다</summary>
+    internal float ResumeProgress { private get; set; }
+
     private async UniTaskVoid PerformWorkAsync(IWorkTarget target, float workTime, CancellationToken ct)
     {
-        workProgress = 0f;
+        workProgress = Mathf.Clamp01(ResumeProgress);
+        ResumeProgress = 0f;
 
         while (workProgress < 1f)
         {
@@ -2120,6 +2124,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
         currentWork = WorkType.None;
         workProgress = 0f;
+        ResumeProgress = 0f;
 
         if (movement != null)
         {
