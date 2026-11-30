@@ -668,7 +668,8 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
 
     /// <summary>
     /// 방 침식(농도)에 비례한 누적 노출 — 초당 '칸 침식 × exposurePerErosionPoint'씩 오르되,
-    /// 환경에서 들어온 침식('환경 침식' 내역)은 <b>그 칸의 침식 수치를 넘지 않습니다</b>.
+    /// <b>직원의 전체 침식이 그 칸의 침식 수치에 닿으면 멈춥니다</b> — 이미 그 이상인 직원에겐 영향이 없습니다.
+    /// (환경 몫만 비교하면 다른 출처의 침식과 합산돼, 그 직원이 올린 방 침식이 다시 직원을 올리는 되먹임이 생긴다)
     /// 기지 근처(5)에 있으면 5에서 멈추고, 더 더러운 곳에 가면 그 값까지 다시 차오릅니다.
     /// 천장에 닿아 있는 동안은 노출 표시를 걸지 않아 다른 출처의 자연 회복이 돕니다.
     /// </summary>
@@ -685,13 +686,13 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
         // 문턱 — 견딜 수 있는 침식 이하면 전부 막고, 넘으면 그 칸 침식을 전부 받는다
         if (ambient <= 0f || ambient <= ErosionTolerance) return;
 
-        float room = ambient - GetErosionFromSource(ErosionSource.NATURAL); // 천장까지 남은 양
+        float room = ambient - statsController.ErosionLevel; // 천장까지 남은 양
         if (room <= 0f) return;
 
         float perSecond = ambient * recoveryConfig.exposurePerErosionPoint;
 
         MarkAuraExposure();
-        AddErosion(Mathf.Min(perSecond * elapsed, room), ErosionSource.NATURAL, "환경 침식");
+        AddErosionClamped(perSecond * elapsed, ErosionSource.NATURAL, "환경 침식", room);
     }
 
     #endregion
