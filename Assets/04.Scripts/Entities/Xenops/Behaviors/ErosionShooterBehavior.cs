@@ -340,9 +340,9 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
                 dir = (_sr != null && _sr.flipX) ? -1f : 1f; // 수직으로만 떨어진 경우
 
             var navWall = _nav.TargetBuilding;
-            if (navWall != null && EnemyNavigator.DistanceToBuilding(myPos, navWall) <= attackRangeX)
+            if (navWall != null && EnemyNavigator.DistanceToBuilding(myPos, navWall) <= attackRangeX && HasLineOfSight(navWall))
             {
-                // 길을 막은 건물(닫힌 문·벽) → 멈춰서 쏜다
+                // 길을 막은 건물(닫힌 문·벽) → 멈춰서 쏜다. 가깝기만 하고 가려졌으면(위층 시설) 길을 따라 더 간다
                 _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
                 if (_cooldownTimer <= 0f)
                     FireProjectile((Vector2)navWall.transform.position + new Vector2(0.5f, 0.5f));
