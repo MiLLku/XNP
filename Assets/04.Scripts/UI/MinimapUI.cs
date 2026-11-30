@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -41,6 +43,14 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
     private Vector2 windowSize;   // 미니맵에 보이는 칸 수 (가로, 세로)
     private bool dragging;
     private float nextRefresh;
+    private static readonly Color ThreatColor = new Color32(255, 64, 64, 255);
+    private static readonly Vector2 RaidMarkerSpacing = new Vector2(6f, 12f);
+    private readonly List<TextMeshProUGUI> raidMarkers = new List<TextMeshProUGUI>();
+    private readonly List<(Vector2 anchor, int count)> raidGroups = new List<(Vector2, int)>();
+    private readonly List<RectTransform> hostileDots = new List<RectTransform>();
+    private RectTransform raidOverlay;
+    private RectTransform hostileOverlay;
+    private Texture2D dotTexture;
 
     private void Awake()
     {
@@ -54,13 +64,19 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
             wrapMode = TextureWrapMode.Clamp,
         };
         pixels = new Color32[GameMap.MAP_WIDTH * GameMap.MAP_HEIGHT];
-        if (mapImage != null) mapImage.texture = texture;
+        if (mapImage != null)
+        {
+            mapImage.texture = texture;
+            hostileOverlay = CreateOverlay("HostileLocations");
+            raidOverlay = CreateOverlay("RaidLocations");
+        }
         SetZoom(visibleCells);
     }
 
     private void OnDestroy()
     {
         if (texture != null) Destroy(texture);
+        if (dotTexture != null) Destroy(dotTexture);
     }
 
     private void SetZoom(float cells)
@@ -144,10 +160,145 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
             windowOrigin.x / GameMap.MAP_WIDTH, windowOrigin.y / GameMap.MAP_HEIGHT,
             windowSize.x / GameMap.MAP_WIDTH, windowSize.y / GameMap.MAP_HEIGHT);
 
-        if (viewRect == null) return;
-        viewRect.anchorMin = (camPos - camHalf - windowOrigin) / windowSize;
-        viewRect.anchorMax = (camPos + camHalf - windowOrigin) / windowSize;
-        viewRect.offsetMin = viewRect.offsetMax = Vector2.zero;
+        if (viewRect != null)
+        {
+            viewRect.anchorMin = (camPos - camHalf - windowOrigin) / windowSize;
+            viewRect.anchorMax = (camPos + camHalf - windowOrigin) / windowSize;
+            viewRect.offsetMin = viewRect.offsetMax = Vector2.zero;
+        }
+        UpdateHostileDots();
+        UpdateRaidMarkers();
+    }
+
+    private RectTransform CreateOverlay(string name)
+    {
+        var overlay = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+        overlay.SetParent(mapImage.rectTransform, false);
+        overlay.anchorMin = Vector2.zero;
+        overlay.anchorMax = Vector2.one;
+        overlay.offsetMin = overlay.offsetMax = Vector2.zero;
+        return overlay;
+    }
+
+    private bool TryGetMapAnchor(Vector2 position, out Vector2 anchor)
+    {
+        anchor = (position - windowOrigin) / windowSize;
+        return anchor.x >= 0f && anchor.x <= 1f && anchor.y >= 0f && anchor.y <= 1f;
+    }
+
+    private static void PlaceMarker(RectTransform marker, Vector2 anchor)
+    {
+        marker.anchorMin = marker.anchorMax = anchor;
+        marker.anchoredPosition = Vector2.zero;
+        marker.gameObject.SetActive(true);
+    }
+
+    private void UpdateRaidMarkers()
+    {
+        raidGroups.Clear();
+        var raid = RaidManager.instance;
+        if (raid != null)
+        {
+            Vector2 size = mapImage.rectTransform.rect.size;
+            var locations = raid.RaidLocations;
+            for (int i = 0; i < locations.Count; i++)
+            {
+                if (!TryGetMapAnchor(locations[i], out var anchor)) continue;
+                int groupIndex = -1;
+                for (int j = 0; j < raidGroups.Count; j++)
+                {
+                    Vector2 offset = Vector2.Scale(raidGroups[j].anchor - anchor, size);
+                    if (Mathf.Abs(offset.x) >= RaidMarkerSpacing.x || Mathf.Abs(offset.y) >= RaidMarkerSpacing.y) continue;
+                    groupIndex = j;
+                    break;
+                }
+                if (groupIndex < 0)
+                    raidGroups.Add((anchor, 1));
+                else
+                {
+                    var group = raidGroups[groupIndex];
+                    raidGroups[groupIndex] = ((group.anchor * group.count + anchor) / (group.count + 1), group.count + 1);
+                }
+            }
+        }
+
+        for (int i = 0; i < raidGroups.Count; i++)
+        {
+            if (i == raidMarkers.Count) raidMarkers.Add(CreateRaidMarker());
+            var marker = raidMarkers[i];
+            var group = raidGroups[i];
+            if (group.count == 1) marker.SetText("!");
+            else marker.SetText("! ×{0}", group.count);
+            PlaceMarker(marker.rectTransform, group.anchor);
+        }
+        for (int i = raidGroups.Count; i < raidMarkers.Count; i++)
+            raidMarkers[i].gameObject.SetActive(false);
+    }
+
+    private TextMeshProUGUI CreateRaidMarker()
+    {
+        var marker = new GameObject("RaidLocation", typeof(RectTransform), typeof(TextMeshProUGUI));
+        marker.transform.SetParent(raidOverlay, false);
+        var label = marker.GetComponent<TextMeshProUGUI>();
+        label.color = ThreatColor;
+        label.fontSize = 18f;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        label.rectTransform.sizeDelta = new Vector2(56f, 20f);
+        return label;
+    }
+
+    private void UpdateHostileDots()
+    {
+        int visible = 0;
+        var manager = XenopsManager.instance;
+        var fog = FogOfWarManager.instance;
+        if (manager != null && fog != null)
+        {
+            var xenopsList = manager.ActiveXenops;
+            for (int i = 0; i < xenopsList.Count; i++)
+            {
+                var xenops = xenopsList[i];
+                if (xenops == null || !xenops.isActiveAndEnabled || xenops.Type != XenopsType.Hostile ||
+                    xenops.State == XenopsState.Subdued) continue;
+                Vector2 position = xenops.transform.position;
+                if (!TryGetMapAnchor(position, out var anchor) ||
+                    !fog.IsRevealed(Mathf.FloorToInt(position.x), Mathf.FloorToInt(position.y))) continue;
+                if (visible == hostileDots.Count) hostileDots.Add(CreateHostileDot());
+                PlaceMarker(hostileDots[visible++], anchor);
+            }
+        }
+        for (int i = visible; i < hostileDots.Count; i++)
+            hostileDots[i].gameObject.SetActive(false);
+    }
+
+    private RectTransform CreateHostileDot()
+    {
+        if (dotTexture == null)
+        {
+            const int size = 12;
+            float center = (size - 1) * 0.5f;
+            var colors = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = new Vector2(x - center, y - center).magnitude;
+                colors[y * size + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(center - distance)));
+            }
+            dotTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            dotTexture.SetPixels32(colors);
+            dotTexture.Apply(false, true);
+        }
+
+        var dot = new GameObject("HostileLocation", typeof(RectTransform), typeof(RawImage));
+        dot.transform.SetParent(hostileOverlay, false);
+        var image = dot.GetComponent<RawImage>();
+        image.texture = dotTexture;
+        image.color = ThreatColor;
+        image.raycastTarget = false;
+        image.rectTransform.sizeDelta = new Vector2(6f, 6f);
+        return image.rectTransform;
     }
 
     public void OnPointerDown(PointerEventData eventData)

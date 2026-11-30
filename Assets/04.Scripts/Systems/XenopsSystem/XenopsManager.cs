@@ -207,6 +207,7 @@ public class XenopsManager : DestroySingleton<XenopsManager>, ISaveModule
     /// 모든 활성 제노프스를 반환합니다.
     /// </summary>
     public List<Xenops> GetAllXenops() => new List<Xenops>(activeXenops);
+    internal IReadOnlyList<Xenops> ActiveXenops => activeXenops;
 
     /// <summary>
     /// 특정 타입의 제노프스 목록을 반환합니다.

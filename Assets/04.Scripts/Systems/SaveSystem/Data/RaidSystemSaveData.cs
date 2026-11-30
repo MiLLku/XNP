@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>
 /// 레이드 시스템 상태 저장 데이터.
@@ -37,6 +38,15 @@ public class RaidSystemSaveData
 
     /// <summary>이번 레이드에서 스폰된 제놉스 인스턴스 ID 목록</summary>
     public List<int> spawnedEntityIds = new List<int>();
+
+    public List<Vector3> raidLocations = new List<Vector3>();
+    public List<Vector3> splitPoints = new List<Vector3>();
+    public int splitIndex;
+    public int outpostId;
+    public bool hasFirstSpawnPosition;
+    public Vector3 firstSpawnPosition;
+    public bool hasTunnelPosition;
+    public Vector3 tunnelPosition;
 
     /// <summary>닫힌 거점·스포너 습격이 남긴 구조물·호위·스포너 적 (구 세이브에는 없음 — 비어 있음)</summary>
     public List<int> lingeringIds = new List<int>();

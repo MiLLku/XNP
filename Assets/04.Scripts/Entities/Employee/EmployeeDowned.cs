@@ -56,7 +56,8 @@ public class EmployeeDowned : MonoBehaviour
             body = $"{employee.DisplayName}이(가) 쓰러졌습니다. '치료'를 맡은 직원이 침대로 옮겨 소생시켜야 합니다.\n" +
                    $"{CHECK_GAME_HOURS:F0}시간 안에 치료하지 못하거나 쓰러진 채 공격받으면 사망할 수 있습니다.",
             type = LetterType.Threat,
-            pauseUntilRead = true
+            pauseUntilRead = true,
+            onClick = () => DownedEmployeeAlertEvaluator.FocusEmployee(employee)
         });
         TimeManager.instance?.ForcePause();
     }

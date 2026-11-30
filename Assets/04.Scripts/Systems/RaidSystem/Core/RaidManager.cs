@@ -230,6 +230,10 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
     /// <summary>이번 레이드에서 스폰된 제놉스 목록</summary>
     private readonly List<Xenops> spawnedEntities = new List<Xenops>();
+    private readonly List<Vector3> raidLocations = new List<Vector3>();
+    private Vector3? firstSpawnPosition;
+    private Vector3? tunnelPosition;
+    private Letter restoredRaidAlert;
 
     /// <summary>
     /// 닫힌 거점·스포너 습격이 남긴 것 (구조물·호위·스포너가 내보낸 적) — 플레이어가 부술 때까지 남고,
@@ -254,6 +258,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     public RaidState CurrentState => currentState;
     public RaidData ActiveRaid => activeRaid;
     public RaidType ActiveRaidType => activeRaidType;
+    public IReadOnlyList<Vector3> RaidLocations => raidLocations;
 
     public int ActiveThreatStage => activeThreatStage;
 
@@ -299,7 +304,15 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             disruption = activeDisruption && IsRaidActive,
             disruptionX = disruptionSite.x,
             disruptionY = disruptionSite.y,
-            disruptionLayer = disruptionLayer
+            disruptionLayer = disruptionLayer,
+            raidLocations = new List<Vector3>(raidLocations),
+            splitPoints = new List<Vector3>(splitPoints),
+            splitIndex = splitIndex,
+            outpostId = activeOutpostId,
+            hasFirstSpawnPosition = firstSpawnPosition.HasValue,
+            firstSpawnPosition = firstSpawnPosition.GetValueOrDefault(),
+            hasTunnelPosition = tunnelPosition.HasValue,
+            tunnelPosition = tunnelPosition.GetValueOrDefault()
         };
 
         foreach (var xenops in spawnedEntities)
@@ -322,6 +335,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     {
         // 불러오기 전 습격의 감시 작업이 복원 도중(개체가 비었을 때) 습격을 끝내지 않게 먼저 끊는다
         CancelRaidTask();
+        ClearRaidLocations();
+        DismissRestoredRaidAlert();
         if (data.raidSystem == null) return;
 
         currentState     = (RaidState)data.raidSystem.raidState;
@@ -333,6 +348,14 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         lastRaidGameDay  = data.raidSystem.lastRaidGameDay;
         nextRaidGameDay  = data.raidSystem.nextRaidGameDay;
         activeRaidType   = (RaidType)data.raidSystem.raidType;
+        if (IsRaidActive && activeRaidType != RaidType.Disguise && data.raidSystem.raidLocations != null)
+            raidLocations.AddRange(data.raidSystem.raidLocations);
+        splitPoints.Clear();
+        if (data.raidSystem.splitPoints != null) splitPoints.AddRange(data.raidSystem.splitPoints);
+        splitIndex = data.raidSystem.splitIndex;
+        activeOutpostId = data.raidSystem.outpostId;
+        if (data.raidSystem.hasFirstSpawnPosition) firstSpawnPosition = data.raidSystem.firstSpawnPosition;
+        if (data.raidSystem.hasTunnelPosition) tunnelPosition = data.raidSystem.tunnelPosition;
         activeThreatStage = data.raidSystem.threatStage;
         activeDisruption = data.raidSystem.disruption;
         disruptionSite   = new Vector3(data.raidSystem.disruptionX, data.raidSystem.disruptionY, 0f);
@@ -391,12 +414,25 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         // 거점 습격: 남은 구조물을 다시 잡고, 경비는 그 자리를 지킨다
         activeOutpost = activeRaidType == RaidType.Outpost ? spawnedEntities.Find(x => x != null && x.GetComponent<OutpostStructure>() != null) : null;
         outpostGuardReleased = activeRaidType == RaidType.Outpost && activeOutpost == null;
-        activeOutpostSite = activeOutpost != null ? activeOutpost.transform.position : (Vector3?)null;
+        activeOutpostSite = activeOutpost != null ? activeOutpost.transform.position
+            : (activeRaidType == RaidType.Outpost || activeRaidType == RaidType.Spawner) && raidLocations.Count > 0
+                ? raidLocations[0] : (Vector3?)null;
+        if (IsRaidActive && raidLocations.Count == 0)
+            foreach (var x in spawnedEntities) RegisterRaidLocation(x.transform.position);
         foreach (var x in spawnedEntities) ApplyRaidTypeTo(x);
 
         // InProgress 상태로 저장됐다면 — 남은 웨이브가 있으면 이어서 내보내고, 없으면 감시만 재시작
         if (currentState == RaidState.InProgress && activeRaid != null)
         {
+            if (raidLocations.Count > 0 && data.runStats?.ended != true)
+                restoredRaidAlert = NotificationManager.instance?.PushLetter(new Letter
+                {
+                    title = $"진행 중인 습격 — {TypeLabel(activeRaidType)}",
+                    body = "미니맵에 습격 위치가 표시되어 있습니다.",
+                    type = LetterType.Threat,
+                    onClick = FocusRaidLocation(raidLocations[0])
+                });
+
             if (wavesSpawned >= 0 && wavesSpawned < activeRaid.waves.Count)
                 ResumeWavesAsync(activeRaid, RestartRaidTask()).Forget();
             else
@@ -457,6 +493,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
         activeRaid = raid;
         activeRaidType = type;
+        ClearRaidLocations();
         activeThreatStage = CurrentThreatStage;
         currentWaveIndex = 0; wavesSpawned = -1; spawnedInWave = 0;
         spawnedEntities.Clear();
@@ -687,6 +724,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
         // 레이드 시작
         currentState = RaidState.InProgress;
+        AnnounceRaidLocations();
         GameMessageBus.Publish(new RaidStartedMessage(raid));
 
         // 위협 레터 + 강제 일시정지 (확인 시 NotificationManager가 재개)
@@ -695,9 +733,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             title = activeDisruption
                 ? $"침공 발생 — 방해 습격 · {disruptionLayer} · {StageLabel(activeThreatStage)}"
                 : $"침공 발생 — {TypeLabel(activeRaidType)}{OutpostSuffix}{(activeRaidType == RaidType.Split ? $" · {splitPoints.Count}곳" : "")} · {StageLabel(activeThreatStage)}",
-            onClick = activeDisruption ? () => CameraFocus(disruptionSite)
-                    : activeOutpostSite.HasValue ? () => CameraFocus(activeOutpostSite.Value)
-                    : activeRaidType == RaidType.Split && splitPoints.Count > 0 ? () => CameraFocus(splitPoints[0]) : (Action)null,
+            onClick = raidLocations.Count > 0 ? FocusRaidLocation(raidLocations[0]) : null,
             body = activeDisruption
                 ? $"{raid.raidName} — 정화를 막으려는 적이 {disruptionLayer}에 나타났습니다. 시설을 먼저 부수려 합니다. 직원을 보내 막으세요.\n(위협 점수 {LastThreat.total:F0})"
                 : $"{raid.raidName} — {TypeDescription(activeRaidType)} 직원을 소집해 방어하세요.\n(위협 점수 {LastThreat.total:F0}{(activeRaidType == RaidType.Spawner ? $" · 스포너 {spawnerPoints:F0}점" : "")})",
@@ -773,17 +809,26 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     {
         // 땅굴: 웨이브마다 한 자리에서 — 경고를 띄우고 잠시 뒤 솟아 나온다 (자리가 없으면 일반 위치)
         Vector3? tunnelPos = null;
-        if (activeRaidType == RaidType.Tunnel && RaidSpawnPlacer.TryFindTunnelPosition(out var p))
+        if (activeRaidType == RaidType.Tunnel && !tunnelPosition.HasValue &&
+            !firstSpawnPosition.HasValue && RaidSpawnPlacer.TryFindTunnelPosition(out var found))
+            tunnelPosition = found;
+        if (activeRaidType == RaidType.Tunnel && tunnelPosition.HasValue)
         {
+            var p = tunnelPosition.Value;
             tunnelPos = p;
-            NotificationManager.instance?.PushLetter(new Letter
+            RegisterRaidLocation(p, mergeNearby: false);
+            // 이미 일부가 나온 웨이브는 불러온 뒤 같은 입구에서 이어서 나온다.
+            if (spawnedInWave == 0)
             {
-                title = "땅이 울립니다",
-                body = "기지 근처 땅 밑에서 무언가 파고 올라옵니다.",
-                type = LetterType.Threat,
-                onClick = () => CameraFocus(p)
-            });
-            await UniTask.Delay(TimeSpan.FromSeconds(tunnelWarningSeconds), cancellationToken: ct);
+                NotificationManager.instance?.PushLetter(new Letter
+                {
+                    title = "땅이 울립니다",
+                    body = "기지 근처 땅 밑에서 무언가 파고 올라옵니다.",
+                    type = LetterType.Threat,
+                    onClick = FocusRaidLocation(p)
+                });
+                await UniTask.Delay(TimeSpan.FromSeconds(tunnelWarningSeconds), cancellationToken: ct);
+            }
         }
 
         // 거점: 모두 그 자리에 — 첫 경비가 건설자, 구조물은 그 곁에 짓기 시작
@@ -802,7 +847,11 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                     Vector2 off = UnityEngine.Random.insideUnitCircle * spawn.spawnRadius;
                     tunnelPos = splitPoints[splitIndex++ % splitPoints.Count] + new Vector3(off.x, off.y, 0f);
                 }
-                var x = SpawnRaidXenops(spawn, spawn.xenopsDataId == bomberXenopsId && activeRaidType != RaidType.Split ? null : tunnelPos);
+                var entrance = spawn.xenopsDataId == bomberXenopsId && activeRaidType != RaidType.Split ? null : tunnelPos;
+                var planned = entrance.HasValue ? null : firstSpawnPosition;
+                if (planned.HasValue) firstSpawnPosition = null;
+                var x = SpawnRaidXenops(spawn, entrance, planned);
+                if (x != null && !entrance.HasValue) RegisterRaidLocation(x.transform.position);
                 spawnedInWave = n + 1;
                 if (x != null && activeRaidType == RaidType.Outpost && activeOutpost == null && !outpostGuardReleased && activeOutpostSite.HasValue)
                     StartOutpost(x);
@@ -810,12 +859,57 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                     await UniTask.Delay(TimeSpan.FromSeconds(spawn.spawnInterval), cancellationToken: ct);
             }
         }
+        tunnelPosition = null;
     }
 
-    private static void CameraFocus(Vector3 p)
+    private void AnnounceRaidLocations()
     {
-        var cam = Camera.main;
-        if (cam != null) cam.transform.position = new Vector3(p.x, p.y, cam.transform.position.z);
+        if (activeRaidType == RaidType.Disguise) return;
+        if (activeOutpostSite.HasValue)
+            RegisterRaidLocation(activeOutpostSite.Value);
+        else if (activeRaidType == RaidType.Split)
+        {
+            foreach (var point in splitPoints) RegisterRaidLocation(point, mergeNearby: false);
+        }
+        else if (activeRaidType == RaidType.Tunnel && RaidSpawnPlacer.TryFindTunnelPosition(out var entry))
+        {
+            tunnelPosition = entry;
+            RegisterRaidLocation(entry);
+        }
+        else if (activePlan.Count > 0 && activePlan[0].Count > 0)
+        {
+            firstSpawnPosition = SnapToStandable(GetSpawnPosition(activePlan[0][0]));
+            RegisterRaidLocation(firstSpawnPosition.Value);
+        }
+    }
+
+    private void RegisterRaidLocation(Vector3 position, bool mergeNearby = true)
+    {
+        if (activeRaidType == RaidType.Disguise) return;
+        // 흩어져 나오는 같은 지점의 적은 하나의 표식으로 표시한다.
+        float spacing = mergeNearby ? 6f : 0.5f;
+        foreach (var existing in raidLocations)
+            if (((Vector2)(existing - position)).sqrMagnitude < spacing * spacing) return;
+        raidLocations.Add(position);
+    }
+
+    private void ClearRaidLocations()
+    {
+        raidLocations.Clear();
+        firstSpawnPosition = null;
+        tunnelPosition = null;
+    }
+
+    private void DismissRestoredRaidAlert()
+    {
+        if (restoredRaidAlert == null) return;
+        NotificationManager.instance?.DismissLetter(restoredRaidAlert);
+        restoredRaidAlert = null;
+    }
+
+    private static Action FocusRaidLocation(Vector3 position)
+    {
+        return () => CameraController.Instance?.FocusOn(position);
     }
 
     /// <summary>
@@ -1062,12 +1156,14 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     /// <summary>습격으로 온 적인지 (처치 시 전리품 드롭 판정)</summary>
     public bool IsRaider(Xenops xenops) => xenops != null && (spawnedEntities.Contains(xenops) || lingering.Contains(xenops));
 
-    private Xenops SpawnRaidXenops(RaidSpawnEntry entry, Vector3? at)
+    private Xenops SpawnRaidXenops(RaidSpawnEntry entry, Vector3? at, Vector3? planned = null)
     {
         if (XenopsManager.instance == null) return null;
 
         // 땅굴 자리는 좁은 굴이라 흩뿌리지 않는다
-        Vector3 spawnPos = SnapToStandable(at.HasValue ? at.Value + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 0f, 0f) : GetSpawnPosition(entry));
+        Vector3 spawnPos = SnapToStandable(planned ?? (at.HasValue
+            ? at.Value + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 0f, 0f)
+            : GetSpawnPosition(entry)));
         // 거점 경비로 못 쓰는 적(자체 조준 사격 — 지키기 모드가 없다)은 다른 적으로 바꿔 보낸다
         int id = activeRaidType == RaidType.Outpost && entry.xenopsDataId == outpostShooterId ? outpostShooterReplacementId : entry.xenopsDataId;
 
@@ -1361,6 +1457,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     /// <summary>습격 상태를 비운다 (완료 알림 없음)</summary>
     private void ResetRaidState()
     {
+        ClearRaidLocations();
+        DismissRestoredRaidAlert();
         activeRaid = null;
         activeRaidType = RaidType.Normal;
         activeOutpost = null;
