@@ -84,6 +84,9 @@ public class WorkTask
     /// <summary>도달불가 타일 재시도 대기 시간 (초). 짧게 둬서 다른 직원이 빨리 시도하도록.</summary>
     public const float RETRY_COOLDOWN = 3f;
 
+    /// <summary>캐면 돌아올 길이나 남의 발판이 사라져 그만둔 채광의 재시도 대기 시간 (초). shortcut: 임시 수치</summary>
+    public const float REFUSED_COOLDOWN = 30f;
+
     #endregion
 
     #region 생성자
