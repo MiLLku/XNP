@@ -51,6 +51,6 @@ MonoBehaviour:
   projectilePrefab: {fileID: 1201937194289528831, guid: fbb3f9640d05c064896017bed360a676, type: 3}
   projectileSpeed: 8
   projectileLifetime: 3
-  erosionOnHit: 12
-  healthDamageOnHit: 1
+  erosionOnHit: 6
+  healthDamageOnHit: 0.5
   structureDamage: 50
