@@ -266,15 +266,9 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
     private void RefreshBlockingPlants()
     {
         _nextPlantCheck = Time.time + PLANT_CHECK_INTERVAL;
-        bool hadPlants = _hasBlockingPlants;
         _hasBlockingPlants = false;
         if (buildingData == null || buildingData.allowOverlap || state == ConstructionState.Completed) return;
-        try { ScanBlockingPlants(); }
-        finally
-        {
-            // 식물이 생기거나 다 뽑히면 통행 막기를 다시 정한다 (통행 불가 건물만 해당)
-            if (hadPlants != _hasBlockingPlants && buildingData.blocksMovement && gridPosition != default) OccupyTiles();
-        }
+        ScanBlockingPlants();
     }
 
     private void ScanBlockingPlants()
@@ -354,12 +348,8 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
 
         GameMap gameMap = MapGenerator.instance.GameMapInstance;
 
-        // 청사진 단계: 건물의 실제 blocksMovement 값을 따라감.
-        // Floor처럼 통행 불가 건물은 청사진 단계에서도 통행 불가로 처리해서
-        // 직원이 미완성 사이트 위로 fall하지 않도록 한다 (이전엔 false 고정이라 직원이 그 위로 가서 fall).
-        // 자재 운반 destination은 GetDeliveryPosition이 인접 발판 위치를 반환하므로 접근 가능.
-        // 단, 칸에 뽑아야 할 식물이 남아 있는 동안은 막지 않는다 — 막으면 직원이 식물 옆에 서지 못해 제초·건설이 영영 멈춘다
-        bool willBlockMovement = buildingData != null && buildingData.blocksMovement && !_hasBlockingPlants;
+        // 청사진은 길을 막지 않는다 — 막는 건물(벽·문)도 완공되는 순간부터 막는다 (사용자 결정).
+        // 막으면 청사진 자신이 자재 운반 길을 끊어 영영 지어지지 않을 수 있었다.
 
         for (int x = 0; x < buildingData.size.x; x++)
         {
@@ -367,7 +357,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
             {
                 int tileX = gridPosition.x + x;
                 int tileY = gridPosition.y + y;
-                gameMap.MarkTileOccupied(tileX, tileY, blocksMovement: willBlockMovement);
+                gameMap.MarkTileOccupied(tileX, tileY, blocksMovement: false);
             }
         }
     }
@@ -502,9 +492,15 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
     {
         if (state == ConstructionState.Completed) return;
 
-        state = ConstructionState.Completed;
         constructionProgress = 1f;
         accumulatedWork = WorkAmount;
+        if (!TryClearFootprint())
+        {
+            _awaitingClear = true; // 안에 선 사람이 비킬 때까지 Update에서 기다린다
+            return;
+        }
+
+        state = ConstructionState.Completed;
 
         Debug.Log($"[ConstructionSite] 건설 완료, 실제 건물 생성: {buildingData.buildingName}");
 
@@ -525,9 +521,6 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
         // 건설 현장 타일 해제 후 건물 생성 (이중 점유 방지)
         ReleaseTiles();
         SpawnBuilding();
-
-        // 건물 안에 갇힌 직원을 인접 위치로 밀어냄 (SpawnBuilding 이후 GameMap이 갱신된 뒤 실행)
-        SnapEmployeesOutOfFootprint();
 
         if (ConstructionManager.instance != null)
         {
@@ -747,6 +740,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
 
     private void Update()
     {
+        if (state != ConstructionState.Completed && _awaitingClear) { UpdateAwaitingClear(); return; }
         if (state == ConstructionState.Completed || IsMaterialsReady) { SetUnreachable(false); return; }
         _reachCheckTimer -= Time.deltaTime;
         if (_reachCheckTimer > 0f) return;
@@ -841,27 +835,82 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
 
     #region 직원 위치 보정
 
+    private const float CLEAR_CHECK_INTERVAL = 0.5f;
+    private const float CLEAR_WAIT = 5f; // 게임 초 — 이만큼 기다려도 못 비키면(쓰러짐·작업 중·적) 옆 칸으로 옮긴다
+    private const int EXIT_SEARCH_CELLS = 200;
+    private bool _awaitingClear;
+    private float _clearTimer;
+    private float _clearWaited;
+
     /// <summary>
-    /// 건설이 완료된 건물의 footprint 안에 있는 직원을 외부로 밀어냅니다.
-    /// SpawnBuilding() 이후 GameMap이 최신 상태일 때 호출해야 합니다.
+    /// 막는 건물을 세울 칸에 선 직원·적을 비키게 한다. 비었으면 true.
+    /// 통행 가능 건물(다리·사다리)은 안에 서 있어도 지장이 없어 늘 true.
     /// </summary>
-    private void SnapEmployeesOutOfFootprint()
+    private bool TryClearFootprint()
     {
-        if (EmployeeManager.instance == null) return;
+        if (!buildingData.blocksMovement) return true;
+        var pathfinder = GetDeliveryPathfinder();
+        if (pathfinder == null) return true;
 
-        // 통행 가능 건물(바닥 타일, 다리 등)은 직원이 그 내부에 있어도 이동·착지에 지장이 없으므로
-        // 옆으로 밀어낼 필요가 없습니다. 오히려 스냅하면 지면이 없는 위치로 이동해 낙하할 수 있습니다.
-        if (!buildingData.blocksMovement) return;
+        bool clear = true, force = _clearWaited >= CLEAR_WAIT;
+        if (EmployeeManager.instance != null)
+            foreach (var emp in EmployeeManager.instance.AllEmployees)
+            {
+                var movement = emp != null && emp.State != EmployeeState.Dead ? emp.GetComponent<EmployeeMovement>() : null;
+                if (movement == null) continue;
+                var foot = movement.GetFootTile();
+                if (!InFootprint(foot) && !InFootprint(foot + Vector2Int.up)) continue;
+                if (!TryFindExit(pathfinder, foot, out var exit)) { clear = false; continue; }
+                if (force)
+                {
+                    movement.StopMoving();
+                    emp.transform.position = new Vector3(exit.x + 0.5f, exit.y, 0f);
+                    continue;
+                }
+                clear = false;
+                if (!movement.IsMoving && (emp.State == EmployeeState.Idle || emp.State == EmployeeState.Drafted))
+                    movement.MoveTo(new Vector3(exit.x + 0.5f, exit.y, 0f));
+            }
 
-        foreach (var emp in EmployeeManager.instance.AllEmployees)
+        foreach (var xenops in FindObjectsByType<Xenops>(FindObjectsSortMode.None))
         {
-            if (emp == null) continue;
-
-            var movement = emp.GetComponent<EmployeeMovement>();
-            if (movement == null) continue;
-
-            movement.SnapOutOfBuilding(gridPosition, buildingData.size);
+            var foot = Vector2Int.FloorToInt(xenops.transform.position);
+            if (!InFootprint(foot)) continue;
+            if (!force || !TryFindExit(pathfinder, foot, out var exit)) { clear = false; continue; }
+            xenops.transform.position = new Vector3(exit.x + 0.5f, exit.y + 0.3f, 0f);
         }
+        return clear;
+    }
+
+    private bool InFootprint(Vector2Int cell)
+        => cell.x >= gridPosition.x && cell.x < gridPosition.x + buildingData.size.x
+           && cell.y >= gridPosition.y && cell.y < gridPosition.y + buildingData.size.y;
+
+    /// <summary>걸어서 갈 수 있는 가장 가까운 바깥 칸 (발·몸 모두 건물 밖)</summary>
+    private bool TryFindExit(TilePathfinder pathfinder, Vector2Int from, out Vector2Int exit)
+    {
+        var seen = new HashSet<Vector2Int> { from };
+        var queue = new Queue<Vector2Int>();
+        queue.Enqueue(from);
+        while (queue.Count > 0 && seen.Count < EXIT_SEARCH_CELLS)
+        {
+            var cell = queue.Dequeue();
+            if (!InFootprint(cell) && !InFootprint(cell + Vector2Int.up) && !InFootprint(cell + Vector2Int.down)
+                && pathfinder.IsValidPosition(cell)) { exit = cell; return true; }
+            foreach (var next in pathfinder.GetMovementNeighbors(cell))
+                if (seen.Add(next)) queue.Enqueue(next);
+        }
+        exit = default;
+        return false;
+    }
+
+    private void UpdateAwaitingClear()
+    {
+        _clearTimer -= Time.deltaTime;
+        _clearWaited += Time.deltaTime;
+        if (_clearTimer > 0f || (SaveManager.instance != null && SaveManager.instance.IsLoading)) return;
+        _clearTimer = CLEAR_CHECK_INTERVAL;
+        CompleteConstruction();
     }
 
     #endregion
@@ -982,6 +1031,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
         _pendingMaterials.Clear();
         _deliveredMaterials.Clear();
         IsMaterialsReady = saveData.isMaterialsReady;
+        _awaitingClear = IsMaterialsReady && saveData.progress >= 1f; // 다 지었지만 안에 선 사람을 기다리던 현장
 
         var db = GameDatabase.Instance;
         if (db != null)

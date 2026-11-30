@@ -79,7 +79,7 @@ public class ErosionFloorField : DestroySingleton<ErosionFloorField>, IEntityEro
         var renderer = MapGenerator.instance != null ? MapGenerator.instance.MapRendererInstance : null;
         if (map == null || renderer == null) return false;
         if (cell.x < 0 || cell.x >= GameMap.MAP_WIDTH || cell.y < 0 || cell.y >= GameMap.MAP_HEIGHT) return false;
-        if (map.TileGrid[cell.x, cell.y] != 0 || map.DoesTileBlockMovement(cell.x, cell.y) || Building.GetBuildingAt(cell) != null) return false;
+        if (map.TileGrid[cell.x, cell.y] != 0 || map.IsTileOccupied(cell.x, cell.y) || Building.GetBuildingAt(cell) != null) return false;
 
         // 직원·적 몸 안에 타일을 박지 않는다
         foreach (var c in Physics2D.OverlapBoxAll(new Vector2(cell.x + 0.5f, cell.y + 0.5f), new Vector2(0.9f, 0.9f), 0f))

@@ -63,7 +63,7 @@ public class TilePathfinder
     private bool IsFloorBuildable(int x, int y)
     {
         var p = new Vector2Int(x, y);
-        return IsInBounds(p) && gameMap.TileGrid[x, y] == 0 && !gameMap.DoesTileBlockMovement(x, y)
+        return IsInBounds(p) && gameMap.TileGrid[x, y] == 0 && !gameMap.IsTileOccupied(x, y)
                && !FloorTile.HasFloorTileAt(p) && Building.GetBuildingAt(p) == null && !FluidManager.IsLavaAt(x, y);
     }
 
