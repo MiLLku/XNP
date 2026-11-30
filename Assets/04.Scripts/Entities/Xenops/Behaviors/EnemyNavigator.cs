@@ -226,16 +226,18 @@ public class EnemyNavigator : MonoBehaviour
     private bool _searchedFar;
 
     /// <summary>닿지 못한 목표 — 실패한 탐색은 반복 상한까지 돌므로(수백 ms) 적들이 나눠 쓰고 잠시 다시 찾지 않는다</summary>
-    private static readonly List<(TilePathfinder finder, Vector2Int from, Vector2Int goal, float until)> FailedGoals
-        = new List<(TilePathfinder, Vector2Int, Vector2Int, float)>();
+    private static readonly List<(TilePathfinder finder, Vector2Int from, Vector2Int goal, float until, int nav)> FailedGoals
+        = new List<(TilePathfinder, Vector2Int, Vector2Int, float, int)>();
     private const float FAILED_GOAL_SECONDS = 5f; // 실제 시간
+    private const float FAILED_GOAL_SECONDS_STATIC = 30f; // 지형·건물이 그대로인 동안 — 다시 찾아도 결과가 같다
     private const int FAILED_GOAL_RADIUS = 2;
     private const int FAILED_FROM_RADIUS = 30;
 
     /// <summary>돌파·발판 경로 탐색 — 조금 전 가까이에서 실패한 목표는 바로 null</summary>
     private List<Vector2Int> FindForcedPath(TilePathfinder finder, Vector2Int from, Vector2Int goal)
     {
-        FailedGoals.RemoveAll(f => Time.unscaledTime >= f.until);
+        FailedGoals.RemoveAll(f => Time.unscaledTime >= f.until
+            && (f.nav != _finderMap.NavVersion || Time.unscaledTime >= f.until + FAILED_GOAL_SECONDS_STATIC - FAILED_GOAL_SECONDS));
         foreach (var f in FailedGoals)
             if (f.finder == finder
                 && Mathf.Abs(f.goal.x - goal.x) <= FAILED_GOAL_RADIUS && Mathf.Abs(f.goal.y - goal.y) <= FAILED_GOAL_RADIUS
@@ -244,7 +246,7 @@ public class EnemyNavigator : MonoBehaviour
 
         _searchedFar = true;
         var p = finder.FindPath(from, goal, null, logFailure: false);
-        if (p == null) FailedGoals.Add((finder, from, goal, Time.unscaledTime + FAILED_GOAL_SECONDS));
+        if (p == null) FailedGoals.Add((finder, from, goal, Time.unscaledTime + FAILED_GOAL_SECONDS, _finderMap.NavVersion));
         return p;
     }
 
