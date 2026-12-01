@@ -554,6 +554,8 @@ public class EmployeeCombat : MonoBehaviour
     {
         if (stance != CombatStance.Guard && stance != CombatStance.Kiting) return;
         if (movingToTarget) return;
+        // 플레이어가 시킨 이동이 이미 그 자리로 가는 중 — 새 이동으로 덮으면 도착 처리와 경로 표시가 끊긴다
+        if (draft != null && draft.PlayerMove != null) return;
         if (Vector2.Distance(transform.position, anchor) > 1.5f)
             Approach(anchor);
     }
