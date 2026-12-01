@@ -1257,7 +1257,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 // 대기 작업 복원
                 foreach (var taskData in orderData.pendingTasks)
                 {
-                    IWorkTarget target = DeserializeWorkTarget(taskData);
+                    IWorkTarget target = DeserializeWorkTarget(taskData, order);
                     if (target == null) continue;
                     if (target is ScoopOrder pendingScoop) { pendingScoop.area = scoopArea; scoopArea.Add(pendingScoop.cell); }
 
@@ -1270,7 +1270,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 // 진행 중 작업 → 대기로 복원 (PostRestore에서 재할당)
                 foreach (var taskData in orderData.assignedTasks)
                 {
-                    IWorkTarget target = DeserializeWorkTarget(taskData);
+                    IWorkTarget target = DeserializeWorkTarget(taskData, order);
                     if (target == null) continue;
                     if (target is ScoopOrder assignedScoop) { assignedScoop.area = scoopArea; scoopArea.Add(assignedScoop.cell); }
 
@@ -1280,6 +1280,11 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                     order.taskQueue.Enqueue(task);
                 }
             }
+
+            // 구 버전에선 작물을 찾지 못해 빈 수확 작업만 남았다. 밭이 실제 작물에 맞춰 다시 건다.
+            if (order.workType == WorkType.Weeding && order.taskQueue.PendingCount == 0 &&
+                order.orderName?.StartsWith(CropPlot.HarvestOrderPrefix, StringComparison.Ordinal) == true)
+                continue;
 
             allOrders.Add(order);
         }
@@ -1415,13 +1420,21 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         else if (task.target is HarvestOrder harvest)
         {
             taskData.targetType = (int)WorkTargetType.Harvest;
-            taskData.targetData = JsonUtility.ToJson(new HarvestTargetData
+            var targetData = new HarvestTargetData
             {
                 entityX = Mathf.FloorToInt(harvest.position.x),
                 entityY = Mathf.FloorToInt(harvest.position.y),
-                entityType = 0,
                 weed = harvest.weed
-            });
+            };
+            if (harvest.target is PlantBase plant && plant != null && plant.Host is CropPlot.Slot slot &&
+                slot.plot.TryGetComponent<Building>(out var plot))
+            {
+                targetData.cropPlotId = plot.InstanceId;
+                targetData.cropSlotIndex = slot.index;
+                targetData.cropWorkPosition = harvest.position;
+                targetData.plotHarvestOrder = slot.harvestOrder == order;
+            }
+            taskData.targetData = JsonUtility.ToJson(targetData);
         }
         else if (task.target is ScoopOrder scoop)
         {
@@ -1464,7 +1477,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     }
 
     /// <summary>WorkTaskSaveData에서 IWorkTarget을 역직렬화합니다.</summary>
-    private IWorkTarget DeserializeWorkTarget(WorkTaskSaveData taskData)
+    private IWorkTarget DeserializeWorkTarget(WorkTaskSaveData taskData, WorkOrder order)
     {
         var targetType = (WorkTargetType)taskData.targetType;
 
@@ -1501,23 +1514,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             }
 
             case WorkTargetType.Harvest:
-            {
-                var td = JsonUtility.FromJson<HarvestTargetData>(taskData.targetData);
-                // 위치 기반으로 IHarvestable 검색
-                IHarvestable harvestable = FindHarvestableAtPosition(td.entityX, td.entityY);
-                if (harvestable == null)
-                {
-                    Debug.LogWarning($"[WorkSystemManager] HarvestOrder 복원 실패: ({td.entityX}, {td.entityY}) 에 수확 대상 없음");
-                    return null;
-                }
-                return new HarvestOrder
-                {
-                    target = harvestable,
-                    position = new Vector3(td.entityX, td.entityY, 0),
-                    weed = td.weed,
-                    completed = false
-                };
-            }
+                return RestoreHarvestTarget(JsonUtility.FromJson<HarvestTargetData>(taskData.targetData), order);
 
             case WorkTargetType.Demolish:
             {
@@ -1604,6 +1601,46 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         var building = RuntimeIDRegistry.instance?.ResolveComponent<ProductionBuilding>(craftData.buildingInstanceId);
 
         return CraftingOrder.CreateForRestore(orderData, craftData, recipe, building);
+    }
+
+    private HarvestOrder RestoreHarvestTarget(HarvestTargetData data, WorkOrder order)
+    {
+        CropPlot.Slot slot = null;
+        var tile = new Vector2Int(data.entityX, data.entityY);
+        bool takeOwnership = data.plotHarvestOrder;
+        if (data.cropPlotId > 0)
+        {
+            var plot = RuntimeIDRegistry.instance?.ResolveComponent<CropPlot>(data.cropPlotId);
+            if (plot != null && data.cropSlotIndex >= 0 && data.cropSlotIndex < plot.Slots.Count)
+                slot = plot.Slots[data.cropSlotIndex];
+        }
+        else if (!data.weed && order.orderName?.StartsWith(CropPlot.HarvestOrderPrefix, StringComparison.Ordinal) == true)
+        {
+            // 이전 세이브의 자동 수확은 작물 좌표 대신 직원이 서는 칸을 저장했다.
+            slot = FindObjectsByType<CropPlot>(FindObjectsSortMode.None)
+                .Where(plot => plot.HarvestOrderName == order.orderName)
+                .SelectMany(plot => plot.Slots)
+                .FirstOrDefault(candidate => candidate.harvestOrder == null && candidate.Plant != null &&
+                    candidate.Plant.CanHarvest() && Vector2Int.FloorToInt(candidate.WorkPosition) == tile);
+            takeOwnership = true;
+        }
+
+        IHarvestable target = slot?.Plant;
+        if (target == null && data.cropPlotId <= 0 && !takeOwnership)
+            target = FindHarvestableAtPosition(data.entityX, data.entityY);
+        if (target == null)
+        {
+            Debug.LogWarning($"[WorkSystemManager] HarvestOrder 복원 실패: ({data.entityX}, {data.entityY}) 에 수확 대상 없음");
+            return null;
+        }
+
+        if (slot != null && takeOwnership) slot.harvestOrder = order;
+        return new HarvestOrder
+        {
+            target = target,
+            position = data.cropPlotId > 0 ? data.cropWorkPosition : slot?.WorkPosition ?? new Vector3(tile.x, tile.y, 0f),
+            weed = data.weed
+        };
     }
 
     /// <summary>위치 기반으로 IHarvestable 오브젝트를 검색합니다.</summary>

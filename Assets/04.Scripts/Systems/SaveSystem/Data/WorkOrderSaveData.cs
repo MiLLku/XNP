@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>
 /// 작업 명령 저장 데이터.
@@ -149,6 +150,10 @@ public class HarvestTargetData
     public int entityX;
     public int entityY;
     public int entityType;
+    public int cropPlotId;
+    public int cropSlotIndex;
+    public Vector3 cropWorkPosition;
+    public bool plotHarvestOrder;
     /// <summary>제초 명령 여부 (구 세이브엔 없음 → false = 수확)</summary>
     public bool weed;
 }

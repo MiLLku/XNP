@@ -162,6 +162,7 @@ public partial class InteractionManager : DestroySingleton<InteractionManager>
     void OnDestroy()
     {
         CloseDraftMenu();
+        if (_draftMoveMaterial != null) Destroy(_draftMoveMaterial);
         _placementModeSubscription?.Dispose();
         _placementModeSubscription = null;
     }

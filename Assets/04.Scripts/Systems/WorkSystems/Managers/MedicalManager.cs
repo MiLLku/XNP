@@ -79,7 +79,7 @@ public class MedicalManager : MonoBehaviour
         if (patient == null || carrier == null || carrier == patient || wsm == null ||
             carrier.IsIncapacitated || carrier.IsDrafted || !carrier.CanPerformWork(WorkType.Treatment) ||
             !patient.TryGetComponent(out EmployeeDowned downed) || !downed.IsDowned ||
-            !RescueOrder.FindBed(patient, out _, out _)) return;
+            !RescueOrder.FindBed(patient, out _, out _, out _)) return;
 
         Ensure(rescueOrders, patient, wsm, () => new RescueOrder(patient), "소생");
         downed.PickUp(carrier);

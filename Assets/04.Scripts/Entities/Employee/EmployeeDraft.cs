@@ -21,6 +21,7 @@ public class EmployeeDraft : MonoBehaviour
     private Employee employee;
     private EmployeeWork work;
     private EmployeeMovement movement;
+    private Action playerMoveCompletion;
 
     #endregion
 
@@ -38,6 +39,8 @@ public class EmployeeDraft : MonoBehaviour
     public bool IsWaitingAfterForcedWork { get; private set; }
     internal WorkType? ForcedWorkType { get; private set; }
     internal bool BlocksAutonomousCombat => ForcedWorkType.HasValue || IsWaitingAfterForcedWork;
+    internal EmployeeMovement PlayerMove => isDrafted && movement != null &&
+        movement.IsFollowingMove(playerMoveCompletion) ? movement : null;
 
     internal bool CanStartForcedWork => isDrafted && !BlocksAutonomousCombat && employee != null &&
         !employee.IsIncapacitated && employee.State != EmployeeState.MentalBreak;
@@ -98,7 +101,9 @@ public class EmployeeDraft : MonoBehaviour
     /// 플레이어가 지정한 위치로 직접 이동합니다.
     /// 소집 중에만 동작합니다.
     /// </summary>
-    public void CommandMoveTo(Vector3 worldPosition)
+    public void CommandMoveTo(Vector3 worldPosition) => CommandMoveTo(worldPosition, null);
+
+    internal void CommandMoveTo(Vector3 worldPosition, Action onFailed)
     {
         if (!isDrafted || employee == null || employee.IsIncapacitated || IsWaitingAfterForcedWork) return;
         if (ForcedWorkType.HasValue) work?.CancelWork();
@@ -111,17 +116,17 @@ public class EmployeeDraft : MonoBehaviour
         {
             movement.StopMoving();
             // 플레이어의 명시적 지시는 배정 구역보다 우선한다.
-            movement.MoveTo(worldPosition,
-                onComplete: () =>
-                {
-                    // 이동 완료 후에도 Drafted 상태 유지
-                    if (isDrafted)
-                        employee.SetState(EmployeeState.Drafted);
-                },
+            playerMoveCompletion = () =>
+            {
+                if (isDrafted)
+                    employee.SetState(EmployeeState.Drafted);
+            };
+            movement.MoveTo(worldPosition, onComplete: playerMoveCompletion,
                 onFailed: () =>
                 {
                     if (isDrafted)
                         employee.SetState(EmployeeState.Drafted);
+                    onFailed?.Invoke();
                 }
             );
         }

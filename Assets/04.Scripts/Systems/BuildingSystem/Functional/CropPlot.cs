@@ -60,6 +60,8 @@ public class CropPlot : MonoBehaviour, IBuildingExtraSerializable, IBuildingFunc
 
     /// <summary>표시 이름</summary>
     public string PlotName => building != null && building.buildingData != null ? building.buildingData.buildingName : name;
+    internal const string HarvestOrderPrefix = "수확: ";
+    internal string HarvestOrderName => HarvestOrderPrefix + PlotName;
     public IReadOnlyList<Slot> Slots => slots;
     public IReadOnlyList<ItemData> AllowedSeeds => allowedSeeds;
     public ItemSupply CrystalSupply => crystalSupply;
@@ -149,6 +151,8 @@ public class CropPlot : MonoBehaviour, IBuildingExtraSerializable, IBuildingFunc
 
     private void Update()
     {
+        if (SaveManager.instance?.IsLoading == true) return;
+
         if (hydroponic) crystalSupply.Tick();
 
         tickTimer -= Time.deltaTime;
@@ -186,10 +190,10 @@ public class CropPlot : MonoBehaviour, IBuildingExtraSerializable, IBuildingFunc
         if (slot.Plant != null && !slot.Plant.IsMature) slot.harvestOrder = null;
 
         // 다 자람 → 수확 작업 (제초 작업)
-        if (slot.Plant != null && slot.Plant.IsMature && slot.harvestOrder == null && WorkSystemManager.instance != null)
+        var work = WorkSystemManager.instance;
+        if (slot.Plant != null && slot.Plant.IsMature && work != null && !work.HasWorkOrder(slot.harvestOrder))
         {
-            slot.harvestOrder = WorkSystemManager.instance.CreateWorkOrder(
-                $"수확: {PlotName}", WorkType.Weeding, 0, 4);
+            slot.harvestOrder = work.CreateWorkOrder(HarvestOrderName, WorkType.Weeding, 0, 4);
             slot.harvestOrder.AddTarget(new HarvestOrder
             {
                 target = slot.Plant,

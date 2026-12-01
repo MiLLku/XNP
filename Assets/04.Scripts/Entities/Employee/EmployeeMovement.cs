@@ -150,6 +150,8 @@ public class EmployeeMovement : MonoBehaviour
 
     /// <summary>현재 경로</summary>
     public List<Vector2Int> CurrentPath => currentPath;
+    internal int CurrentPathIndex => currentPathIndex;
+    internal bool IsFollowingMove(Action completion) => isMoving && completion != null && onReachDestination == completion;
 
     /// <summary>
     /// 이 직원이 쓰는 길찾기 인스턴스 (Start에서 1회 생성).

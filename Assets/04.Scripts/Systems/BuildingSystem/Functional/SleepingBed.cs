@@ -25,6 +25,7 @@ public class SleepingBed : MonoBehaviour, IBuildingExtraSerializable
 
     public float RecoveryMultiplier => recoveryMultiplier;
     public Vector3 SleepPosition => transform.position + (Vector3)sleepOffset;
+    public bool IsFunctional => isActiveAndEnabled && TryGetComponent(out Building building) && building.IsFunctional;
 
     public string BedName
         => TryGetComponent(out Building b) ? b.DisplayName : name;

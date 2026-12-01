@@ -78,6 +78,8 @@ public class EmployeeWork : MonoBehaviour
 
     /// <summary>진행 중인 운반 작업이 들고 있는 더미 — 작업이 끊기면 CancelWorkTask가 발밑에 내려놓는다</summary>
     private Dictionary<ItemData, int> carriedPile;
+    // 묶음 배송은 작업 관리자의 직원별 주 작업에 등록되지 않아 취소 시 별도로 돌려준다.
+    private readonly Queue<(WithdrawOrder delivery, WorkTask task, WorkOrder order)> additionalDeliveries = new();
     /// <summary>운반 중 손에 든 물건 (저장 시 발밑 바닥 더미로 남긴다)</summary>
     public IReadOnlyDictionary<ItemData, int> CarriedPile => carriedPile;
 
@@ -1336,8 +1338,6 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         // 한 번에 여러 사이트의 같은 자재 운반을 묶어 효율 ↑ (직원 carry capacity 활용)
         int capacity = GetCarryCapacity();
         int remainingCapacity = capacity - request.amount;
-        var additionalRequests = new List<(WithdrawOrder wo, WorkTask task, WorkOrder workOrder)>();
-
         if (remainingCapacity > 0 && WorkSystemManager.instance != null)
         {
             foreach (var wo in WorkSystemManager.instance.AllOrders.ToList())
@@ -1372,7 +1372,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                     if (source.Withdraw(otherReq.itemData, otherReq.amount))
                     {
                         AddToCarryPile(carryPile, otherReq.itemData, otherReq.amount);
-                        additionalRequests.Add((otherWO, t, wo));
+                        additionalDeliveries.Enqueue((otherWO, t, wo));
                         remainingCapacity -= otherReq.amount;
 
                         if (showDebugInfo)
@@ -1390,7 +1390,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
         if (showDebugInfo)
             Debug.Log($"[Work] {employee.DisplayName}: 출고 완료 → {SummarizePile(carryPile)} " +
-                      $"(추가 사이트 {additionalRequests.Count}곳 포함)");
+                      $"(추가 사이트 {additionalDeliveries.Count}곳 포함)");
 
         // ── Phase 2: 첫 사용처로 이동 → 인계 ──────────────────────────────────
         if (!request.receiver.IsRequestStillValid())
@@ -1398,17 +1398,16 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             // 운반 중 사용처가 무효화됨 → 자재 환불 (가장 가까운 창고에 반납)
             DropCarryAtFeet(carryPile, "사용처 무효화");
             request.receiver?.OnMaterialRequestFailed(request.itemData, request.amount);
-            CancelAdditionalReserves(additionalRequests, refundAll: false);
             FinishWithdrawWork();
             return;
         }
 
         bool canDeliverNow = await MoveToDeliveryAsync(request.receiver, ct);
+        ct.ThrowIfCancellationRequested();
         if (!canDeliverNow)
         {
             DropCarryAtFeet(carryPile, request.receiver.IsRequestStillValid() ? "사용처 이동 실패" : "사용처 무효화");
             request.receiver?.OnMaterialRequestFailed(request.itemData, request.amount);
-            CancelAdditionalReserves(additionalRequests, refundAll: false);
             // 사용처는 그대로인데 못 건넸다 → 태스크를 큐로 되돌린다 (완료 처리하면 사용처가 재료를 영영 못 받는다).
             // 이동 실패뿐 아니라 범위에 들어온 직후 사다리 칸 사이에서 멈추며 되돌려진 경우 등도 같다
             if (request.receiver.IsRequestStillValid()) CancelWork();
@@ -1419,27 +1418,26 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         // 첫 인계
         request.receiver.OnMaterialDelivered(request.itemData, request.amount);
         withdrawOrder.CompleteWork(employee);
-        carryPile.Remove(request.itemData); // 같은 자재의 추가 분량은 그대로 유지될 수 있도록 카운트만 차감
-        if (additionalRequests.Count > 0)
-        {
-            // 추가 분량 carryPile에 다시 등록 (자재 종류는 같음, 추가 총량)
-            int leftover = 0;
-            foreach (var (otherWO, _, _) in additionalRequests)
-                if (otherWO.request != null) leftover += otherWO.request.amount;
-            if (leftover > 0) AddToCarryPile(carryPile, request.itemData, leftover);
-        }
+        RemoveFromCarryPile(carryPile, request.itemData, request.amount);
 
         if (showDebugInfo)
             Debug.Log($"[Work] {employee.DisplayName}: 자재 인계 완료 → {request.itemData.itemName}×{request.amount}");
 
         // ── Phase 2.5: 추가 사용처들 순회 → 인계 ──────────────────────────────
-        foreach (var (otherWO, otherTask, otherOrder) in additionalRequests)
+        while (additionalDeliveries.Count > 0)
         {
+            var (otherWO, otherTask, otherOrder) = additionalDeliveries.Peek();
             var req = otherWO.request;
-            if (req == null) { otherOrder.taskQueue.CancelTask(otherTask); continue; }
+            if (req == null)
+            {
+                additionalDeliveries.Dequeue();
+                otherOrder.taskQueue.CancelTask(otherTask);
+                continue;
+            }
 
             if (!req.receiver.IsRequestStillValid())
             {
+                additionalDeliveries.Dequeue();
                 ReturnSingleItem(req.itemData, req.amount, "추가 사용처 무효화");
                 req.receiver?.OnMaterialRequestFailed(req.itemData, req.amount);
                 ReleaseOrCancel(otherOrder, otherTask, req);
@@ -1448,6 +1446,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             }
 
             bool canDeliverNext = await MoveToDeliveryAsync(req.receiver, ct);
+            ct.ThrowIfCancellationRequested();
+            additionalDeliveries.Dequeue();
             if (!canDeliverNext)
             {
                 ReturnSingleItem(req.itemData, req.amount,
@@ -1510,19 +1510,13 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     }
 
     /// <summary>운반 실패/취소 시 추가 reserve된 task들을 정리합니다.</summary>
-    private void CancelAdditionalReserves(
-        List<(WithdrawOrder wo, WorkTask task, WorkOrder workOrder)> additionals, bool refundAll)
+    private void ReleaseAdditionalDeliveries()
     {
-        foreach (var (otherWO, otherTask, otherOrder) in additionals)
+        while (additionalDeliveries.Count > 0)
         {
-            var req = otherWO?.request;
-            if (req != null)
-            {
-                if (refundAll)
-                    ReturnSingleItem(req.itemData, req.amount, "묶음 운반 취소");
-                req.receiver?.OnMaterialRequestFailed(req.itemData, req.amount);
-            }
-            ReleaseOrCancel(otherOrder, otherTask, req);
+            var (delivery, task, order) = additionalDeliveries.Dequeue();
+            if (!ReferenceEquals(task.assignedWorker, employee)) continue;
+            ReleaseOrCancel(order, task, delivery.request);
         }
     }
 
@@ -2014,33 +2008,40 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         Func<bool> valid = () => patient != null && patient.IsDowned && downed != null &&
                                  (downed.Carrier == null || downed.Carrier == employee);
 
-        if (!valid() || !RescueOrder.FindBed(patient, out var bedPos, out var medical)) { CancelWork(); return; }
+        if (!valid() || !RescueOrder.FindBed(patient, out var bedPos, out var medical, out var ordinary))
+        { CancelWork(); return; }
         if (medical != null && !medical.TryReserve(patient)) { CancelWork(); return; }
         reservedMedicalBed = medical;
         carriedPatient = downed;
 
+        bool CanContinue() => valid() && (medical != null
+            ? medical.IsOperating && medical.Occupant == patient
+            : ordinary != null && ordinary.IsFunctional && ordinary.Owner == patient);
+
         if (!alreadyCarrying)
         {
             if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
-                !await WalkToAsync(patient.transform.position, valid, ct))
+                !await WalkToAsync(patient.transform.position, CanContinue, ct))
             { CancelWork(); return; }
             downed.PickUp(employee);
         }
 
-        if (!await WalkToAsync(bedPos, valid, ct)) { CancelWork(); return; }
+        if (!await WalkToAsync(bedPos, CanContinue, ct, exactTile: true)) { CancelWork(); return; }
         downed.PutDown(bedPos);
 
         // 3) 소생
         employee.SetState(EmployeeState.Working);
-        float total = order.GetWorkTime(), done = 0f;
+        float total = ordinary != null ? RescueOrder.SLEEPING_BED_WORK : order.GetWorkTime();
+        float done = 0f;
         while (done < total)
         {
-            if (!valid() || employee.State != EmployeeState.Working) { CancelWork(); return; }
+            if (!CanContinue() || employee.State != EmployeeState.Working) { CancelWork(); return; }
             float speed = Mathf.Max(0.1f, GetWorkSpeed(WorkType.Treatment));
             done += speed * Time.deltaTime;
             workProgress = Mathf.Clamp01(done / total);
             await UniTask.Yield(GameLoop.Frame, ct);
         }
+        if (!CanContinue()) { CancelWork(); return; }
 
         if (reservedMedicalBed != null) reservedMedicalBed.Release(patient);
         carriedPatient = null;
@@ -2090,6 +2091,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             DropCarryAtFeet(carriedPile, "작업 취소");
             carriedPile = null;
         }
+
+        ReleaseAdditionalDeliveries();
 
         if (workCts == null) return;
 

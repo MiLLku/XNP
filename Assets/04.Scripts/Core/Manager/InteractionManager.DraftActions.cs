@@ -7,7 +7,16 @@ public partial class InteractionManager
 {
     private const float GrenadeRange = 6f;
     private const float SerumRange = 2f;
+    private const float FailedMoveMarkerDuration = 0.8f;
+    private static readonly Color DraftMoveColor = new Color(0.27f, 1f, 0.44f);
+    private static readonly Color FailedMoveColor = new Color(1f, 0.29f, 0.29f);
     private GameObject _draftMenu;
+    private Material _draftMoveMaterial;
+    private LineRenderer _draftMovePath;
+    private LineRenderer _failedMoveSlash;
+    private LineRenderer _failedMoveBackslash;
+    private float _failedMoveMarkerUntil;
+    private int _draftMoveRequest;
 
     private void HandleDraftRightClick(Vector3 world, Vector2 screen)
     {
@@ -43,12 +52,90 @@ public partial class InteractionManager
 
         if (actions.Count == 0)
         {
-            employee.CommandMoveTo(world);
+            IssueDraftMove(employee, world);
             return;
         }
 
-        actions.Add(("이곳으로 이동", () => employee.CommandMoveTo(world)));
+        actions.Add(("이곳으로 이동", () => IssueDraftMove(employee, world)));
         ShowDraftMenu(actions, screen);
+    }
+
+    private void IssueDraftMove(Employee employee, Vector3 destination)
+    {
+        int request = ++_draftMoveRequest;
+        _failedMoveMarkerUntil = 0f;
+        employee.Draft.CommandMoveTo(destination, () =>
+        {
+            if (request == _draftMoveRequest && _selectedEmployee == employee)
+                ShowFailedMoveMarker(destination);
+        });
+    }
+
+    private void LateUpdate()
+    {
+        bool showFeedback = SaveManager.instance?.IsLoading != true &&
+            RunStatsManager.instance?.HasEnded != true;
+        var employee = _selectedEmployee;
+        var movement = showFeedback && employee != null ? employee.Draft?.PlayerMove : null;
+        var path = movement != null ? movement.CurrentPath : null;
+        if (path != null && movement.CurrentPathIndex < path.Count)
+        {
+            if (_draftMovePath == null)
+                _draftMovePath = CreateDraftMoveLine("DraftMovePath", DraftMoveColor, 0.075f);
+            int start = movement.CurrentPathIndex;
+            _draftMovePath.positionCount = path.Count - start + 1;
+            _draftMovePath.SetPosition(0, employee.transform.position + Vector3.up * 0.1f);
+            for (int i = start; i < path.Count; i++)
+                _draftMovePath.SetPosition(i - start + 1, new Vector3(path[i].x + 0.5f, path[i].y + 0.1f, 0f));
+            _draftMovePath.enabled = true;
+        }
+        else if (_draftMovePath != null)
+        {
+            _draftMovePath.enabled = false;
+        }
+
+        if (_failedMoveSlash != null)
+        {
+            bool showMarker = showFeedback && Time.unscaledTime < _failedMoveMarkerUntil;
+            _failedMoveSlash.enabled = showMarker;
+            _failedMoveBackslash.enabled = showMarker;
+        }
+    }
+
+    private void ShowFailedMoveMarker(Vector3 position)
+    {
+        if (_failedMoveSlash == null)
+        {
+            _failedMoveSlash = CreateDraftMoveLine("DraftMoveFailedSlash", FailedMoveColor, 0.095f);
+            _failedMoveBackslash = CreateDraftMoveLine("DraftMoveFailedBackslash", FailedMoveColor, 0.095f);
+            _failedMoveSlash.positionCount = _failedMoveBackslash.positionCount = 2;
+        }
+
+        var slash = new Vector3(0.24f, 0.24f, 0f);
+        var backslash = new Vector3(0.24f, -0.24f, 0f);
+        _failedMoveSlash.SetPosition(0, position - slash);
+        _failedMoveSlash.SetPosition(1, position + slash);
+        _failedMoveBackslash.SetPosition(0, position - backslash);
+        _failedMoveBackslash.SetPosition(1, position + backslash);
+        _failedMoveMarkerUntil = Time.unscaledTime + FailedMoveMarkerDuration;
+    }
+
+    private LineRenderer CreateDraftMoveLine(string objectName, Color color, float width)
+    {
+        if (_draftMoveMaterial == null)
+            _draftMoveMaterial = new Material(Shader.Find("Sprites/Default"));
+
+        var line = new GameObject(objectName).AddComponent<LineRenderer>();
+        line.transform.SetParent(transform, false);
+        line.sharedMaterial = _draftMoveMaterial;
+        line.sortingOrder = 300;
+        line.useWorldSpace = true;
+        line.startColor = line.endColor = color;
+        line.startWidth = line.endWidth = width;
+        line.numCapVertices = 3;
+        line.numCornerVertices = 2;
+        line.enabled = false;
+        return line;
     }
 
     private void AddQueuedWorkActions(List<(string label, Action execute)> actions,

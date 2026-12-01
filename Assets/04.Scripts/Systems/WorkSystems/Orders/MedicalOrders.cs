@@ -9,6 +9,7 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
 {
     /// <summary>소생에 걸리는 작업량(초, 작업 속도 1 기준) — 임시 값</summary>
     public const float RESUSCITATE_WORK = 20f;
+    public const float SLEEPING_BED_WORK = 2f * RESUSCITATE_WORK;
 
     public readonly Employee patient;
     private bool completed;
@@ -22,26 +23,20 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     public float GetWorkTime() => RESUSCITATE_WORK;
 
     /// <summary>쓰러져 있고, 누일 침대가 있어야 한다 (없으면 침대가 생길 때까지 기다린다)</summary>
-    public bool IsWorkAvailable() => !IsExpired && FindBed(patient, out _, out _);
+    public bool IsWorkAvailable() => !IsExpired && FindBed(patient, out _, out _, out _);
 
     public void CompleteWork(Employee worker) { completed = true; }
     public void CancelWork(Employee worker) { }
 
     /// <summary>
-    /// 환자를 누일 침대 — 본인 침대가 먼저, 없으면 비어 있는 의료 침대 (가장 가까운 것).
+    /// 환자를 누일 침대 — 가장 가까운 사용 가능한 의료 침대, 없으면 환자에게 배정된 일반 침대.
     /// </summary>
-    public static bool FindBed(Employee patient, out Vector3 position, out MedicalBed medical)
+    public static bool FindBed(Employee patient, out Vector3 position, out MedicalBed medical, out SleepingBed ordinary)
     {
         position = default;
         medical = null;
+        ordinary = null;
         if (patient == null) return false;
-
-        var own = SleepingBed.FindOwnedBy(patient);
-        if (own != null && own.TryGetComponent(out Building b) && b.IsFunctional)
-        {
-            position = own.SleepPosition;
-            return true;
-        }
 
         float best = float.MaxValue;
         foreach (var bed in MedicalBed.All)
@@ -52,7 +47,13 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
             float d = Vector2.Distance(bed.LiePosition, patient.transform.position);
             if (d < best) { best = d; medical = bed; position = bed.LiePosition; }
         }
-        return medical != null;
+        if (medical != null) return true;
+
+        var own = SleepingBed.FindOwnedBy(patient);
+        if (own == null || !own.IsFunctional) return false;
+        ordinary = own;
+        position = own.SleepPosition;
+        return true;
     }
 }
 
