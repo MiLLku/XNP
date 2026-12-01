@@ -1,4 +1,6 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /// <summary>
 /// 메인 카메라 컨트롤러.
@@ -69,11 +71,10 @@ public class CameraController : MonoBehaviour
     {
         if (_cam == null) return;
 
-        // WASD 이동
-        float horizontalInput = Input.GetAxisRaw("Horizontal");
-        float verticalInput = Input.GetAxisRaw("Vertical");
-        Vector3 moveDirection = (Vector3.right * horizontalInput) + (Vector3.up * verticalInput);
-        transform.Translate(moveDirection.normalized * moveSpeed * Time.deltaTime);
+        var eventSystem = EventSystem.current;
+        var focused = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
+        if (focused == null || !focused.TryGetComponent(out TMP_InputField field) || !field.isFocused)
+            MoveCamera(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")));
 
         // 마우스 휠 줌 — UI 위에서는 패널 스크롤에 양보한다
         float scrollInput = Input.GetAxis("Mouse ScrollWheel");
@@ -84,6 +85,12 @@ public class CameraController : MonoBehaviour
             currentZoom = Mathf.Clamp(currentZoom, minOrthographicSize, maxOrthographicSize);
             _cam.orthographicSize = currentZoom;
         }
+    }
+
+    private void MoveCamera(Vector2 direction)
+    {
+        // 게임 진행을 멈추거나 배속을 바꿔도 카메라는 같은 속도로 움직인다.
+        transform.Translate((Vector3)direction.normalized * (moveSpeed * Time.unscaledDeltaTime));
     }
 
     void LateUpdate()

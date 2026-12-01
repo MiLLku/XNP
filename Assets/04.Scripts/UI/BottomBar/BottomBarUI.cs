@@ -1,106 +1,124 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// 하단 HUD 바. 림월드 방식으로 패널을 토글하는 버튼들을 관리합니다.
-///
-/// 계층 구조:
-///   BottomBar
-///   └── ButtonContainer  [HorizontalLayoutGroup]
-///       ├── WorkBtn        → WorkModeBar 토글
-///       ├── ZoneBtn        → ZoneModeBar 토글 (구역 칠하기)
-///       ├── ResearchBtn    → ResearchTreeUI 토글
-///       ├── SpawnEventBtn  → XenopsAppearance 이벤트 강제 발동 (디버그/테스트용)
-///       └── RaidEventBtn   → Invasion 이벤트(침공) 강제 발동 (디버그/테스트용)
-/// </summary>
+/// <summary>게임 화면 하단의 기본 메뉴와 메뉴 간 전환을 맡는다.</summary>
 public class BottomBarUI : MonoBehaviour
 {
-    [Header("버튼 참조")]
     [SerializeField] private Button researchButton;
     [SerializeField] private Button workButton;
-
-    [Tooltip("직원 작업 일정(스케줄) 편집 패널 토글 버튼")]
     [SerializeField] private Button scheduleButton;
-
-    [Tooltip("직원 관리 패널(상태·장비·필수 소지) 토글 버튼")]
     [SerializeField] private Button employeeButton;
-
-    [Tooltip("구역 조작 바(취침/오락/세척/작업/저장/제한 구역 칠하기) 토글 버튼")]
     [SerializeField] private Button zoneButton;
 
-    [Header("이벤트 강제 발동 버튼 (테스트용)")]
-    [Tooltip("클릭 시 XenopsAppearance 카테고리 이벤트를 조건 무시하고 즉시 발동합니다.")]
-    [SerializeField] private Button spawnEventButton;
-
-    [Tooltip("클릭 시 Invasion 카테고리 이벤트(침공)를 조건 무시하고 즉시 발동합니다.")]
-    [SerializeField] private Button raidEventButton;
-
-    [Header("패널 참조")]
     [SerializeField] private WorkModeBarUI workModeBar;
     [SerializeField] private ZoneModeBarUI zoneModeBar;
+    private Button codexButton;
+    private XenopsCodexPanel codex;
+
+    private static readonly UIPanelType[] MainPanels =
+    {
+        UIPanelType.ResearchTreeUI, UIPanelType.ScheduleUI, UIPanelType.EmployeeUI
+    };
 
     private void Awake()
     {
-        researchButton?.onClick.AddListener(OnResearchClicked);
+        ConfigureLayout();
+        researchButton?.onClick.AddListener(() => TogglePanel(UIPanelType.ResearchTreeUI));
+        scheduleButton?.onClick.AddListener(() => TogglePanel(UIPanelType.ScheduleUI));
+        employeeButton?.onClick.AddListener(() => TogglePanel(UIPanelType.EmployeeUI));
         workButton?.onClick.AddListener(OnWorkClicked);
-        scheduleButton?.onClick.AddListener(OnScheduleClicked);
-        employeeButton?.onClick.AddListener(OnEmployeeClicked);
         zoneButton?.onClick.AddListener(OnZoneClicked);
-        spawnEventButton?.onClick.AddListener(OnSpawnEventClicked);
-        raidEventButton?.onClick.AddListener(OnRaidEventClicked);
     }
 
-    private void OnEmployeeClicked()
+    private void ConfigureLayout()
     {
-        UIManager.instance?.TogglePanel(UIPanelType.EmployeeUI, isPopup: false);
+        if (workButton == null) return;
+
+        var rect = (RectTransform)transform;
+        BottomHudLayout.Dock(rect, BottomHudLayout.Bottom, new Vector2(480f, 76f));
+        var container = (RectTransform)workButton.transform.parent;
+        BottomHudLayout.Inset(container, 0, 0, 0, 0);
+        var layout = container.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.spacing = 9f;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+        layout.childControlWidth = layout.childControlHeight = true;
+
+        var buttons = new[] { workButton, researchButton, zoneButton, scheduleButton, employeeButton };
+        string[] labels = { "명령", "연구", "구역", "일정", "직원" };
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (buttons[i] == null) continue;
+            buttons[i].transform.SetSiblingIndex(i);
+            BottomHudLayout.StyleRoundButton(buttons[i], labels[i], 70f);
+        }
+
+        codexButton = RuntimeUI.Btn(container, "도감", 70f, ToggleCodex, BottomHudLayout.ButtonColor);
+        codexButton.name = "CodexBtn";
+        BottomHudLayout.StyleRoundButton(codexButton, "도감", 70f);
     }
 
-    private void OnResearchClicked()
+    private void LateUpdate()
     {
-        UIManager.instance?.TogglePanel(UIPanelType.ResearchTreeUI, isPopup: false);
+        var ui = UIManager.instance;
+        SetSelected(workButton, workModeBar != null && workModeBar.IsOpen);
+        SetSelected(zoneButton, zoneModeBar != null && zoneModeBar.IsOpen);
+        SetSelected(researchButton, ui?.IsPanelActive(UIPanelType.ResearchTreeUI) == true);
+        SetSelected(scheduleButton, ui?.IsPanelActive(UIPanelType.ScheduleUI) == true);
+        SetSelected(employeeButton, ui?.IsPanelActive(UIPanelType.EmployeeUI) == true);
+        SetSelected(codexButton, codex != null && codex.IsOpen);
     }
 
-    private void OnScheduleClicked()
+    private static void SetSelected(Button button, bool selected)
     {
-        UIManager.instance?.TogglePanel(UIPanelType.ScheduleUI, isPopup: false);
+        if (button != null)
+            button.image.color = selected ? BottomHudLayout.SelectedColor : BottomHudLayout.ButtonColor;
+    }
+
+    private void TogglePanel(UIPanelType type)
+    {
+        var ui = UIManager.instance;
+        if (ui == null) return;
+        bool open = !ui.IsPanelActive(type);
+        HideMenus();
+        if (open) ui.ShowPanel(type, isPopup: false);
     }
 
     private void OnWorkClicked()
     {
-        workModeBar?.Toggle();
+        if (workModeBar == null) return;
+        bool open = !workModeBar.IsOpen;
+        HideMenus();
+        if (open) workModeBar.Toggle();
     }
 
-    /// <summary>구역 조작 바를 토글합니다.</summary>
     private void OnZoneClicked()
     {
-        zoneModeBar?.Toggle();
+        if (zoneModeBar == null) return;
+        bool open = !zoneModeBar.IsOpen;
+        HideMenus();
+        if (open) zoneModeBar.Toggle();
     }
 
-    /// <summary>
-    /// XenopsAppearance 이벤트를 즉시 강제 발동합니다.
-    /// EventManager.allEvents 에 등록된 이벤트가 없으면 폴백으로 랜덤 제노프스를 스폰합니다.
-    /// </summary>
-    private void OnSpawnEventClicked()
+    private void ToggleCodex()
     {
-        if (EventManager.instance == null)
-        {
-            Debug.LogWarning("[BottomBarUI] EventManager가 없습니다.");
-            return;
-        }
-        EventManager.instance.ForceSpawnXenopsEvent();
+        bool open = codex == null || !codex.IsOpen;
+        HideMenus();
+        if (!open) return;
+        if (codex == null)
+            codex = BottomHudLayout.MakeRect(transform.parent, "XenopsCodexPanel").gameObject.AddComponent<XenopsCodexPanel>();
+        codex.Show();
     }
 
-    /// <summary>
-    /// Invasion 이벤트(침공)를 즉시 강제 발동합니다.
-    /// 등록된 Invasion 이벤트가 없으면 RaidManager 랜덤 레이드로 폴백합니다.
-    /// </summary>
-    private void OnRaidEventClicked()
+    internal void HideMenus(UIPanelType? keep = null)
     {
-        if (EventManager.instance == null)
-        {
-            Debug.LogWarning("[BottomBarUI] EventManager가 없습니다.");
-            return;
-        }
-        EventManager.instance.ForceRaidEvent();
+        if (codex != null && codex.IsOpen) codex.Hide();
+        if (workModeBar != null && workModeBar.IsOpen) workModeBar.Close();
+        if (zoneModeBar != null && zoneModeBar.IsOpen) zoneModeBar.Toggle();
+        var ui = UIManager.instance;
+        if (ui == null) return;
+        foreach (var panel in MainPanels)
+            if (panel != keep && ui.IsPanelActive(panel)) ui.HidePanel(panel);
     }
 }

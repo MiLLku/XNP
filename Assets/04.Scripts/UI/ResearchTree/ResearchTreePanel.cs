@@ -6,70 +6,13 @@ using UnityEngine.EventSystems;
 using TMPro;
 using MessagePipe;
 
-/// <summary>
-/// 연구 트리 패널.
-///
-/// 계층 구조:
-///   ResearchTreePanel
-///   ├── Header
-///   │   ├── TitleLabel
-///   │   └── CloseBtn
-///   ├── TreeViewport  [Mask]
-///   │   └── ContentRoot  ← 드래그 패닝
-///   └── Sidebar
-///       ├── NodeName
-///       ├── NodeDesc
-///       ├── CostText
-///       ├── EffectsText
-///       ├── StartBtn       ← Available 노드 선택 시 활성
-///       ├── Divider
-///       ├── ActiveLabel
-///       ├── ProgressBar    ← Slider 또는 RawImage fill
-///       ├── ProgressText
-///       └── CancelBtn
-///
-/// 자동 연결: [ContextMenu "씬 참조 자동 연결"] 또는 Awake 시 이름 기반으로 연결합니다.
-/// </summary>
+/// <summary>전체 화면 연구 트리와 선택한 연구의 상태를 관리한다.</summary>
 [RequireComponent(typeof(RectTransform))]
-public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
+public partial class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler, IScrollHandler
 {
-    // ─── 직렬화 필드 ────────────────────────────────────────────────────────
-
-    [Header("데이터")]
-    [SerializeField] private ResearchTreeConfig treeConfig;
-
-    [Header("씬 참조 (인스펙터 연결 or 자동 연결)")]
-    [SerializeField] private RectTransform contentRoot;
-    [SerializeField] private Button closeButton;
-
-    [Header("사이드바 - 선택 노드 정보")]
-    [SerializeField] private TextMeshProUGUI nodeNameText;
-    [SerializeField] private TextMeshProUGUI nodeDescText;
-    [SerializeField] private TextMeshProUGUI costText;
-    [SerializeField] private TextMeshProUGUI effectsText;
-    [SerializeField] private Button startButton;
-    [SerializeField] private TextMeshProUGUI startButtonText;
-
-    [Header("사이드바 - 진행 중 연구")]
-    [SerializeField] private TextMeshProUGUI activeNodeNameText;
-    [SerializeField] private Image progressFill;   // ProgressBar/Fill
-    [SerializeField] private TextMeshProUGUI progressText;
-    [SerializeField] private Button cancelButton;
-    [SerializeField] private GameObject noActiveResearchLabel;
-
-    [Header("레이아웃")]
-    [SerializeField] private float nodeSpacing = 140f;
-
-    [Header("드래그 패닝")]
-    [SerializeField] private float dragSensitivity = 1f;
-    [SerializeField] private Vector2 panMin = new Vector2(-1200f, -900f);
-    [SerializeField] private Vector2 panMax = new Vector2(1200f, 900f);
-
-    // ─── 내부 상태 ──────────────────────────────────────────────────────────
 
     private ResearchNodeData _selectedNode;
 
-    /// <summary>연구 진행 메시지 구독 핸들</summary>
     private IDisposable _subscriptions;
     private readonly Dictionary<string, ResearchNodeUI> _nodeMap = new();
     private readonly List<(ResearchNodeData from, ResearchNodeData to, SkillTreeEdgeUI edge)> _edges = new();
@@ -79,8 +22,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
     private void Awake()
     {
         panelType = UIPanelType.ResearchTreeUI;
-        AutoWireReferences();
-        gameObject.SetActive(false);
+        BuildLayout();
 
         if (closeButton != null)  closeButton.onClick.AddListener(OnClose);
         if (startButton != null)  startButton.onClick.AddListener(OnStartClicked);
@@ -89,6 +31,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
 
     private void OnEnable()
     {
+        HideGameplayHud();
         _subscriptions = DisposableBag.Create(
             GameMessageBus.Subscribe<ResearchStartedMessage>(_ => RefreshAll()),
             GameMessageBus.Subscribe<ResearchCompletedMessage>(_ => RefreshAll()),
@@ -101,98 +44,17 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
     {
         _subscriptions?.Dispose();
         _subscriptions = null;
+        RestoreGameplayHud();
     }
-
-    [ContextMenu("씬 참조 자동 연결")]
-    private void AutoWireReferences()
-    {
-        TryWire(ref contentRoot,        "TreeViewport/ContentRoot");
-        TryWire(ref closeButton,        "Header/CloseBtn");
-        TryWire(ref nodeNameText,       "Sidebar/NodeName");
-        TryWire(ref nodeDescText,       "Sidebar/NodeDesc");
-        TryWire(ref costText,           "Sidebar/CostText");
-        TryWire(ref effectsText,        "Sidebar/EffectsText");
-        TryWire(ref startButton,        "Sidebar/StartBtn");
-        TryWire(ref startButtonText,    "Sidebar/StartBtn/Text");
-        TryWire(ref activeNodeNameText, "Sidebar/Progress/ActiveLabel");
-        TryWire(ref progressFill,       "Sidebar/Progress/ProgressBar/Fill");
-        TryWire(ref progressText,       "Sidebar/Progress/ProgressText");
-        TryWire(ref cancelButton,       "Sidebar/Progress/CancelBtn");
-        TryWire(ref noActiveResearchLabel, "Sidebar/Progress/NoActiveLabel");
-    }
-
-    // ─── 공개 API ────────────────────────────────────────────────────────────
 
     public override void OnOpen()
     {
+        transform.SetAsLastSibling();
         base.OnOpen();
         BuildTree();
         SelectNode(null);
         RefreshProgressSection();
-        RefreshCodexLabel();
-    }
-
-    // ─── 제놉스 도감 ─────────────────────────────────────────────────────────
-
-    private TextMeshProUGUI _codexLabel;
-    private float _codexTimer;
-
-    private void Update()
-    {
-        _codexTimer -= Time.unscaledDeltaTime;
-        if (_codexTimer > 0f) return;
-        _codexTimer = 1f;
-        RefreshCodexLabel();
-    }
-
-    /// <summary>
-    /// 종류별 도감 연구도 막대 — 창 왼쪽 위에 한 줄씩. 100%면 그 제놉스 전용 장비를 제작할 수 있다.
-    /// 씬에 따로 칸을 두지 않고 진행 중 연구 글자(progressText)를 본떠 만든다.
-    /// </summary>
-    private void RefreshCodexLabel()
-    {
-        var db = GameDatabase.Instance;
-        if (db == null || db.allXenopsData == null) return;
-
-        if (_codexLabel == null)
-        {
-            if (progressText == null) return;
-            _codexLabel = Instantiate(progressText, transform);
-            _codexLabel.name = "CodexLabel";
-            var rt = _codexLabel.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(16f, -200f); // 왼쪽 위 가이드라인 HUD 아래
-            rt.sizeDelta = new Vector2(900f, 420f);
-            _codexLabel.enableAutoSizing = false;
-            _codexLabel.fontSize = 18f; // 중립 침식체 줄까지 들어가도 첫 줄 트리 노드에 닿지 않는 크기
-            _codexLabel.alignment = TextAlignmentOptions.TopLeft;
-            _codexLabel.raycastTarget = false;
-            _codexLabel.gameObject.SetActive(true); // 진행 글자는 연구가 없으면 꺼져 있어 꺼진 채로 복제된다
-        }
-
-        var sb = new System.Text.StringBuilder("제놉스 도감\n");
-        foreach (var x in db.allXenopsData)
-        {
-            if (x == null || (x.codexObservePercent <= 0f && x.codexKillPercent <= 0f)) continue; // 도감 없는 개체
-            float p = XenopsCodexManager.instance != null ? XenopsCodexManager.instance.GetProgress(x.xenopsID) : 0f;
-            int filled = Mathf.RoundToInt(p / 10f);
-            sb.Append($"{x.xenopsName}  [{new string('■', filled)}{new string('□', 10 - filled)}] {p:F0}%{(p >= 100f ? " — 전용 장비 제작 가능" : "")}\n");
-        }
-
-        // 중립 침식체는 따로 — 한 번이라도 부화·사육한 종만 정보가 보인다
-        var husbandry = HusbandryManager.Config;
-        if (husbandry != null && husbandry.species.Count > 0)
-        {
-            sb.Append("<color=#C8B4FF>중립 침식체</color>\n");
-            foreach (var s in husbandry.species)
-            {
-                if (s == null) continue;
-                if (!HusbandryManager.IsDiscovered(s.speciesId)) { sb.Append($"??? (T{s.tier})\n"); continue; }
-                sb.Append($"{s.displayName} (T{s.tier})  {s.temperatureRange.x:F0}~{s.temperatureRange.y:F0}℃ · 침식 {s.erosionRange.x:F0}~{s.erosionRange.y:F0}"
-                          + $" · {s.food?.itemName}{(s.needsDark ? " · 어둠" : "")}{(s.hatesNoise ? " · 소음 싫음" : "")} → {s.product?.itemName}\n");
-            }
-        }
-        _codexLabel.text = sb.ToString().TrimEnd();
+        ResetView();
     }
 
     public override void OnClose()
@@ -270,8 +132,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         _nodeMap.Clear();
         _edges.Clear();
         if (contentRoot == null) return;
-        for (int i = contentRoot.childCount - 1; i >= 0; i--)
-            Destroy(contentRoot.GetChild(i).gameObject);
+        RuntimeUI.Clear(contentRoot);
     }
 
     // ─── 노드 선택 ──────────────────────────────────────────────────────────
@@ -283,7 +144,11 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
 
     private void SelectNode(ResearchNodeData node)
     {
+        if (_selectedNode != null && _nodeMap.TryGetValue(_selectedNode.nodeId, out var previous)) previous.SetSelected(false);
         _selectedNode = node;
+        if (node != null && _nodeMap.TryGetValue(node.nodeId, out var selected)) selected.SetSelected(true);
+        detailSurface.gameObject.SetActive(node != null);
+        if (node != null) detailScroll.verticalNormalizedPosition = 1f;
         RefreshDetailSection();
     }
 
@@ -307,7 +172,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         SetText(costText, $"연구 포인트: {_selectedNode.researchPointCost:F0}pt");
 
         // 효과 목록
-        if (_selectedNode.unlockEffects.Count > 0)
+        if (_selectedNode.unlockEffects?.Count > 0)
         {
             var sb = new System.Text.StringBuilder("효과:\n");
             foreach (var effect in _selectedNode.unlockEffects)
@@ -316,7 +181,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         }
         else
         {
-            SetText(effectsText, "효과: (미설정)");
+            SetText(effectsText, "");
         }
 
         // 시작 버튼
@@ -358,7 +223,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         {
             progressFill.transform.parent.gameObject.SetActive(hasActive);
             if (hasActive && activeNode != null && activeNode.researchPointCost > 0)
-                progressFill.fillAmount = mgr.CurrentProgress / activeNode.researchPointCost;
+                SetProgressFill(mgr.CurrentProgress / activeNode.researchPointCost);
         }
 
         if (progressText != null)
@@ -377,7 +242,7 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
     private void OnProgressChanged(float current, float max)
     {
         if (progressFill != null && max > 0)
-            progressFill.fillAmount = current / max;
+            SetProgressFill(current / max);
 
         if (progressText != null)
             progressText.text = $"{current:F0} / {max:F0} pt";
@@ -422,19 +287,6 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         ResearchTreeManager.instance?.CancelResearch();
     }
 
-    // ─── 드래그 패닝 ────────────────────────────────────────────────────────
-
-    public void OnBeginDrag(PointerEventData eventData) { }
-
-    public void OnDrag(PointerEventData eventData)
-    {
-        if (contentRoot == null) return;
-        Vector2 np = contentRoot.anchoredPosition + eventData.delta * dragSensitivity;
-        np.x = Mathf.Clamp(np.x, panMin.x, panMax.x);
-        np.y = Mathf.Clamp(np.y, panMin.y, panMax.y);
-        contentRoot.anchoredPosition = np;
-    }
-
     // ─── 유틸 ───────────────────────────────────────────────────────────────
 
     private static void SetText(TextMeshProUGUI tmp, string text)
@@ -442,17 +294,4 @@ public class ResearchTreePanel : BasePanel, IBeginDragHandler, IDragHandler
         if (tmp != null) tmp.text = text;
     }
 
-    private void TryWire<T>(ref T field, string path) where T : Component
-    {
-        if (field != null) return;
-        var t = transform.Find(path);
-        if (t != null) field = t.GetComponent<T>();
-    }
-
-    private void TryWire(ref GameObject field, string path)
-    {
-        if (field != null) return;
-        var t = transform.Find(path);
-        if (t != null) field = t.gameObject;
-    }
 }

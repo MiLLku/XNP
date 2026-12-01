@@ -19,21 +19,19 @@ public class WorkModeBarUI : MonoBehaviour
     [Header("취소")]
     [SerializeField] private Button cancelButton;
 
-    private static readonly Color ColActive   = new Color(0.25f, 0.55f, 1.00f);
-    private static readonly Color ColInactive = new Color(0.14f, 0.14f, 0.18f);
-
     /// <summary>상호작용 모드 메시지 구독 핸들</summary>
     private IDisposable modeSubscription;
 
     private void Awake()
     {
+        ConfigureLayout();
         mineButton?.onClick.AddListener(()     => EnterMode(InteractionManager.InteractMode.Mine));
         harvestButton?.onClick.AddListener(()  => EnterMode(InteractionManager.InteractMode.Harvest));
         chopButton?.onClick.AddListener(()     => EnterMode(InteractionManager.InteractMode.Chop));
         weedButton?.onClick.AddListener(()     => EnterMode(InteractionManager.InteractMode.Weed));
         buildButton?.onClick.AddListener(()    => EnterMode(InteractionManager.InteractMode.Build));
         demolishButton?.onClick.AddListener(() => EnterMode(InteractionManager.InteractMode.Demolish));
-        cancelButton?.onClick.AddListener(Hide);
+        cancelButton?.onClick.AddListener(Close);
 
         // 여기서 자신을 끄면 안 된다.
         // 씬에 비활성으로 저장되어 있으므로 Awake는 '첫 활성화 시점'에 실행되는데,
@@ -43,6 +41,7 @@ public class WorkModeBarUI : MonoBehaviour
 
     private void OnEnable()
     {
+        BottomHudLayout.Dock((RectTransform)transform, BottomHudLayout.PanelBottom, new Vector2(550f, BottomHudLayout.CommandHeight));
         modeSubscription = GameMessageBus.Subscribe<InteractionModeChangedMessage>(m => OnModeChanged(m.mode));
         RefreshHighlights();
     }
@@ -56,22 +55,65 @@ public class WorkModeBarUI : MonoBehaviour
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape))
-            Hide();
+            Close();
     }
+
+    public bool IsOpen => gameObject.activeSelf;
 
     public void Toggle()
     {
-        if (gameObject.activeSelf) Hide();
+        if (IsOpen) Close();
         else gameObject.SetActive(true);
+    }
+
+    private void ConfigureLayout()
+    {
+        if (buildButton == null) return;
+        var root = (RectTransform)transform;
+        BottomHudLayout.StyleCard(BottomHudLayout.AddImage(root, BottomHudLayout.PanelColor, raycast: true));
+
+        var container = (RectTransform)buildButton.transform.parent;
+        BottomHudLayout.Inset(container, 12, 8, 12, 8);
+        var layout = container.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.spacing = 10;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        var buttons = new[] { buildButton, mineButton, chopButton, harvestButton, weedButton, demolishButton, cancelButton };
+        string[] labels = { "건설", "채광", "벌목", "수확", "제초", "철거", "×" };
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            var button = buttons[i];
+            if (button == null) continue;
+            button.transform.SetParent(container, false);
+            button.transform.SetAsLastSibling();
+            BottomHudLayout.StyleRoundButton(button, labels[i], 64f, button == cancelButton);
+        }
     }
 
     private void EnterMode(InteractionManager.InteractMode mode)
     {
-        InteractionManager.instance?.SetMode(mode);
+        var interaction = InteractionManager.instance;
+        if (interaction == null) return;
+        if (mode == InteractionManager.InteractMode.Build && interaction.GetCurrentMode() == mode)
+        {
+            var ui = UIManager.instance;
+            if (ui?.IsPanelActive(UIPanelType.ConstructionUI) == false)
+            {
+                ConstructionManager.instance?.ExitPlacementMode();
+                ui.ShowPanel(UIPanelType.ConstructionUI, isPopup: false);
+            }
+        }
+        else
+        {
+            interaction.SetMode(mode);
+        }
         RefreshHighlights();
     }
 
-    private void Hide()
+    public void Close()
     {
         InteractionManager.instance?.SetMode(InteractionManager.InteractMode.Normal);
         gameObject.SetActive(false);
@@ -101,6 +143,6 @@ public class WorkModeBarUI : MonoBehaviour
     {
         if (btn == null) return;
         var img = btn.GetComponent<Image>();
-        if (img != null) img.color = active ? ColActive : ColInactive;
+        if (img != null) img.color = active ? BottomHudLayout.SelectedColor : BottomHudLayout.ButtonColor;
     }
 }

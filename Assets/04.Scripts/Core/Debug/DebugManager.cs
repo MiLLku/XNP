@@ -30,6 +30,8 @@ public class DebugManager : DestroySingleton<DebugManager>
     [SerializeField] private KeyCode panelKey = KeyCode.F1;
     [SerializeField] private KeyCode randomEventKey = KeyCode.F5;
     [SerializeField] private KeyCode xenopsSpawnKey = KeyCode.F6;
+    [SerializeField] private KeyCode raidEventKey = KeyCode.F7;
+    [SerializeField] private KeyCode forcedXenopsEventKey = KeyCode.F8;
 
     [Header("제놉스 스폰")]
     [Tooltip("직접 스폰할 XenopsData ID (0 = GameDatabase에서 무작위)")]
@@ -128,6 +130,8 @@ public class DebugManager : DestroySingleton<DebugManager>
 
         if (Input.GetKeyDown(randomEventKey)) TriggerRandomEvent();
         if (Input.GetKeyDown(xenopsSpawnKey)) TriggerXenopsSpawn();
+        if (Input.GetKeyDown(raidEventKey)) EventManager.instance?.ForceRaidEvent();
+        if (Input.GetKeyDown(forcedXenopsEventKey)) EventManager.instance?.ForceSpawnXenopsEvent();
     }
 
     #endregion

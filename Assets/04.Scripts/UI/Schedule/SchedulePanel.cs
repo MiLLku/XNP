@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -9,7 +10,7 @@ using UnityEngine.UI;
 /// 열기: BottomBarUI 스케줄 버튼 → UIManager.TogglePanel(UIPanelType.ScheduleUI).
 /// 현재 시간대를 칠하면 해당 직원 AI가 즉시 재평가(ForceReevaluate)된다.
 /// </summary>
-public class SchedulePanel : BasePanel
+public class SchedulePanel : BasePanel, IScrollHandler
 {
     [Header("템플릿")]
     [Tooltip("직원 1명 분 행 템플릿 (비활성 상태로 배치)")]
@@ -29,11 +30,14 @@ public class SchedulePanel : BasePanel
     private ScheduleActivity currentBrush = ScheduleActivity.Work;
 
     private readonly List<ScheduleRowUI> rows = new List<ScheduleRowUI>();
+    private RectTransform rowsViewport;
+    private RectTransform rowsContent;
 
     public ScheduleActivity CurrentBrush => currentBrush;
 
     private void Awake()
     {
+        ConfigureListViewport();
         // 브러시 버튼 배선 (인덱스 = enum 정수값)
         if (brushButtons != null)
         {
@@ -50,7 +54,37 @@ public class SchedulePanel : BasePanel
     public override void OnOpen()
     {
         base.OnOpen();
+        BottomHudLayout.DockPanel((RectTransform)transform);
         Rebuild();
+        if (rowsContent != null) rowsContent.anchoredPosition = Vector2.zero;
+    }
+
+    private void ConfigureListViewport()
+    {
+        if (rowTemplate == null) return;
+        rowsContent = (RectTransform)rowTemplate.transform.parent;
+        rowsViewport = BottomHudLayout.MakeRect(rowsContent.parent, "ScheduleRowsViewport");
+        rowsViewport.SetSiblingIndex(rowsContent.GetSiblingIndex());
+        rowsViewport.anchorMin = rowsContent.anchorMin;
+        rowsViewport.anchorMax = rowsContent.anchorMax;
+        rowsViewport.offsetMin = rowsContent.offsetMin;
+        rowsViewport.offsetMax = rowsContent.offsetMax;
+        rowsViewport.gameObject.AddComponent<RectMask2D>();
+        rowsContent.SetParent(rowsViewport, false);
+        rowsContent.anchorMin = Vector2.up;
+        rowsContent.anchorMax = Vector2.one;
+        rowsContent.pivot = new Vector2(0.5f, 1);
+        rowsContent.anchoredPosition = rowsContent.sizeDelta = Vector2.zero;
+        rowsContent.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+    }
+
+    public void OnScroll(PointerEventData eventData)
+    {
+        if (rowsViewport == null || !RectTransformUtility.RectangleContainsScreenPoint(
+                rowsViewport, eventData.position, eventData.enterEventCamera)) return;
+        float max = Mathf.Max(0, rowsContent.rect.height - rowsViewport.rect.height);
+        float y = Mathf.Clamp(rowsContent.anchoredPosition.y - eventData.scrollDelta.y * 56f, 0, max);
+        rowsContent.anchoredPosition = new Vector2(0, y);
     }
 
     /// <summary>활동에 대응하는 그리드 색을 반환합니다.</summary>

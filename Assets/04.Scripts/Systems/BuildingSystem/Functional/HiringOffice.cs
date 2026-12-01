@@ -53,11 +53,6 @@ public class HiringOffice : MonoBehaviour, IBuildingFunction
         _sprite = GetComponent<SpriteRenderer>();
     }
 
-    private void Start()
-    {
-        FitColliderToSprite();
-    }
-
     /// <summary>오늘 채용을 마쳤으면 반투명으로 보여 준다 (날이 바뀌면 다시 불투명)</summary>
     private void Update()
     {
@@ -69,29 +64,6 @@ public class HiringOffice : MonoBehaviour, IBuildingFunction
             c.a = alpha;
             _sprite.color = c;
         }
-    }
-
-    /// <summary>
-    /// SpriteRenderer의 스프라이트 경계에 맞게 BoxCollider2D를 자동으로 조정합니다.
-    /// 스프라이트 피벗이 (0,0) 기준이므로 offset = bounds.center로 보정합니다.
-    /// </summary>
-    private void FitColliderToSprite()
-    {
-        SpriteRenderer sr = GetComponent<SpriteRenderer>();
-        BoxCollider2D col = GetComponent<BoxCollider2D>();
-
-        if (sr == null || col == null || sr.sprite == null)
-        {
-            Debug.LogWarning("[HiringOffice] 스프라이트 또는 콜라이더가 없어 자동 맞춤을 건너뜁니다.");
-            return;
-        }
-
-        // sprite.bounds는 로컬 공간 기준 (Transform scale 적용 전)
-        // → BoxCollider2D의 size/offset도 로컬 공간이므로 직접 대입하면 됨
-        col.size   = sr.sprite.bounds.size;
-        col.offset = sr.sprite.bounds.center;
-
-        Debug.Log($"[HiringOffice] 콜라이더 자동 맞춤: size={col.size}, offset={col.offset}");
     }
 
     /// <summary>

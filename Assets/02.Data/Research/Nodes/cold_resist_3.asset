@@ -22,4 +22,4 @@ MonoBehaviour:
   researchPointCost: 720
   unlockEffects:
   - {fileID: 11400000, guid: 2ab83d886d0d4072be8a569e91cc9633, type: 2}
-  treePosition: {x: -2, y: -2}
+  treePosition: {x: -3, y: 0}

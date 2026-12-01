@@ -1,324 +1,270 @@
 using System.Collections.Generic;
+using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
+using static BottomHudLayout;
 
-/// <summary>
-/// 직원 채용 패널.
-/// 후보 카드 3장 중 하나를 토글 선택하고, 하단 "고용" 버튼으로 채용합니다.
-///
-/// 저장 위치: Assets/Scripts/UI/HiringPanel.cs
-///
-/// [인스펙터 설정]
-///   panelType          → HiringUI
-///   titleText          → 제목 TMP
-///   cardContainer      → 카드 3장 부모 (Horizontal Layout Group)
-///   employeeCardPrefab → 카드 프리팹 (자식: Portrait/Image, NameText/TMP, StatsText/TMP, SelectionBorder/Image)
-///   hireButton         → 하단 고용 버튼 (기본 비활성화)
-///   closeButton        → 우측 상단 닫기 버튼
-/// </summary>
+/// <summary>오늘 채용 후보를 비교하고 한 명을 선택하는 창.</summary>
 public class HiringPanel : BasePanel
 {
-    #region UI 레퍼런스
-
-    [Header("UI 요소")]
-    [SerializeField] private TextMeshProUGUI titleText;
-
-    [Tooltip("카드 3장이 생성될 부모 Transform (Horizontal Layout Group 권장)")]
-    [SerializeField] private Transform cardContainer;
-
-    [Tooltip("직원 카드 프리팹 (자식: Portrait, NameText, StatsText, SelectionBorder)")]
-    [SerializeField] private GameObject employeeCardPrefab;
-
-    [SerializeField] private Button hireButton;
-    [SerializeField] private Button closeButton;
-
-    [Header("카드 선택 색상")]
-    [SerializeField] private Color selectedColor   = new Color(0.3f, 0.7f, 1f, 1f);
-    [SerializeField] private Color unselectedColor = new Color(1f, 1f, 1f, 0f);
-
-    #endregion
-
-    #region 런타임 상태
-
-    private HiringOffice           _hiringOffice;
-    private List<EmployeeData>     _candidates;
-    private List<GameObject>       _cards = new List<GameObject>();
-    private int                    _selectedIndex = -1; // -1 = 없음
-    private Button                 _rerollButton;       // 고용 버튼을 본떠 런타임에 만든다 (씬 배선 없이)
-
-    #endregion
-
-    #region 초기화
+    private static readonly Color CardColor = new(0.13f, 0.19f, 0.24f);
+    private static readonly Color Accent = new(0.38f, 0.82f, 0.76f);
+    private readonly List<(Image surface, Image stripe)> cards = new();
+    private RectTransform cardContainer;
+    private TMP_Text workCapLabel;
+    private TMP_Text hireLabel;
+    private TMP_Text rerollLabel;
+    private Button hireButton;
+    private Button rerollButton;
+    private Sprite portraitFrame;
+    private HiringOffice office;
+    private List<EmployeeData> candidates;
+    private int selected = -1;
 
     private void Awake()
     {
-        if (closeButton != null)
-            closeButton.onClick.AddListener(OnCloseClicked);
+        var root = (RectTransform)transform;
+        AddImage(root, PanelColor, raycast: true);
 
-        if (hireButton != null)
-            hireButton.onClick.AddListener(OnHireClicked);
+        var title = TextAt(root, "직원 채용", 27, 20, -12, 350, 38);
+        title.fontStyle = FontStyles.Bold;
+        workCapLabel = TextAt(root, "", 16, 20, -49, 450, 24);
+        workCapLabel.color = RuntimeUI.DIM;
+        var close = MakeButton(root, "CloseHiring", "×", Vector2.one, new Vector2(-16, -15),
+            new Vector2(44, 38), ButtonColor, Close);
+        var closeText = close.GetComponentInChildren<TMP_Text>();
+        closeText.fontSize = 29;
+        closeText.color = CloseColor;
+
+        cardContainer = MakeRect(root, "HiringCandidates");
+        Inset(cardContainer, 20, 78, 20, 84);
+        var row = cardContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
+        row.spacing = 12;
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = row.childForceExpandHeight = true;
+
+        rerollButton = MakeButton(root, "RerollButton", "다시 뽑기", Vector2.zero,
+            new Vector2(20, 17), new Vector2(164, 42), ButtonColor, Reroll);
+        rerollLabel = rerollButton.GetComponentInChildren<TMP_Text>();
+        hireButton = MakeButton(root, "HireButton", "채용", Vector2.right, new Vector2(-20, 17),
+            new Vector2(177, 42), SelectedColor, Hire);
+        hireLabel = hireButton.GetComponentInChildren<TMP_Text>();
+        portraitFrame = Resources.Load<Sprite>("UI/ResearchSlot");
+    }
+
+    public void Setup(HiringOffice hiringOffice, List<EmployeeData> hiringCandidates)
+    {
+        office = hiringOffice;
+        candidates = hiringCandidates;
+        selected = -1;
+    }
+
+    public override void OnOpen()
+    {
+        base.OnOpen();
+        DockPanel((RectTransform)transform);
+        BuildCards();
+        RefreshActions();
     }
 
     private void OnDisable()
     {
-        ClearCards();
-        _selectedIndex = -1;
-        SetHireButtonInteractable(false);
+        if (cardContainer != null) RuntimeUI.Clear(cardContainer);
+        cards.Clear();
+        selected = -1;
     }
 
-    #endregion
-
-    #region 공개 API
-
-    /// <summary>
-    /// InteractionManager에서 호출. UIManager.ShowPanel(HiringUI) 전에 실행할 것.
-    /// </summary>
-    public void Setup(HiringOffice office, List<EmployeeData> candidates)
+    private void Update()
     {
-        _hiringOffice  = office;
-        _candidates    = candidates;
-        _selectedIndex = -1;
-
-        Debug.Log($"[HiringPanel] Setup 호출됨. 후보 수: {candidates?.Count ?? 0}");
-
-        RefreshHeader();
-        SetHireButtonInteractable(false);
-        BuildCards();
+        if (Input.GetKeyDown(KeyCode.Escape)) Close();
     }
-
-    /// <summary>제목에 작업 수치 최대치를 보이고, 다시 뽑기 버튼(남은 횟수)을 갱신한다</summary>
-    private void RefreshHeader()
-    {
-        if (titleText != null)
-            titleText.text = _hiringOffice != null
-                ? $"직원 채용  (작업 수치 최대 {_hiringOffice.WorkStatCap})"
-                : "직원 채용";
-
-        EnsureRerollButton();
-        if (_rerollButton == null) return;
-        int perDay = _hiringOffice != null ? _hiringOffice.RerollsPerDay : 0;
-        _rerollButton.gameObject.SetActive(perDay > 0);
-        int left = _hiringOffice != null ? _hiringOffice.RerollsLeft : 0;
-        _rerollButton.interactable = left > 0 && _hiringOffice != null && !_hiringOffice.IsUsed;
-        var label = _rerollButton.GetComponentInChildren<TextMeshProUGUI>();
-        if (label != null) label.text = $"다시 뽑기 ({left}/{perDay})";
-    }
-
-    private void EnsureRerollButton()
-    {
-        if (_rerollButton != null || hireButton == null) return;
-        _rerollButton = Instantiate(hireButton, hireButton.transform.parent);
-        _rerollButton.name = "RerollButton";
-        _rerollButton.onClick.RemoveAllListeners();
-        _rerollButton.onClick.AddListener(OnRerollClicked);
-        var rt = (RectTransform)_rerollButton.transform;
-        var src = (RectTransform)hireButton.transform;
-        rt.anchoredPosition = src.anchoredPosition - new Vector2(src.rect.width + 16f, 0f);
-    }
-
-    private void OnRerollClicked()
-    {
-        if (_hiringOffice == null) return;
-        var fresh = _hiringOffice.Reroll();
-        if (fresh == null) return;
-        _candidates = fresh;
-        _selectedIndex = -1;
-        SetHireButtonInteractable(false);
-        BuildCards();
-        RefreshHeader();
-    }
-
-    #endregion
-
-    #region 카드 생성/제거
 
     private void BuildCards()
     {
-        ClearCards();
-
-        if (employeeCardPrefab == null)
+        RuntimeUI.Clear(cardContainer);
+        cards.Clear();
+        if (candidates == null || candidates.Count == 0)
         {
-            Debug.LogError("[HiringPanel] employeeCardPrefab이 연결되지 않았습니다.");
+            var empty = RuntimeUI.Text(cardContainer, "채용 후보가 없습니다", 19);
+            empty.alignment = TextAlignmentOptions.Center;
             return;
         }
 
-        if (_candidates == null || _candidates.Count == 0)
-        {
-            Debug.LogWarning("[HiringPanel] 표시할 직원 후보가 없습니다.");
-            return;
-        }
-
-        for (int i = 0; i < _candidates.Count; i++)
-        {
-            int capturedIndex = i;
-            GameObject card = Instantiate(employeeCardPrefab, cardContainer);
-            SetupCard(card, _candidates[i], capturedIndex);
-            _cards.Add(card);
-        }
+        for (int i = 0; i < candidates.Count; i++)
+            AddCard(candidates[i], i);
     }
 
-    /// <summary>
-    /// 카드 프리팹 자식 이름 규칙:
-    ///   "Portrait"        — Image (초상화)
-    ///   "NameText"        — TextMeshProUGUI (이름)
-    ///   "StatsText"       — TextMeshProUGUI (스탯 요약)
-    ///   "SelectionBorder" — Image (선택 하이라이트, alpha=0 → 선택 시 활성)
-    /// </summary>
-    private void SetupCard(GameObject card, EmployeeData data, int index)
+    private void AddCard(EmployeeData data, int index)
     {
-        // 초상화
-        Transform portraitTf = card.transform.Find("Portrait");
-        if (portraitTf != null)
-        {
-            Image img = portraitTf.GetComponent<Image>();
-            if (img != null && data.portrait != null)
-                img.sprite = data.portrait;
-        }
+        var card = MakeRect(cardContainer, $"Candidate_{index}");
+        var surface = AddImage(card, CardColor, raycast: true);
+        StyleCard(surface);
+        var button = card.gameObject.AddComponent<Button>();
+        button.targetGraphic = surface;
+        button.onClick.AddListener(() => SelectCandidate(index));
 
-        // 이름
-        Transform nameTf = card.transform.Find("NameText");
-        if (nameTf != null)
-        {
-            TextMeshProUGUI lbl = nameTf.GetComponent<TextMeshProUGUI>();
-            if (lbl != null) lbl.text = data.employeeName;
-        }
+        var stripe = MakeRect(card, "SelectedRule");
+        stripe.anchorMin = Vector2.up;
+        stripe.anchorMax = Vector2.one;
+        stripe.offsetMin = new Vector2(16, -6);
+        stripe.offsetMax = new Vector2(-16, -3);
+        var stripeImage = AddImage(stripe, Accent);
+        stripeImage.enabled = false;
+        cards.Add((surface, stripeImage));
 
-        // 스탯 요약
-        Transform statsTf = card.transform.Find("StatsText");
-        if (statsTf != null)
-        {
-            TextMeshProUGUI lbl = statsTf.GetComponent<TextMeshProUGUI>();
-            if (lbl != null)
-                lbl.text = $"HP: {data.maxHealth}\n정신력: {data.baseMental}/{data.maxMental}\n" +
-                           $"근접 Lv.{data.initialMeleeLevel}  원거리 Lv.{data.initialRangedLevel}\n" +
-                           WorkLevelsLine(data) + TraitsLine(data);
-        }
+        Sprite portrait = data.portrait;
+        float textX = portrait != null ? 98f : 16f;
+        if (portrait != null) AddPortrait(card, portrait);
+        var name = TextAt(card, data.employeeName, 22, textX, -15, 286 - textX, 34);
+        name.fontStyle = FontStyles.Bold;
+        var basics = TextAt(card,
+            $"체력 {data.maxHealth}  ·  정신력 {data.baseMental}/{data.maxMental}\n근접 Lv.{data.initialMeleeLevel}  ·  원거리 Lv.{data.initialRangedLevel}",
+            15, textX, -49, 286 - textX, 49);
+        basics.color = RuntimeUI.DIM;
 
-        // 선택 하이라이트 초기화
-        SetCardHighlight(card, false);
+        var divider = MakeRect(card, "CardDivider");
+        divider.anchorMin = Vector2.up;
+        divider.anchorMax = Vector2.one;
+        divider.offsetMin = new Vector2(16, -104);
+        divider.offsetMax = new Vector2(-16, -103);
+        AddImage(divider, BorderColor);
 
-        // 카드 버튼 — 카드 전체를 클릭 가능하게
-        Button btn = card.GetComponent<Button>();
-        if (btn != null)
-            btn.onClick.AddListener(() => OnCardClicked(index));
+        var viewport = MakeRect(card, "CandidateDetails");
+        Inset(viewport, 16, 12, 16, 115);
+        AddImage(viewport, Color.clear, raycast: true);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var detail = (RectTransform)RuntimeUI.Column(viewport, 8);
+        detail.anchorMin = Vector2.up;
+        detail.anchorMax = Vector2.one;
+        detail.pivot = new Vector2(0.5f, 1);
+        detail.anchoredPosition = detail.sizeDelta = Vector2.zero;
+        detail.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = viewport;
+        scroll.content = detail;
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 28f;
+
+        AddWorkLevels(detail, data);
+        AddTraits(detail, data);
     }
 
-    /// <summary>작업 숙련 한 줄 요약 — "채광3 건설5 … (합 30)"</summary>
-    private static string WorkLevelsLine(EmployeeData data)
+    private void AddPortrait(RectTransform card, Sprite portrait)
     {
-        if (data.initialWorkLevels == null || data.initialWorkLevels.Count == 0) return "";
-        var sb = new System.Text.StringBuilder();
-        int sum = 0;
-        foreach (var l in data.initialWorkLevels)
-        {
-            sb.Append(WorkTypeCategory.GetDisplayName(l.workType)).Append(l.levels).Append(' ');
-            sum += l.levels;
-        }
-        return sb.Append($"(합 {sum})").ToString();
+        var frame = MakeRect(card, "PortraitFrame");
+        Place(frame, Vector2.up, Vector2.up, new Vector2(12, -14), new Vector2(76, 76));
+        if (portraitFrame != null) AddImage(frame, Color.white).sprite = portraitFrame;
+        else StyleCard(AddImage(frame, PanelColor));
+        var image = MakeRect(frame, "Portrait");
+        Inset(image, 7, 7, 7, 7);
+        var graphic = AddImage(image, Color.white);
+        graphic.sprite = portrait;
+        graphic.preserveAspect = true;
     }
 
-    private static string TraitsLine(EmployeeData data)
+    private static void AddWorkLevels(Transform detail, EmployeeData data)
     {
-        if (data.traits == null || data.traits.Count == 0) return "";
+        if (data.initialWorkLevels == null || data.initialWorkLevels.Count == 0) return;
+        var skills = new StringBuilder();
+        int total = 0;
+        for (int i = 0; i < data.initialWorkLevels.Count; i++)
+        {
+            var level = data.initialWorkLevels[i];
+            skills.Append(WorkTypeCategory.GetDisplayName(level.workType)).Append(' ').Append(level.levels);
+            if (i + 1 < data.initialWorkLevels.Count)
+                skills.Append(i % 2 == 0 ? "    ·    " : "\n");
+            total += level.levels;
+        }
+        RuntimeUI.Text(detail, $"작업 숙련 · 합 {total}", 17).color = Accent;
+        RuntimeUI.Text(detail, skills.ToString(), 16).color = TextColor;
+    }
+
+    private static void AddTraits(Transform detail, EmployeeData data)
+    {
+        if (data.traits == null || data.traits.Count == 0) return;
         var names = new List<string>();
         bool nonViolent = false;
-        foreach (var t in data.traits)
+        foreach (var trait in data.traits)
         {
-            if (t == null) continue;
-            names.Add(t.traitName);
-            nonViolent |= t.effects != null && t.effects.nonViolent;
+            if (trait == null) continue;
+            names.Add(trait.traitName);
+            nonViolent |= trait.effects != null && trait.effects.nonViolent;
         }
-        return "\n특성: " + string.Join(", ", names) + (nonViolent ? "\n결격: 전투" : "");
+        if (names.Count == 0) return;
+        RuntimeUI.Text(detail, "특성", 17).color = Accent;
+        RuntimeUI.Text(detail, string.Join("  ·  ", names) + (nonViolent ? "\n결격 · 전투" : ""), 16).color = TextColor;
     }
 
-    private void ClearCards()
+    private void SelectCandidate(int index)
     {
-        foreach (GameObject card in _cards)
-            if (card != null) Destroy(card);
-        _cards.Clear();
-    }
-
-    #endregion
-
-    #region 토글 선택
-
-    private void OnCardClicked(int index)
-    {
-        // 이미 선택된 카드를 다시 클릭 → 선택 해제
-        if (_selectedIndex == index)
+        selected = selected == index ? -1 : index;
+        for (int i = 0; i < cards.Count; i++)
         {
-            SetCardHighlight(_cards[index], false);
-            _selectedIndex = -1;
-            SetHireButtonInteractable(false);
-            return;
+            cards[i].surface.color = i == selected ? SelectedColor : CardColor;
+            cards[i].stripe.enabled = i == selected;
         }
-
-        // 이전 선택 해제
-        if (_selectedIndex >= 0 && _selectedIndex < _cards.Count)
-            SetCardHighlight(_cards[_selectedIndex], false);
-
-        // 새 선택
-        _selectedIndex = index;
-        SetCardHighlight(_cards[index], true);
-        SetHireButtonInteractable(true);
+        RefreshActions();
     }
 
-    private void SetCardHighlight(GameObject card, bool on)
+    private void RefreshActions()
     {
-        Transform borderTf = card.transform.Find("SelectionBorder");
-        if (borderTf != null)
-        {
-            Image border = borderTf.GetComponent<Image>();
-            if (border != null)
-                border.color = on ? selectedColor : unselectedColor;
-        }
+        workCapLabel.text = office != null ? $"기본 작업 수치 최대 {office.WorkStatCap}" : "";
+        bool canHire = office != null && !office.IsUsed && candidates != null &&
+            selected >= 0 && selected < candidates.Count;
+        hireButton.interactable = canHire;
+        hireLabel.text = canHire ? $"{candidates[selected].employeeName} 채용" : "채용";
+        int perDay = office != null ? office.RerollsPerDay : 0;
+        int left = office != null ? office.RerollsLeft : 0;
+        rerollButton.gameObject.SetActive(perDay > 0);
+        rerollButton.interactable = left > 0 && office != null && !office.IsUsed;
+        rerollLabel.text = $"다시 뽑기 ({left}/{perDay})";
     }
 
-    private void SetHireButtonInteractable(bool interactable)
+    private void Reroll()
     {
-        if (hireButton != null)
-            hireButton.interactable = interactable;
+        if (office == null) return;
+        var fresh = office.Reroll();
+        if (fresh == null) return;
+        candidates = fresh;
+        selected = -1;
+        BuildCards();
+        RefreshActions();
     }
 
-    #endregion
-
-    #region 버튼 핸들러
-
-    private void OnHireClicked()
+    private void Hire()
     {
-        if (_hiringOffice == null || _hiringOffice.IsUsed) return;
-        if (_selectedIndex < 0 || _selectedIndex >= _candidates.Count) return;
-
-        EmployeeData data = _candidates[_selectedIndex];
-
-        if (EmployeeManager.instance == null)
-        {
-            Debug.LogError("[HiringPanel] EmployeeManager 인스턴스가 없습니다.");
-            return;
-        }
-
-        Vector3 spawnPos = _hiringOffice.GetSpawnPoint();
-        Employee hired = EmployeeManager.instance.SpawnEmployee(data, spawnPos, hired: true);
-
-        if (hired != null)
-            Debug.Log($"[HiringPanel] '{data.employeeName}' 채용 완료. 스폰 위치: {spawnPos}");
-
-        _hiringOffice.MarkUsed(data); // 미선택 런타임 인스턴스 해제
-        UIManager.instance?.HidePanel(UIPanelType.HiringUI);
+        if (office == null || office.IsUsed || candidates == null ||
+            selected < 0 || selected >= candidates.Count || EmployeeManager.instance == null) return;
+        var data = candidates[selected];
+        if (EmployeeManager.instance.SpawnEmployee(data, office.GetSpawnPoint(), hired: true) == null) return;
+        office.MarkUsed(data);
+        Close();
     }
 
-    private void OnCloseClicked()
+    private void Close()
     {
-        UIManager.instance?.HidePanel(UIPanelType.HiringUI);
+        if (UIManager.instance != null) UIManager.instance.HidePanel(UIPanelType.HiringUI);
+        else OnClose();
     }
 
-    #endregion
+    private static TMP_Text TextAt(Transform parent, string value, int size, float x, float y, float width, float height)
+    {
+        var text = RuntimeUI.Text(parent, value, size);
+        Place((RectTransform)text.transform, Vector2.up, Vector2.up, new Vector2(x, y), new Vector2(width, height));
+        text.color = TextColor;
+        return text;
+    }
 
-    #region BasePanel 오버라이드
-
-    public override void OnOpen()  => base.OnOpen();
-    public override void OnClose() => base.OnClose();
-
-    #endregion
+    private static Button MakeButton(Transform parent, string name, string label, Vector2 corner,
+        Vector2 pos, Vector2 size, Color color, UnityEngine.Events.UnityAction action)
+    {
+        var button = RuntimeUI.Btn(parent, label, size.x, action, color);
+        button.name = name;
+        Place((RectTransform)button.transform, corner, corner, pos, size);
+        StyleCard(button.image);
+        button.GetComponentInChildren<TMP_Text>().fontSize = 18;
+        return button;
+    }
 }

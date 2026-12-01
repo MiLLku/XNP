@@ -73,6 +73,7 @@ public class ZoneModeBarUI : MonoBehaviour
 
     private readonly List<GameObject> assignRows = new List<GameObject>();
     private readonly List<GameObject> manageRows = new List<GameObject>();
+    private RectTransform assignPanelRect;
 
     /// <summary>구역·모드 메시지 구독 핸들</summary>
     private IDisposable subscriptions;
@@ -86,6 +87,7 @@ public class ZoneModeBarUI : MonoBehaviour
 
     private void Awake()
     {
+        ConfigureLayout();
         manageButton?.onClick.AddListener(ToggleManagePanel);
         createButton?.onClick.AddListener(OnCreateClicked);
         cancelButton?.onClick.AddListener(Hide);
@@ -95,6 +97,70 @@ public class ZoneModeBarUI : MonoBehaviour
         if (manageRowTemplate != null) manageRowTemplate.gameObject.SetActive(false);
         if (managePanel != null) managePanel.SetActive(false);
         if (content != null) content.SetActive(false);
+    }
+
+    private void ConfigureLayout()
+    {
+        if (content == null || managePanel == null || assignListContainer == null || manageListContainer == null) return;
+        var surface = (RectTransform)content.transform;
+        BottomHudLayout.Inset(surface, 0, 0, 0, 0);
+        BottomHudLayout.AddImage(surface, BottomHudLayout.PanelColor, raycast: true);
+        var assignScroll = assignListContainer.GetComponentInParent<ScrollRect>(true);
+        var manageScroll = manageListContainer.GetComponentInParent<ScrollRect>(true);
+        if (assignScroll == null || manageScroll == null) return;
+
+        assignPanelRect = (RectTransform)assignScroll.transform.parent;
+        var manageRect = (RectTransform)managePanel.transform;
+        BottomHudLayout.Place(manageRect, Vector2.up, Vector2.up,
+            new Vector2(12, -320), new Vector2(BottomHudLayout.PanelWidth - 24, 238));
+        BottomHudLayout.Inset((RectTransform)manageScroll.transform, 12, 12, 12, 39);
+        BottomHudLayout.Inset((RectTransform)assignScroll.transform, 12, 42, 12, 48);
+        StretchRows((RectTransform)assignListContainer);
+        StretchRows((RectTransform)manageListContainer);
+
+        var assignmentTitle = assignPanelRect.Find("Title")?.GetComponent<TMP_Text>();
+        if (assignmentTitle != null)
+        {
+            assignmentTitle.text = "직원 구역 배정";
+            assignmentTitle.fontSize = 19;
+        }
+
+        MoveHeaderButton(createButton, -286, 126);
+        MoveHeaderButton(manageButton, -150, 100);
+        MoveHeaderButton(cancelButton, -10, 34);
+        var closeLabel = cancelButton?.GetComponentInChildren<TMP_Text>(true);
+        if (closeLabel != null)
+        {
+            closeLabel.text = "×";
+            closeLabel.color = BottomHudLayout.CloseColor;
+            closeLabel.fontSize = 24;
+        }
+        if (statusText != null)
+            BottomHudLayout.Place((RectTransform)statusText.transform, Vector2.zero, Vector2.zero,
+                new Vector2(12, 10), new Vector2(BottomHudLayout.PanelWidth - 48, 27));
+    }
+
+    private static void StretchRows(RectTransform rows)
+    {
+        rows.anchorMin = Vector2.up;
+        rows.anchorMax = Vector2.one;
+        rows.sizeDelta = new Vector2(0, rows.sizeDelta.y);
+        rows.anchoredPosition = Vector2.zero;
+    }
+
+    private static void MoveHeaderButton(Button button, float x, float width)
+    {
+        if (button == null) return;
+        BottomHudLayout.Place((RectTransform)button.transform, Vector2.one, Vector2.one,
+            new Vector2(x, -8), new Vector2(width, 30));
+    }
+
+    private void ResizeAssignmentPanel()
+    {
+        if (assignPanelRect == null) return;
+        bool showManagement = managePanel != null && managePanel.activeSelf;
+        BottomHudLayout.Place(assignPanelRect, Vector2.up, Vector2.up,
+            new Vector2(12, -12), new Vector2(BottomHudLayout.PanelWidth - 24, showManagement ? 296 : 546));
     }
 
     private void Start()
@@ -133,10 +199,13 @@ public class ZoneModeBarUI : MonoBehaviour
         if (IsOpen) Hide();
         else
         {
+            BottomHudLayout.DockPanel((RectTransform)transform);
             if (content != null) content.SetActive(true);
             InteractionManager.instance?.SetMode(InteractionManager.InteractMode.Zone);
-            if (managePanel != null) managePanel.SetActive(false);
+            if (managePanel != null) managePanel.SetActive(true);
+            ResizeAssignmentPanel();
             RebuildAssignList();
+            RebuildManageList();
             RefreshStatus();
         }
     }
@@ -249,6 +318,7 @@ public class ZoneModeBarUI : MonoBehaviour
 
         bool on = !managePanel.activeSelf;
         managePanel.SetActive(on);
+        ResizeAssignmentPanel();
 
         if (on) RebuildManageList();
         else    ClearManageRows();

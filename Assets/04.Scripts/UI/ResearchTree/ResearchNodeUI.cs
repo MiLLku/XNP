@@ -1,276 +1,148 @@
 using System;
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
 using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using static BottomHudLayout;
 
-/// <summary>
-/// 연구 트리 개별 노드 UI — 프리팹 불필요, 코드 생성 방식.
-///
-/// ResearchTreePanel이 GO를 생성한 뒤 Initialize()를 호출합니다.
-///
-/// 상태별 색상:
-///   Completed  — 골드
-///   Available  — 초록 (클릭 가능)
-///   InProgress — 파랑 + 하단 진행바
-///   Locked     — 회색 + 어두운 오버레이
-/// </summary>
+/// <summary>연구 슬롯의 아이콘, 연구 상태, 진행도와 선택을 표시한다.</summary>
 [RequireComponent(typeof(RectTransform))]
 public class ResearchNodeUI : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
-    // ─── 색상 / 상수 ────────────────────────────────────────────────────────
+    private const float Size = 88f;
+    private static readonly Color Completed = new(0.92f, 0.72f, 0.42f);
+    private static readonly Color Available = new(0.46f, 0.86f, 0.75f);
+    private static readonly Color InProgress = new(0.39f, 0.73f, 1f);
+    private static readonly Color Locked = new(0.52f, 0.58f, 0.65f);
+    private static Sprite slotSprite;
 
-    public const float SIZE = 70f;
+    private Image frame;
+    private Image stateStripe;
+    private Image icon;
+    private TMP_Text title;
+    private TMP_Text center;
+    private RectTransform progressTrack;
+    private RectTransform progressFill;
+    private RectTransform tooltip;
+    private TMP_Text tooltipText;
+    private ResearchNodeData node;
+    private ResearchNodeState state;
+    private Action<ResearchNodeData> onSelected;
+    private bool selected;
 
-    private static readonly Color ColCompleted  = new Color(1.00f, 0.82f, 0.22f);
-    private static readonly Color ColAvailable  = new Color(0.22f, 0.80f, 0.36f);
-    private static readonly Color ColInProgress = new Color(0.20f, 0.55f, 1.00f);
-    private static readonly Color ColLocked     = new Color(0.25f, 0.25f, 0.28f);
-    private static readonly Color ColBorderOn   = new Color(1f, 1f, 1f, 0.85f);
-    private static readonly Color ColBorderOff  = new Color(1f, 1f, 1f, 0f);
-    private static readonly Color ColProgressBg = new Color(0f, 0f, 0f, 0.5f);
-    private static readonly Color ColProgressFg = new Color(0.20f, 0.70f, 1.00f);
-
-    // ─── 런타임 생성 참조 ───────────────────────────────────────────────────
-
-    private Image           _bgImage;
-    private Image           _borderImage;
-    private Image           _iconImage;
-    private TextMeshProUGUI _nameText;
-    private Image           _lockOverlay;
-    private GameObject      _completeBadge;
-    private Image           _progressFill;
-    private GameObject      _tooltipRoot;
-    private TextMeshProUGUI _tooltipText;
-
-    // ─── 상태 ──────────────────────────────────────────────────────────────
-
-    private ResearchNodeData  _node;
-    private ResearchNodeState _state;
-    private Action<ResearchNodeData> _onSelected;
-
-    // ─── 초기화 ─────────────────────────────────────────────────────────────
-
-    /// <summary>노드 초기화. AddComponent 직후 호출하세요.</summary>
-    public void Initialize(ResearchNodeData node, Action<ResearchNodeData> onSelected)
+    public void Initialize(ResearchNodeData data, Action<ResearchNodeData> onClick)
     {
-        _node       = node;
-        _onSelected = onSelected;
+        node = data;
+        onSelected = onClick;
         BuildVisuals();
         Refresh();
     }
 
-    // ─── 비주얼 빌드 ────────────────────────────────────────────────────────
-
     private void BuildVisuals()
     {
-        GetComponent<RectTransform>().sizeDelta = new Vector2(SIZE, SIZE);
+        var root = (RectTransform)transform;
+        root.sizeDelta = new Vector2(Size, Size);
+        frame = AddImage(root, Color.white, raycast: true);
+        if (slotSprite == null) slotSprite = Resources.Load<Sprite>("UI/ResearchSlot");
+        if (slotSprite != null) frame.sprite = slotSprite;
+        else StyleCard(frame);
 
-        // 배경
-        _bgImage = gameObject.AddComponent<Image>();
-        _bgImage.raycastTarget = true;
+        var stripe = MakeRect(root, "Status");
+        Place(stripe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -13), new Vector2(34, 3));
+        stateStripe = AddImage(stripe, Available);
 
-        // 테두리
-        var borderGO = MakeChild("Border");
-        Rect(borderGO).sizeDelta = new Vector2(SIZE + 8, SIZE + 8);
-        _borderImage = borderGO.AddComponent<Image>();
-        _borderImage.raycastTarget = false;
-        borderGO.transform.SetAsFirstSibling();
+        var iconRect = MakeRect(root, "Icon");
+        Place(iconRect, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(43, 43));
+        icon = AddImage(iconRect, Color.white);
+        icon.sprite = node.icon;
+        icon.preserveAspect = true;
+        icon.enabled = node.icon != null;
 
-        // 아이콘
-        var iconGO = MakeChild("Icon");
-        Rect(iconGO).sizeDelta = new Vector2(40, 40);
-        Rect(iconGO).anchoredPosition = new Vector2(0, 5);
-        _iconImage = iconGO.AddComponent<Image>();
-        _iconImage.preserveAspect = true;
-        _iconImage.raycastTarget = false;
-        _iconImage.enabled = false;
+        center = RuntimeUI.Text(root, $"{node.researchPointCost:F0} pt", 17);
+        center.alignment = TextAlignmentOptions.Center;
+        center.textWrappingMode = TextWrappingModes.NoWrap;
+        center.gameObject.SetActive(node.icon == null);
+        Inset((RectTransform)center.transform, 8, 10, 8, 10);
 
-        // 이름 텍스트
-        var nameGO = MakeChild("NameText");
-        Rect(nameGO).sizeDelta = new Vector2(SIZE + 30, 18);
-        Rect(nameGO).anchoredPosition = new Vector2(0, -(SIZE * 0.5f + 12));
-        _nameText = nameGO.AddComponent<TextMeshProUGUI>();
-        _nameText.fontSize = 9;
-        _nameText.alignment = TextAlignmentOptions.Center;
-        _nameText.color = new Color(0.9f, 0.9f, 0.9f);
-        _nameText.raycastTarget = false;
-        _nameText.textWrappingMode = TextWrappingModes.NoWrap;
-        _nameText.overflowMode = TextOverflowModes.Ellipsis;
+        title = RuntimeUI.Text(root, node.nodeName, 16);
+        title.fontStyle = FontStyles.Bold;
+        title.alignment = TextAlignmentOptions.Center;
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        title.overflowMode = TextOverflowModes.Ellipsis;
+        Place((RectTransform)title.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
+            new Vector2(0, -2), new Vector2(137, 23));
 
-        // 잠금 오버레이
-        var lockGO = MakeChild("LockOverlay");
-        Rect(lockGO).sizeDelta = new Vector2(SIZE, SIZE);
-        _lockOverlay = lockGO.AddComponent<Image>();
-        _lockOverlay.color = new Color(0f, 0f, 0f, 0.62f);
-        _lockOverlay.raycastTarget = false;
+        progressTrack = MakeRect(root, "ProgressTrack");
+        Place(progressTrack, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0, 13), new Vector2(60, 4));
+        AddImage(progressTrack, PanelColor);
+        progressFill = MakeRect(progressTrack, "Progress");
+        AddImage(progressFill, InProgress);
 
-        // 완료 뱃지 (✓)
-        _completeBadge = MakeChild("CompleteBadge");
-        Rect(_completeBadge).sizeDelta = new Vector2(20, 20);
-        Rect(_completeBadge).anchoredPosition = new Vector2(SIZE * 0.5f - 4f, SIZE * 0.5f - 4f);
-        var badgeImg = _completeBadge.AddComponent<Image>();
-        badgeImg.color = new Color(0.1f, 0.7f, 0.2f);
-        badgeImg.raycastTarget = false;
-        var checkGO = MakeChildIn("Check", _completeBadge.transform);
-        Stretch(Rect(checkGO));
-        var checkTmp = checkGO.AddComponent<TextMeshProUGUI>();
-        checkTmp.text = "✓";
-        checkTmp.fontSize = 13;
-        checkTmp.color = Color.white;
-        checkTmp.alignment = TextAlignmentOptions.Center;
-        checkTmp.raycastTarget = false;
-
-        // 진행바 (하단 strip, InProgress 전용)
-        var progressBgGO = MakeChild("ProgressBg");
-        Rect(progressBgGO).sizeDelta = new Vector2(SIZE, 6);
-        Rect(progressBgGO).anchoredPosition = new Vector2(0, -(SIZE * 0.5f - 3));
-        var progressBg = progressBgGO.AddComponent<Image>();
-        progressBg.color = ColProgressBg;
-        progressBg.raycastTarget = false;
-
-        var progressFgGO = MakeChildIn("ProgressFg", progressBgGO.transform);
-        var fillRect = progressFgGO.GetComponent<RectTransform>();
-        fillRect.anchorMin = new Vector2(0, 0);
-        fillRect.anchorMax = new Vector2(0, 1);
-        fillRect.pivot = new Vector2(0, 0.5f);
-        fillRect.offsetMin = Vector2.zero;
-        fillRect.offsetMax = new Vector2(0, 0);
-        _progressFill = progressFgGO.AddComponent<Image>();
-        _progressFill.color = ColProgressFg;
-        _progressFill.raycastTarget = false;
-
-        // 툴팁 (호버 시 비용 표시)
-        _tooltipRoot = MakeChild("Tooltip");
-        Rect(_tooltipRoot).sizeDelta = new Vector2(180, 60);
-        Rect(_tooltipRoot).anchoredPosition = new Vector2(0, SIZE * 0.5f + 38);
-        var tooltipBg = _tooltipRoot.AddComponent<Image>();
-        tooltipBg.color = new Color(0.07f, 0.07f, 0.09f, 0.96f);
-        tooltipBg.raycastTarget = false;
-        var ttGO = MakeChildIn("TooltipText", _tooltipRoot.transform);
-        Stretch(Rect(ttGO));
-        _tooltipText = ttGO.AddComponent<TextMeshProUGUI>();
-        _tooltipText.fontSize = 9.5f;
-        _tooltipText.color = Color.white;
-        _tooltipText.margin = new Vector4(7, 7, 7, 7);
-        _tooltipText.raycastTarget = false;
-        _tooltipRoot.SetActive(false);
+        tooltip = MakeRect(root, "Tooltip");
+        Place(tooltip, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f),
+            new Vector2(0, 7), new Vector2(210, 46));
+        StyleCard(AddImage(tooltip, PanelColor));
+        tooltipText = RuntimeUI.Text(tooltip, "", 15);
+        tooltipText.alignment = TextAlignmentOptions.Center;
+        Inset((RectTransform)tooltipText.transform, 8, 3, 8, 3);
+        tooltip.gameObject.SetActive(false);
     }
 
-    // ─── 갱신 ──────────────────────────────────────────────────────────────
+    public void SetSelected(bool value)
+    {
+        selected = value;
+        Refresh();
+    }
 
     public void Refresh()
     {
-        if (_node == null) return;
-
-        _state = ResearchTreeManager.instance != null
-            ? ResearchTreeManager.instance.GetNodeState(_node.nodeId)
-            : ResearchNodeState.Locked;
-
-        ApplyVisuals();
-
-        if (_nameText != null)
-            _nameText.text = _node.nodeName;
-
-        if (_iconImage != null && _node.icon != null)
+        if (node == null) return;
+        var manager = ResearchTreeManager.instance;
+        state = manager != null ? manager.GetNodeState(node.nodeId) : ResearchNodeState.Locked;
+        Color accent = state switch
         {
-            _iconImage.sprite = _node.icon;
-            _iconImage.enabled = true;
-        }
-
-        UpdateProgressBar();
-    }
-
-    private void ApplyVisuals()
-    {
-        Color bg = _state switch
-        {
-            ResearchNodeState.Completed  => ColCompleted,
-            ResearchNodeState.Available  => ColAvailable,
-            ResearchNodeState.InProgress => ColInProgress,
-            _                            => ColLocked,
+            ResearchNodeState.Completed => Completed,
+            ResearchNodeState.Available => Available,
+            ResearchNodeState.InProgress => InProgress,
+            _ => Locked
         };
 
-        if (_bgImage != null) _bgImage.color = bg;
+        frame.color = selected ? new Color(0.76f, 1f, 0.93f) : state == ResearchNodeState.Locked
+            ? new Color(0.67f, 0.71f, 0.78f) : Color.white;
+        stateStripe.color = accent;
+        icon.color = state == ResearchNodeState.Locked ? new Color(1, 1, 1, 0.52f) : Color.white;
+        title.color = selected ? Available : state == ResearchNodeState.Locked ? Locked : TextColor;
+        center.color = accent;
 
-        bool borderVisible = _state is ResearchNodeState.Completed or ResearchNodeState.Available or ResearchNodeState.InProgress;
-        if (_borderImage != null) _borderImage.color = borderVisible ? ColBorderOn : ColBorderOff;
-
-        if (_lockOverlay != null)
-            _lockOverlay.enabled = _state == ResearchNodeState.Locked;
-
-        if (_completeBadge != null)
-            _completeBadge.SetActive(_state == ResearchNodeState.Completed);
-    }
-
-    private void UpdateProgressBar()
-    {
-        if (_progressFill == null) return;
-
-        bool showProgress = _state == ResearchNodeState.InProgress
-                            && ResearchTreeManager.instance != null
-                            && _node.researchPointCost > 0;
-
-        _progressFill.transform.parent.gameObject.SetActive(showProgress);
-
+        bool showProgress = state == ResearchNodeState.InProgress && manager != null && node.researchPointCost > 0;
+        progressTrack.gameObject.SetActive(showProgress);
         if (showProgress)
         {
-            float ratio = ResearchTreeManager.instance.CurrentProgress / _node.researchPointCost;
-            var rt = _progressFill.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(SIZE * Mathf.Clamp01(ratio), 0);
+            progressFill.anchorMin = Vector2.zero;
+            progressFill.anchorMax = new Vector2(Mathf.Clamp01(manager.CurrentProgress / node.researchPointCost), 1);
+            progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
         }
     }
 
-    // ─── 이벤트 ─────────────────────────────────────────────────────────────
-
     public void OnPointerClick(PointerEventData eventData)
-        => _onSelected?.Invoke(_node);
+    {
+        if (eventData.button == PointerEventData.InputButton.Left) onSelected?.Invoke(node);
+    }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (_tooltipRoot == null || _node == null) return;
-
-        string costLine = _node.researchPointCost > 0
-            ? $"{_node.researchPointCost:F0}pt 필요"
-            : "포인트 불필요";
-        string stateLine = _state switch
+        string status = state switch
         {
-            ResearchNodeState.Completed  => "<color=#FFD43B>완료</color>",
-            ResearchNodeState.Available  => "<color=#3ECC5F>연구 가능</color>",
-            ResearchNodeState.InProgress => "<color=#3399FF>연구 중</color>",
-            _                            => "<color=#888888>잠김</color>",
+            ResearchNodeState.Completed => "완료",
+            ResearchNodeState.Available => "연구 가능",
+            ResearchNodeState.InProgress => "연구 중",
+            _ => "잠김"
         };
-
-        if (_tooltipText != null)
-            _tooltipText.text = $"<b>{_node.nodeName}</b>  {stateLine}\n{costLine}";
-
-        _tooltipRoot.SetActive(true);
+        tooltipText.text = $"{node.nodeName}\n{status} · {node.researchPointCost:F0} pt";
+        transform.SetAsLastSibling();
+        tooltip.gameObject.SetActive(true);
     }
 
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        if (_tooltipRoot != null) _tooltipRoot.SetActive(false);
-    }
-
-    // ─── 내부 유틸 ──────────────────────────────────────────────────────────
-
-    private GameObject MakeChild(string n) => MakeChildIn(n, transform);
-
-    private static GameObject MakeChildIn(string n, Transform parent)
-    {
-        var go = new GameObject(n);
-        go.transform.SetParent(parent, false);
-        go.AddComponent<RectTransform>();
-        return go;
-    }
-
-    private static RectTransform Rect(GameObject go) => go.GetComponent<RectTransform>();
-
-    private static void Stretch(RectTransform r)
-    {
-        r.anchorMin = Vector2.zero;
-        r.anchorMax = Vector2.one;
-        r.offsetMin = Vector2.zero;
-        r.offsetMax = Vector2.zero;
-    }
+    public void OnPointerExit(PointerEventData eventData) => tooltip.gameObject.SetActive(false);
 }

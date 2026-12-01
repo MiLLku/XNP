@@ -110,7 +110,7 @@ public class EmployeeManagePanel : BasePanel
     private GameObject equipmentReassignDialog;
 
     private SkillTreePanel skillPanel;
-    private Vector2 homePosition;
+    private ScrollRect statsScroll;
 
     private float refreshTimer;
 
@@ -123,8 +123,7 @@ public class EmployeeManagePanel : BasePanel
 
     private void Awake()
     {
-        homePosition = ((RectTransform)transform).anchoredPosition;
-
+        ConfigureStatsViewport();
         // 칸 버튼 — 누르면 그 칸의 장비 선택 창을 연다 (다시 누르면 닫힘)
         if (slotButtons != null)
             for (int i = 0; i < slotButtons.Length && i < displaySlots.Length; i++)
@@ -165,10 +164,12 @@ public class EmployeeManagePanel : BasePanel
     public override void OnOpen()
     {
         base.OnOpen();
+        BottomHudLayout.DockPanel((RectTransform)transform);
         page = 0;
         CloseEquipmentWindow();
         RebuildList();
         RefreshDetail();
+        if (statsScroll != null) statsScroll.verticalNormalizedPosition = 1f;
         workPriorityBar?.Show(selected);
     }
 
@@ -181,6 +182,31 @@ public class EmployeeManagePanel : BasePanel
     }
 
     private void OnDisable() => CloseEquipmentReassignDialog();
+
+    private void ConfigureStatsViewport()
+    {
+        if (statsText == null) return;
+        var text = (RectTransform)statsText.transform;
+        var viewport = BottomHudLayout.MakeRect(text.parent, "EmployeeStatsViewport");
+        viewport.SetSiblingIndex(text.GetSiblingIndex());
+        BottomHudLayout.Place(viewport, Vector2.up, Vector2.up, new Vector2(338, -88), new Vector2(238, 199));
+        BottomHudLayout.AddImage(viewport, Color.clear, raycast: true);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        text.SetParent(viewport, false);
+        text.anchorMin = Vector2.up;
+        text.anchorMax = Vector2.one;
+        text.pivot = new Vector2(0.5f, 1f);
+        text.anchoredPosition = text.sizeDelta = Vector2.zero;
+        statsText.raycastTarget = false;
+        statsText.overflowMode = TextOverflowModes.Overflow;
+        text.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        statsScroll = viewport.gameObject.AddComponent<ScrollRect>();
+        statsScroll.viewport = viewport;
+        statsScroll.content = text;
+        statsScroll.horizontal = false;
+        statsScroll.movementType = ScrollRect.MovementType.Clamped;
+        statsScroll.scrollSensitivity = 28f;
+    }
 
     private void Update()
     {
@@ -196,9 +222,6 @@ public class EmployeeManagePanel : BasePanel
             else OnClose();
             return;
         }
-
-        // 스킬 트리가 자기 닫기 버튼으로 닫혔으면 이 창을 제자리로
-        if (skillPanel != null && !skillPanel.gameObject.activeSelf && !IsEquipmentWindowOpen && Shifted) SetShifted(false);
 
         refreshTimer -= Time.unscaledDeltaTime;
         if (refreshTimer <= 0f)
@@ -268,17 +291,20 @@ public class EmployeeManagePanel : BasePanel
         if (ui == null || emp == null) return;
         var panel = ui.GetPanel<EmployeeManagePanel>(UIPanelType.EmployeeUI);
         if (panel == null) return;
+        FindFirstObjectByType<BottomBarUI>()?.HideMenus(UIPanelType.EmployeeUI);
         panel.selected = emp;
-        ui.ShowPanel(UIPanelType.EmployeeUI);
+        ui.ShowPanel(UIPanelType.EmployeeUI, isPopup: false);
         panel.Select(emp);
     }
 
     private void Select(Employee emp)
     {
-        if (selected != emp) CloseEquipmentReassignDialog();
+        bool changedEmployee = selected != emp;
+        if (changedEmployee) CloseEquipmentReassignDialog();
         selected = emp;
         RefreshListHighlight();
         RefreshDetail();
+        if (changedEmployee && statsScroll != null) statsScroll.verticalNormalizedPosition = 1f;
         if (IsSkillTreeOpen) skillPanel.Setup(selected); // 열린 스킬 트리도 새 직원으로
 
         // 주기 갱신(RefreshDetail)이 아니라 여기서만 다시 그린다 —
@@ -550,7 +576,6 @@ public class EmployeeManagePanel : BasePanel
         page = 0;
         equipmentWindow.gameObject.SetActive(true);
         if (equipmentWindowTitle != null) equipmentWindowTitle.text = $"{EquipmentSlotNames.Label(slot)} 장비";
-        DockToLeft(equipmentWindow.rect.width);
         RefreshSlotLabels();
         RefreshEquipmentGrid();
     }
@@ -560,7 +585,6 @@ public class EmployeeManagePanel : BasePanel
         CloseEquipmentReassignDialog();
         windowSlot = null;
         if (equipmentWindow != null) equipmentWindow.gameObject.SetActive(false);
-        if (!IsSkillTreeOpen) SetShifted(false);
         RefreshSlotLabels();
     }
 
@@ -721,7 +745,6 @@ public class EmployeeManagePanel : BasePanel
     #region 스킬 트리 (옆에 붙이기)
 
     private bool IsSkillTreeOpen => skillPanel != null && skillPanel.gameObject.activeSelf;
-    private bool Shifted => ((RectTransform)transform).anchoredPosition != homePosition;
 
     private void ToggleSkillTree()
     {
@@ -733,43 +756,18 @@ public class EmployeeManagePanel : BasePanel
         if (skillPanel == null) { Debug.LogWarning("[EmployeeManagePanel] SkillTreePanel이 UIManager에 등록되지 않았습니다."); return; }
 
         skillPanel.Setup(selected); // Setup이 OnOpen까지 호출
-        SetShifted(true);
+        var employeePanel = (RectTransform)transform;
+        var skills = (RectTransform)skillPanel.transform;
+        float scale = employeePanel.localScale.x;
+        var position = employeePanel.anchoredPosition +
+            new Vector2(employeePanel.rect.width + skillGap, employeePanel.rect.height) * scale;
+        skills.localScale = employeePanel.localScale;
+        BottomHudLayout.Place(skills, Vector2.zero, Vector2.up, position, skills.rect.size);
     }
 
     private void CloseSkillTree()
     {
         if (IsSkillTreeOpen) skillPanel.OnClose();
-        SetShifted(false);
-    }
-
-    /// <summary>
-    /// 스킬 트리가 열리면 이 창을 화면 왼쪽 끝으로 밀고, 스킬 트리를 그 오른쪽에 붙입니다.
-    /// 가운데 정렬로 두면 오른쪽 끝이 우상단 알림 배너에 걸려 스킬 트리 닫기 버튼이 가려진다.
-    /// 두 창 모두 가운데 앵커라 x만 옮기면 됩니다.
-    /// </summary>
-    /// <summary>
-    /// 장비 선택 창용 — 이 창의 오른쪽에 자식으로 붙은 창(너비 <paramref name="dockedWidth"/>)이 화면에 들어오도록
-    /// 이 창을 왼쪽으로 밉니다. 스킬 트리와 같은 자리 계산입니다.
-    /// </summary>
-    private void DockToLeft(float dockedWidth)
-    {
-        var me = (RectTransform)transform;
-        float screenW = me.parent is RectTransform parent ? parent.rect.width : 1920f;
-        float left = -screenW / 2f + skillGap * 3f;
-        me.anchoredPosition = new Vector2(left + me.rect.width / 2f, homePosition.y);
-    }
-
-    private void SetShifted(bool shifted)
-    {
-        var me = (RectTransform)transform;
-        if (!shifted || skillPanel == null) { me.anchoredPosition = homePosition; return; }
-
-        var sp = (RectTransform)skillPanel.transform;
-        float screenW = me.parent is RectTransform parent ? parent.rect.width : 1920f;
-        float w1 = me.rect.width, w2 = sp.rect.width;
-        float left = -screenW / 2f + skillGap * 3f;
-        me.anchoredPosition = new Vector2(left + w1 / 2f, homePosition.y);
-        sp.anchoredPosition = new Vector2(left + w1 + skillGap + w2 / 2f, homePosition.y);
     }
 
     #endregion

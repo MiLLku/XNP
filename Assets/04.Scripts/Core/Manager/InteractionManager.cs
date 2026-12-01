@@ -268,7 +268,7 @@ public partial class InteractionManager : DestroySingleton<InteractionManager>
             // UIManager를 통해 건설 UI 열기
             if (UIManager.instance != null)
             {
-                UIManager.instance.ShowPanel(UIPanelType.ConstructionUI);
+                UIManager.instance.ShowPanel(UIPanelType.ConstructionUI, isPopup: false);
             }
         }
 
