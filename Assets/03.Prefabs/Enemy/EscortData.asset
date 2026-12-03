@@ -48,4 +48,4 @@ MonoBehaviour:
     erosionCapPerEmployee: -1
     subdueDropItemId: 27
     subdueDropAmount: 1
-    erosionCrystalDropChance: 0.35
+    erosionCrystalDropChance: 0.15
