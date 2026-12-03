@@ -159,7 +159,13 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
 
         // 피해를 입으면 정체를 드러낸다
         var stats = _emp.Stats;
-        if (stats.health < stats.maxHealth - 0.01f) { Reveal(); return; }
+        if (stats.health < stats.maxHealth - 0.01f)
+        {
+            // 소집으로 드러날 때처럼 알린다 — 예전엔 아무 알림 없이 기지 안에 침식체가 나타났다
+            PushLetter("경고", "직원으로 위장한 침식체가 공격받아 정체를 드러냈습니다!", true);
+            Reveal();
+            return;
+        }
 
         // 작업 속도 = 원본 속도 × SPEED_SCALE (원본이 없으면 복제체 자신의 속도 × SPEED_SCALE)
         var work = GetComponent<EmployeeWork>();
