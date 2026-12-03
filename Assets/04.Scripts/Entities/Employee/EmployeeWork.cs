@@ -2008,8 +2008,15 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         Func<bool> valid = () => patient != null && patient.IsDowned && downed != null &&
                                  (downed.Carrier == null || downed.Carrier == employee);
 
-        if (!valid() || !RescueOrder.FindBed(patient, out var bedPos, out var medical, out var ordinary))
-        { CancelWork(); return; }
+        if (!valid()) { CancelWork(); return; }
+
+        // 바닥 소생 — '즉시 소생 진행'을 골랐거나 누일 침대가 없다 (옮기지 않고 그 자리에서, 3배 시간)
+        Vector3 bedPos = default; MedicalBed medical = null; SleepingBed ordinary = null;
+        if (order.ForceFloor || !RescueOrder.FindBed(patient, out bedPos, out medical, out ordinary))
+        {
+            await FloorReviveAsync(order, patient, downed, alreadyCarrying, valid, ct);
+            return;
+        }
         if (medical != null && !medical.TryReserve(patient)) { CancelWork(); return; }
         reservedMedicalBed = medical;
         carriedPatient = downed;
@@ -2046,6 +2053,42 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         if (reservedMedicalBed != null) reservedMedicalBed.Release(patient);
         carriedPatient = null;
         reservedMedicalBed = null;
+        downed.Revive();
+        growth?.GainWorkExperience(WorkType.Treatment, Mathf.RoundToInt(total));
+        FinishWithdrawWork();
+    }
+
+    /// <summary>바닥 소생: 쓰러진 자리(업고 있었으면 발밑)에서 RescueOrder.FLOOR_WORK만큼 — 진행량은 작업물에 남아 이어 한다</summary>
+    private async UniTask FloorReviveAsync(RescueOrder order, Employee patient, EmployeeDowned downed,
+        bool alreadyCarrying, Func<bool> valid, CancellationToken ct)
+    {
+        if (alreadyCarrying) downed.PutDown();
+        carriedPatient = null;
+
+        if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
+            !await WalkToAsync(patient.transform.position, valid, ct))
+        { CancelWork(); return; }
+
+        employee.SetState(EmployeeState.Working);
+        order.FloorRescuer = employee;
+        float total = RescueOrder.FLOOR_WORK;
+        while (order.FloorProgress < total)
+        {
+            if (!valid() || employee.State != EmployeeState.Working ||
+                !IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)))
+            {
+                if (order.FloorRescuer == employee) order.FloorRescuer = null;
+                CancelWork();
+                return;
+            }
+            float speed = Mathf.Max(0.1f, GetWorkSpeed(WorkType.Treatment));
+            order.FloorProgress += speed * Time.deltaTime;
+            workProgress = Mathf.Clamp01(order.FloorProgress / total);
+            await UniTask.Yield(GameLoop.Frame, ct);
+        }
+        if (order.FloorRescuer == employee) order.FloorRescuer = null;
+        if (!valid()) { CancelWork(); return; }
+
         downed.Revive();
         growth?.GainWorkExperience(WorkType.Treatment, Mathf.RoundToInt(total));
         FinishWithdrawWork();

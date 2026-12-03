@@ -638,6 +638,14 @@ public class Employee : MonoBehaviour
             downedCarrierId = dn != null && dn.IsDowned && dn.Carrier != null ? dn.Carrier.InstanceId : 0
         };
 
+        // 바닥 소생 중이었으면 소생하던 직원과 진행량 (불러온 뒤 MedicalManager가 이어 준다)
+        var floorRescue = dn != null && dn.IsDowned ? MedicalManager.FindRescue(this) : null;
+        if (floorRescue != null && (floorRescue.FloorRescuer != null || floorRescue.FloorProgress > 0f))
+        {
+            saveData.floorRescuerId = floorRescue.FloorRescuer != null ? floorRescue.FloorRescuer.InstanceId : 0;
+            saveData.floorRescueProgress = floorRescue.FloorProgress;
+        }
+
         // 각 서브 컴포넌트 데이터 수집
         statsController?.PopulateSaveData(saveData);
         work?.PopulateSaveData(saveData);

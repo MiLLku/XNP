@@ -10,6 +10,20 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     /// <summary>소생에 걸리는 작업량(초, 작업 속도 1 기준) — 임시 값</summary>
     public const float RESUSCITATE_WORK = 20f;
     public const float SLEEPING_BED_WORK = 2f * RESUSCITATE_WORK;
+    /// <summary>누일 침대 없이 쓰러진 자리 바닥에서 소생 — 본인 침대보다 더 느리다 (사용자 결정: 3배)</summary>
+    public const float FLOOR_WORK = 3f * RESUSCITATE_WORK;
+
+    /// <summary>플레이어가 '즉시 소생 진행'을 골랐다 — 침대가 있어도 옮기지 않고 그 자리 바닥에서 소생</summary>
+    public bool ForceFloor { get; set; }
+
+    /// <summary>바닥 소생 진행량(작업량 초) — 하던 사람이 끊겨도, 저장했다 불러와도 이어서 한다</summary>
+    public float FloorProgress { get; set; }
+
+    /// <summary>지금 바닥 소생 중인 직원 (저장용)</summary>
+    public Employee FloorRescuer { get; set; }
+
+    /// <summary>이번 소생이 바닥에서 이뤄지는지 — 즉시 소생을 골랐거나 누일 침대가 없음</summary>
+    public bool RevivesOnFloor => ForceFloor || !FindBed(patient, out _, out _, out _);
 
     public readonly Employee patient;
     private bool completed;
@@ -22,8 +36,8 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     public WorkType GetWorkType() => WorkType.Treatment;
     public float GetWorkTime() => RESUSCITATE_WORK;
 
-    /// <summary>쓰러져 있고, 누일 침대가 있어야 한다 (없으면 침대가 생길 때까지 기다린다)</summary>
-    public bool IsWorkAvailable() => !IsExpired && FindBed(patient, out _, out _, out _);
+    /// <summary>쓰러져 있으면 언제나 — 누일 침대가 없으면 바닥에서 소생한다 (예전엔 침대가 생길 때까지 아무도 오지 않아 죽었다)</summary>
+    public bool IsWorkAvailable() => !IsExpired;
 
     public void CompleteWork(Employee worker) { completed = true; }
     public void CancelWork(Employee worker) { }

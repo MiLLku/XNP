@@ -555,8 +555,14 @@ public class EmployeeManager : DestroySingleton<EmployeeManager>, ISaveModule
 
         foreach (var entry in data.employees)
         {
-            if (entry.downedCarrierId <= 0) continue;
             var patient = allEmployees.Find(e => e != null && e.InstanceId == entry.instanceId);
+            if (entry.floorRescuerId > 0 || entry.floorRescueProgress > 0f)
+            {
+                var rescuer = allEmployees.Find(e => e != null && e.InstanceId == entry.floorRescuerId);
+                medical.ResumeFloorRescue(patient, rescuer, entry.floorRescueProgress);
+                continue;
+            }
+            if (entry.downedCarrierId <= 0) continue;
             var carrier = allEmployees.Find(e => e != null && e.InstanceId == entry.downedCarrierId);
             medical.ResumeRescue(patient, carrier);
         }

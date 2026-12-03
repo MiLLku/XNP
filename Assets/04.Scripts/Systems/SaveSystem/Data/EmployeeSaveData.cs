@@ -43,6 +43,12 @@ public class EmployeeSaveData
     public float downedTimeLeft;
     public int downedCarrierId;
 
+    /// <summary>쓰러진 이 직원을 바닥에서 소생하던 직원 (0 = 없음) — 불러온 뒤 이어 한다</summary>
+    public int floorRescuerId;
+
+    /// <summary>바닥 소생 진행량 (작업량 초)</summary>
+    public float floorRescueProgress;
+
     #endregion
 
     #region 성장 시스템
