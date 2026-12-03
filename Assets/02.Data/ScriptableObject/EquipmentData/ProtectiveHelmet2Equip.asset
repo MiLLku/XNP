@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ProtectiveHelmet2Equip
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemData: {fileID: 11400000, guid: ea56a154b13e48838a5acbb1099ef98f, type: 2}
-  description: "헬멧 칸 침식 방호 장비. 견딜 수 있는 침식 15. 다른 장비의 값과 합산되며, 칸 침식이 합산을 넘으면 그 칸 침식을 전부 받는다."
+  description: "헬멧 칸 침식 방호 장비. 견딜 수 있는 침식 30. 다른 장비의 값과 합산되며, 칸 침식이 합산을 넘으면 그 칸 침식을 전부 받는다."
   slot: 1
   weaponClass: 0
   baseDamage: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   isDefensiveGear: 0
   coldProtectionLevel: 0
   heatTolerance: 0
-  erosionTolerance: 15
+  erosionTolerance: 30
   maxDurability: 120
   indestructible: 0
   workWearPerSecond: 0.02
