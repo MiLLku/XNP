@@ -88,6 +88,10 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
         esd.activeMentalEvents = new List<MentalEventSaveData>();
         esd.activeAbnormalBehavior = 0;
         esd.isDrafted = false;
+        // 원본이 다쳐 있어도 복제체는 멀쩡한 몸으로 — 체력을 그대로 베끼면 첫 프레임에 "피해를 입었다"로 보고 곧바로 정체를 드러냈다
+        esd.currentHealth = esd.maxHealth;
+        esd.downedTimeLeft = 0f;
+        esd.downedCarrierId = 0;
 
         var body = EmployeeManager.instance.InstantiateFromSave(esd);
         if (body == null) return null;
