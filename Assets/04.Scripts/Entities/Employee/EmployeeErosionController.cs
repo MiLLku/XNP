@@ -604,14 +604,28 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
         // 이번 판정에서 마주친 발원지 키를 모아, 예전에 걸려 있었지만 이제 벗어난 것을 걷어낸다
         activeEntitySourceKeys.Clear();
 
+        // 여러 오라가 겹치면 합하지 않고 가장 강한 것 하나만 건다 (HostileErosionAura 설계 — 중첩 폭주 방지).
+        // 예전엔 덮는 오라마다 따로 붙어서, 적 무리 한가운데 선 직원은 한순간에 수백이 붙어 변이했다.
+        IEntityErosionSource strongest = null;
+        float tolerance = ErosionTolerance;
         foreach (var source in field.Sources)
         {
             if (source == null || !source.IsEmitting) continue;
+            if (ReferenceEquals(source, this)) continue; // 4단계 직원의 오라는 동료에게만 (자기 자신에겐 붙지 않는다)
             if (!source.Covers(myPos)) continue;
 
             // 견딜 수 있는 침식이 고정량 이상이면 완전히 막는다
-            if (ErosionTolerance >= source.FixedErosionAmount) continue;
+            if (tolerance >= source.FixedErosionAmount) continue;
 
+            if (strongest == null || source.FixedErosionAmount > strongest.FixedErosionAmount ||
+                (source.FixedErosionAmount == strongest.FixedErosionAmount &&
+                 GetErosionFromSource(source.ErosionSourceKey) > GetErosionFromSource(strongest.ErosionSourceKey)))
+                strongest = source; // 동률이면 이미 걸려 있는 쪽을 유지 (떼고 다시 붙이는 출렁임 방지)
+        }
+
+        if (strongest != null)
+        {
+            var source = strongest;
             coveredByAny = true;
             activeEntitySourceKeys.Add(source.ErosionSourceKey);
 
