@@ -37,6 +37,8 @@ public class WorkPriorityBar : MonoBehaviour
     [SerializeField] private Color normalColor  = new Color(0.12f, 0.35f, 0.47f, 1f);
     [Tooltip("결격 — 옮길 수 없는 박스")]
     [SerializeField] private Color blockedColor = new Color(0.90f, 0.49f, 0.19f, 1f);
+    [Tooltip("휴식 — 이 박스 왼쪽의 작업은 쉬는 시간에도 한다")]
+    [SerializeField] private Color restColor    = new Color(0.25f, 0.45f, 0.25f, 1f);
 
     [Header("방향 라벨 (선택)")]
     [SerializeField] private TMP_Text leftLabel;
@@ -51,6 +53,12 @@ public class WorkPriorityBar : MonoBehaviour
     private RectTransform placeholder;
     private CanvasGroup draggingGroup;
     private LayoutElement draggingElement;
+    private bool draggingRest;
+
+    // 박스에 마우스를 올리면 뜨는 설명 (박스 템플릿을 복제해 런타임에 만든다 — 프리팹 배선 없음)
+    private RectTransform hint;
+    private TMP_Text hintText;
+    private const float HINT_WIDTH = 280f;
 
     private void Awake()
     {
@@ -60,7 +68,7 @@ public class WorkPriorityBar : MonoBehaviour
     }
 
     /// <summary>드래그 도중 패널이 닫혀도 임시 오브젝트가 남지 않게 정리합니다.</summary>
-    private void OnDisable() => CancelDrag();
+    private void OnDisable() { CancelDrag(); HideHint(); }
 
     #region 그리기
 
@@ -71,6 +79,7 @@ public class WorkPriorityBar : MonoBehaviour
         work     = emp != null ? emp.GetComponent<EmployeeWork>() : null;
 
         CancelDrag();
+        HideHint();
         Clear();
 
         if (work == null || boxTemplate == null || activeRow == null || disabledRow == null) return;
@@ -116,7 +125,7 @@ public class WorkPriorityBar : MonoBehaviour
         box.gameObject.SetActive(true);
 
         var image = box.GetComponent<Image>();
-        if (image != null) image.color = blocked ? blockedColor : normalColor;
+        if (image != null) image.color = blocked ? blockedColor : type == WorkType.Resting ? restColor : normalColor;
 
         var label = box.GetComponentInChildren<TMP_Text>();
         if (label != null) label.text = WorkTypeCategory.GetDisplayName(type);
@@ -143,11 +152,87 @@ public class WorkPriorityBar : MonoBehaviour
 
     #endregion
 
+    #region 설명
+
+    private static string HintFor(WorkType type, bool blocked)
+    {
+        if (blocked) return "이 직원은 이 작업을 할 수 없습니다.";
+        switch (type)
+        {
+            case WorkType.Resting:
+                return "<b>휴식</b> — 수면·오락 등 일이 아닌 모든 것.\n" +
+                       "일정표의 수면·오락 시간에, 이 박스보다 <b>왼쪽</b>에 둔 작업은 쉬기 전에 먼저 합니다 " +
+                       "(자다가도 깨서 합니다). 오른쪽 작업은 쉬는 시간엔 하지 않습니다.\n" +
+                       "<b>치료</b>를 휴식 왼쪽에 두면 밤에도 쓰러진 동료를 옮기고 소생합니다. " +
+                       "이미 시작한 소생·옮기기는 휴식 위치와 상관없이 끝까지 합니다.\n" +
+                       "휴식은 끌 수 없습니다.";
+            case WorkType.Treatment:
+                return "<b>치료</b> — 쓰러진 동료를 침대로 옮겨 소생시키고, 요양 중인 동료를 돌봅니다. " +
+                       "쓰러진 동료는 시간이 지나면 죽습니다 — 밤에도 소생하게 하려면 휴식보다 왼쪽에 두세요.";
+            case WorkType.Recuperation:
+                return "<b>요양</b> — 체력이 낮으면 요양 시설에서 쉬며 회복합니다. 이보다 왼쪽의 작업만 먼저 합니다.";
+            default:
+                return null;
+        }
+    }
+
+    internal void ShowHint(WorkPriorityBox box)
+    {
+        if (dragging != null || box == null || boxTemplate == null) return;
+        string text = HintFor(box.Type, box.Blocked);
+        if (string.IsNullOrEmpty(text)) { HideHint(); return; }
+
+        if (hint == null)
+        {
+            hint = Instantiate(boxTemplate, transform);
+            hint.name = "_hint";
+            var old = hint.GetComponent<WorkPriorityBox>();
+            if (old != null) Destroy(old);
+            foreach (var g in hint.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+            var element = hint.GetComponent<LayoutElement>();
+            if (element == null) element = hint.gameObject.AddComponent<LayoutElement>();
+            element.ignoreLayout = true;
+            var image = hint.GetComponent<Image>();
+            if (image != null) image.color = new Color(0.07f, 0.08f, 0.10f, 0.96f);
+            hintText = hint.GetComponentInChildren<TMP_Text>(true);
+            if (hintText != null)
+            {
+                var r = hintText.rectTransform;
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
+                r.offsetMin = new Vector2(8f, 6f); r.offsetMax = new Vector2(-8f, -6f);
+                hintText.textWrappingMode = TextWrappingModes.Normal;
+                hintText.alignment = TextAlignmentOptions.TopLeft;
+            }
+        }
+        if (hintText == null) return;
+
+        hint.gameObject.SetActive(true);
+        hintText.text = text;
+        float height = hintText.GetPreferredValues(text, HINT_WIDTH - 16f, 0f).y + 12f;
+        hint.pivot = new Vector2(0f, 0f);
+        hint.sizeDelta = new Vector2(HINT_WIDTH, height);
+
+        // 박스 왼쪽 위 모서리 바로 위에 띄운다
+        var corners = new Vector3[4];
+        ((RectTransform)box.transform).GetWorldCorners(corners);
+        hint.position = corners[1];
+        hint.SetAsLastSibling();
+    }
+
+    internal void HideHint()
+    {
+        if (hint != null) hint.gameObject.SetActive(false);
+    }
+
+    #endregion
+
     #region 드래그
 
     internal void BeginDrag(WorkPriorityBox box)
     {
         if (box == null || dragging != null) return;
+        HideHint();
+        draggingRest = box.Type == WorkType.Resting;
 
         dragging = (RectTransform)box.transform;
 
@@ -183,7 +268,8 @@ public class WorkPriorityBar : MonoBehaviour
                 out Vector2 local))
             dragging.localPosition = local;
 
-        RectTransform row = RectTransformUtility.RectangleContainsScreenPoint(
+        // 휴식은 끌 수 없다 — '작업 하지 않음' 칸으로는 가지 않는다
+        RectTransform row = !draggingRest && RectTransformUtility.RectangleContainsScreenPoint(
             disabledRow, eventData.position, eventData.pressEventCamera) ? disabledRow : activeRow;
 
         placeholder.SetParent(row, false);
@@ -272,7 +358,8 @@ public class WorkPriorityBar : MonoBehaviour
 /// 박스 한 개의 드래그 핸들. WorkPriorityBar가 런타임에 붙이므로
 /// 인스펙터의 Add Component 목록에는 나오지 않습니다.
 /// </summary>
-public class WorkPriorityBox : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class WorkPriorityBox : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler,
+                               IPointerEnterHandler, IPointerExitHandler
 {
     private WorkPriorityBar bar;
 
@@ -302,4 +389,8 @@ public class WorkPriorityBox : MonoBehaviour, IBeginDragHandler, IDragHandler, I
     {
         if (!Blocked) bar?.EndDrag();
     }
+
+    public void OnPointerEnter(PointerEventData eventData) => bar?.ShowHint(this);
+
+    public void OnPointerExit(PointerEventData eventData) => bar?.HideHint();
 }

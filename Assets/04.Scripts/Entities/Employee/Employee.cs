@@ -268,6 +268,7 @@ public class Employee : MonoBehaviour
         growth.Initialize();
         growth.ApplyInitialCombatLevels(data.initialMeleeLevel, data.initialRangedLevel);
         growth.ApplyInitialWorkLevels(data.initialWorkLevels);
+        work.PlaceDefaultRest(); // 치료 숙련을 알아야 휴식 자리를 정한다
         erosionController.Initialize(
             ErosionManager.instance?.StageConfig,
             ErosionManager.instance?.RecoveryConfig);
@@ -688,6 +689,9 @@ public class Employee : MonoBehaviour
         statsController?.RestoreFromSaveData(data);
         work?.RestoreFromSaveData(data);
         growth?.RestoreFromSaveData(data);
+        // 휴식 칸이 없던 옛 저장 — 숙련이 복원된 뒤 새 직원과 같은 규칙으로 자리를 잡는다
+        if (data.workPriorities == null || !data.workPriorities.Exists(w => w.workType == (int)WorkType.Resting))
+            work?.PlaceDefaultRest();
         mental?.RestoreFromSaveData(data);
         equipment?.RestoreFromSaveData(data);
         erosionController?.RestoreFromSaveData(data);

@@ -118,6 +118,12 @@ public class EmployeeAI : MonoBehaviour
     /// <summary>자유 시간 욕구 재확인 타이머</summary>
     private float needsCheckTimer;
 
+    /// <summary>휴식 시간대에 '휴식보다 앞에 둔 작업'을 다시 찾는 주기 (초)</summary>
+    private const float REST_WORK_CHECK_INTERVAL = 5f;
+    /// <summary>깨웠는데 맡지 못했으면 이만큼 쉬고 다시 본다 (자다 깨다 반복 방지)</summary>
+    private const float REST_WORK_RETRY = 30f;
+    private float restWorkCheckTimer;
+
     /// <summary>진행 중인 오락 회복 루프의 취소원 (null = 오락 중 아님)</summary>
     /// <summary>진행 중인 오락 루프의 취소원 (null이면 오락 중 아님)</summary>
     private CancellationTokenSource recreationCts;
@@ -310,6 +316,7 @@ public class EmployeeAI : MonoBehaviour
         if (isSleeping)
         {
             if (employee.State != EmployeeState.Resting) StopSleeping(); // 다른 이유로 깨움(징집·정신 이상 등)
+            else if (TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일(쓰러진 동료 소생 등)이 생기면 깨어 한다
             else if (employee.Needs.hunger <= SLEEP_WAKE_HUNGER)
             {
                 hungerCheckTimer -= Time.deltaTime;
@@ -354,6 +361,12 @@ public class EmployeeAI : MonoBehaviour
                 workReevaluateTimer = WORK_REEVALUATE_INTERVAL;
                 ExecuteWork();
             }
+        }
+        // 휴식 시간대(수면·오락) — 휴식보다 앞에 둔 일을 마쳤거나 새로 생겼으면 다시 판단한다
+        else if (IsRestActivity(currentExecutingActivity) &&
+                 (employee.State == EmployeeState.Idle || recreationCts != null))
+        {
+            TickRestWorkCheck();
         }
         // 세척 시간대에 시설이 만석이거나 경로를 못 찾았으면 주기적으로 다시 시도한다.
         // (이 분기가 없으면 정시 판단 1회에 실패한 직원이 그 시간대 내내 방치된다)
@@ -402,9 +415,14 @@ public class EmployeeAI : MonoBehaviour
             : ScheduleActivity.Anything;
 
         // 자는 중이면 수면 시간대가 끝날 때만 깬다 (피로가 덜 찼어도 — 부족분은 플레이어 몫)
+        // 단, 휴식보다 앞에 둔 작업(예: 치료)이 있으면 깨서 그 일부터 한다
         if (isSleeping)
         {
-            if (scheduledActivity == ScheduleActivity.Sleep) return;
+            if (scheduledActivity == ScheduleActivity.Sleep)
+            {
+                if (!TryWorkAboveRest() && !isSleeping) ExecuteSleep(); // 깨웠는데 맡지 못했으면 다시 잔다
+                return;
+            }
             StopSleeping();
             if (employee.State == EmployeeState.Resting) employee.SetState(EmployeeState.Idle);
         }
@@ -424,12 +442,83 @@ public class EmployeeAI : MonoBehaviour
             Debug.Log($"[AI] {employee.DisplayName}: {DayCycle.instance.CurrentHour}시 스케줄={scheduledActivity}{sub}");
         }
 
+        // 휴식 시간대 — 우선순위 줄에서 휴식보다 앞의 일은 쉬기 전에 한다
+        if (IsRestActivity(actualActivity))
+        {
+            // 이미 하고 있는 그런 일(그리고 시작한 치료 — 옮기던 동료를 내려놓고 잘 수는 없다)은 끊지 않는다
+            if (ShouldKeepWorkingThroughRest() || TryWorkAboveRest())
+            {
+                currentExecutingActivity = actualActivity;
+                return;
+            }
+        }
+
         // 동일 활동 중이고 실제로 진행 중이면 유지
         if (actualActivity == currentExecutingActivity && IsActivelyBusy())
             return;
 
         needsCheckTimer = NEEDS_CHECK_INTERVAL;
         ExecuteActivity(actualActivity);
+    }
+
+    /// <summary>휴식 시간대 — 수면·오락 (우선순위 줄의 '휴식'에 해당)</summary>
+    private static bool IsRestActivity(ScheduleActivity a)
+        => a == ScheduleActivity.Sleep || a == ScheduleActivity.Recreation;
+
+    /// <summary>
+    /// 지금 하는 일을 휴식 시간이 돼도 이어갈지 — 휴식보다 앞에 둔 작업이거나, 이미 시작한 치료
+    /// (쓰러진 동료를 옮기거나 소생하던 중에 자러 가면 동료가 죽는다).
+    /// </summary>
+    private bool ShouldKeepWorkingThroughRest()
+    {
+        var work = employee.GetComponent<EmployeeWork>();
+        if (work == null || !work.HasAssignedWork) return false;
+        WorkType type = work.CurrentWork;
+        if (type == WorkType.None) return false;
+        return type == WorkType.Treatment ||
+               employee.GetWorkPriority(type) < employee.GetWorkPriority(WorkType.Resting);
+    }
+
+    /// <summary>
+    /// 휴식 시간대에 휴식보다 앞에 둔 작업을 찾아 맡습니다. 자거나 놀던 중이면 깨웁니다.
+    /// 맡을 작업물이 없으면 아무것도 건드리지 않습니다. 깨웠는데 맡지 못했으면 false — 호출부가 휴식을 다시 시작합니다.
+    /// </summary>
+    private bool TryWorkAboveRest()
+    {
+        if (!autoAssignWork || employee == null || Time.time < restRetryUntil) return false;
+        var wsm = WorkSystemManager.instance;
+        int rest = employee.GetWorkPriority(WorkType.Resting);
+        if (wsm == null || rest <= 0 || !wsm.HasCandidateWork(employee, rest)) return false;
+
+        var state = employee.State;
+        if (state != EmployeeState.Idle && state != EmployeeState.Resting &&
+            state != EmployeeState.Moving && state != EmployeeState.Working)
+            return false; // 식사 중 등은 끝나고 본다
+
+        CancelCurrentAction();
+        if (employee.State == EmployeeState.Resting || employee.State == EmployeeState.Moving)
+            employee.SetState(EmployeeState.Idle);
+
+        int zoneId = zoneAssignment != null ? zoneAssignment.AssignedZoneId : -1;
+        if (employee.State == EmployeeState.Idle && wsm.TryAssignWorkToEmployee(employee, zoneId, rest))
+            return true;
+
+        restRetryUntil = Time.time + REST_WORK_RETRY;
+        return false;
+    }
+
+    private float restRetryUntil;
+
+    /// <summary>휴식 시간대의 주기 재판단. 휴식을 깨고 일을 맡았으면 true.</summary>
+    private bool TickRestWorkCheck()
+    {
+        restWorkCheckTimer -= Time.deltaTime;
+        if (restWorkCheckTimer > 0f) return false;
+        restWorkCheckTimer = REST_WORK_CHECK_INTERVAL;
+
+        bool wasResting = isSleeping || recreationCts != null;
+        MakeDecision();
+        return wasResting && !isSleeping && recreationCts == null && employee.State != EmployeeState.Idle;
     }
 
     private bool IsActivelyBusy()

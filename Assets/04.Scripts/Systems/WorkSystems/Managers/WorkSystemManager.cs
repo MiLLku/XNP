@@ -432,6 +432,18 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return TryAssignGlobal(employee, enabledTypes);
     }
 
+    /// <summary>
+    /// 우선순위가 priorityBelow보다 앞인 작업 중 이 직원이 집을 만한 작업물이 있는지 — 할당은 하지 않는다.
+    /// 자는 직원을 깨울지 정할 때 쓴다 (깨우고 나서 할 일이 없으면 헛걸음이라).
+    /// </summary>
+    public bool HasCandidateWork(Employee employee, int priorityBelow)
+    {
+        if (employee == null || SaveManager.instance?.IsLoading == true) return false;
+        List<WorkType> types = employee.GetEnabledWorkTypes();
+        types.RemoveAll(t => employee.GetWorkPriority(t) >= priorityBelow);
+        return types.Count > 0 && GetCandidateOrders(employee, types).Any();
+    }
+
     /// <summary>구역 내 태스크만 대상으로 할당을 시도합니다.</summary>
     private bool TryAssignInZone(Employee employee, List<WorkType> enabledTypes, Zone zone)
     {

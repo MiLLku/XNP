@@ -2155,6 +2155,13 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         if (workPriorities == null) InitializeWorkPriorities();
 
+        // 휴식은 끌 수 없다 — 빠졌으면 맨 뒤(모든 작업을 쉬기 전에 함)로 되돌린다
+        if (active != null && !active.Contains(WorkType.Resting))
+        {
+            active = new List<WorkType>(active);
+            active.Add(WorkType.Resting);
+        }
+
         foreach (var wp in workPriorities)
         {
             int index = active != null ? active.IndexOf(wp.workType) : -1;
@@ -2219,6 +2226,50 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         var work = workPriorities?.FirstOrDefault(w => w.workType == type);
         return work != null ? work.priority : DEFAULT_MAX_PRIORITY;
+    }
+
+    #endregion
+
+    #region 휴식 기본 자리
+
+    /// <summary>치료 숙련이 이 레벨 이상이면 '치료에 능한 직원'으로 본다</summary>
+    private const int SKILLED_TREATER_LEVEL = 3;
+
+    /// <summary>치료에 능한 직원인지 — 치료 숙련 Lv3 이상이거나 치료 속도를 올리는 특성이 있음</summary>
+    public bool IsSkilledTreater()
+    {
+        if (GetTraitWorkSpeedModifier(WorkType.Treatment) > 1f) return true;
+        return employee != null && employee.Growth != null &&
+               employee.Growth.GetAptitudeLevel(WorkType.Treatment) >= SKILLED_TREATER_LEVEL;
+    }
+
+    /// <summary>
+    /// 휴식을 기본 자리에 놓습니다 — 보통은 치료 바로 위(지금까지처럼 휴식 시간엔 쉰다),
+    /// 치료에 능한 직원은 치료 바로 아래(자는 시간에도 쓰러진 동료를 옮기고 소생한다).
+    ///
+    /// 새 직원 생성 직후와, 휴식 칸이 없던 옛 저장을 불러온 직후에만 부릅니다
+    /// (숙련 레벨이 복원된 뒤여야 하므로 Employee가 부른다). 플레이어가 옮긴 자리는 건드리지 않습니다.
+    /// </summary>
+    public void PlaceDefaultRest()
+    {
+        if (workPriorities == null) InitializeWorkPriorities();
+
+        var rest = workPriorities.FirstOrDefault(w => w.workType == WorkType.Resting);
+        if (rest == null)
+        {
+            rest = new WorkPriority { workType = WorkType.Resting };
+            workPriorities.Add(rest);
+        }
+        rest.enabled = true;
+
+        var order = workPriorities.Where(w => w.enabled && w != rest).OrderBy(w => w.priority).ToList();
+        int treat = order.FindIndex(w => w.workType == WorkType.Treatment);
+        int at = treat >= 0
+            ? (IsSkilledTreater() ? treat + 1 : treat)
+            : order.FindIndex(w => w.workType == WorkType.Recuperation) + 1; // 치료를 끈 직원: 요양 바로 뒤
+        order.Insert(Mathf.Clamp(at, 0, order.Count), rest);
+
+        for (int i = 0; i < order.Count; i++) order[i].priority = i;
     }
 
     #endregion
