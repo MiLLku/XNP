@@ -121,7 +121,7 @@ public class EmployeeAI : MonoBehaviour
     /// <summary>휴식 시간대에 '휴식보다 앞에 둔 작업'을 다시 찾는 주기 (초)</summary>
     private const float REST_WORK_CHECK_INTERVAL = 5f;
     /// <summary>깨웠는데 맡지 못했으면 이만큼 쉬고 다시 본다 (자다 깨다 반복 방지)</summary>
-    private const float REST_WORK_RETRY = 30f;
+    private const float REST_WORK_RETRY = 10f;
     private float restWorkCheckTimer;
 
     /// <summary>진행 중인 오락 회복 루프의 취소원 (null = 오락 중 아님)</summary>

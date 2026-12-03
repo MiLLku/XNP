@@ -2244,7 +2244,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     }
 
     /// <summary>
-    /// 휴식을 기본 자리에 놓습니다 — 보통은 치료 바로 위(지금까지처럼 휴식 시간엔 쉰다),
+    /// 휴식을 기본 자리에 놓습니다 — 보통은 요양 바로 뒤(기본 순서에선 치료 바로 위 — 지금까지처럼 휴식 시간엔 쉰다),
     /// 치료에 능한 직원은 치료 바로 아래(자는 시간에도 쓰러진 동료를 옮기고 소생한다).
     ///
     /// 새 직원 생성 직후와, 휴식 칸이 없던 옛 저장을 불러온 직후에만 부릅니다
@@ -2264,9 +2264,12 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
         var order = workPriorities.Where(w => w.enabled && w != rest).OrderBy(w => w.priority).ToList();
         int treat = order.FindIndex(w => w.workType == WorkType.Treatment);
-        int at = treat >= 0
-            ? (IsSkilledTreater() ? treat + 1 : treat)
-            : order.FindIndex(w => w.workType == WorkType.Recuperation) + 1; // 치료를 끈 직원: 요양 바로 뒤
+        // 보통은 요양 바로 뒤 — 휴식 시간엔 지금까지처럼 아무 일도 하지 않는다
+        // (옛 저장에서 플레이어가 채광 등을 치료보다 앞에 뒀어도 밤에 채광하러 가지 않게, '치료 바로 위'가 아니라 요양 바로 뒤).
+        // 기본 순서에선 요양 다음이 치료라 둘은 같은 자리다.
+        int at = treat >= 0 && IsSkilledTreater()
+            ? treat + 1
+            : order.FindIndex(w => w.workType == WorkType.Recuperation) + 1;
         order.Insert(Mathf.Clamp(at, 0, order.Count), rest);
 
         for (int i = 0; i < order.Count; i++) order[i].priority = i;
