@@ -410,6 +410,9 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
             AddErosion(rawAmount, sourceKey, displayName);
             return;
         }
+        // 공격 침식도 같은 문턱 — 지금 덮고 있는 오라 합 + 이번 공격이 침식 무시 이하면 막는다
+        // (방어구가 받쳐 주면 사수 탄 몇 발은 물리 피해만, 무리에 둘러싸여 문턱을 넘으면 공격 침식도 받는다)
+        if (CoveringAuraTotal + rawAmount <= ErosionTolerance) return;
         float room = EnemyErosionRoom(enemy);
         if (room <= 0f) return;
         float applied = AddErosionClamped(rawAmount, sourceKey, displayName, room);
@@ -593,6 +596,11 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
     /// 개체 발원지의 고정 침식을 붙이거나 돌려줍니다.
     /// 범위 안이면 그 발원지의 고정량이 정확히 걸려 있고, 밖이면 0이 됩니다.
     /// </summary>
+    private readonly List<IEntityErosionSource> coveringSources = new List<IEntityErosionSource>();
+
+    /// <summary>지금 이 직원을 덮고 있는 개체 오라의 합 (침식 무시와 비교하는 값 — 공격 침식 판정·UI용)</summary>
+    public float CoveringAuraTotal { get; private set; }
+
     private void UpdateEntitySourceErosion()
     {
         var field = EntityErosionField.instance;
@@ -604,38 +612,36 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
         // 이번 판정에서 마주친 발원지 키를 모아, 예전에 걸려 있었지만 이제 벗어난 것을 걷어낸다
         activeEntitySourceKeys.Clear();
 
-        // 여러 오라가 겹치면 합하지 않고 가장 강한 것 하나만 건다 (HostileErosionAura 설계 — 중첩 폭주 방지).
-        // 예전엔 덮는 오라마다 따로 붙어서, 적 무리 한가운데 선 직원은 한순간에 수백이 붙어 변이했다.
-        IEntityErosionSource strongest = null;
-        float tolerance = ErosionTolerance;
+        // 겹친 오라는 전부 받는다. 막을지는 '범위 안 오라의 합'과 침식 무시로 정한다 (방 침식과 같은 문턱):
+        // 합이 침식 무시 이하면 전부 막고, 넘으면 전부 받는다 — 방어구가 받쳐 주는 한 물량 습격은 물리적 대비만 하면 되고,
+        // 방어구가 모자란 직원은 적 무리 속에서 침식이 한꺼번에 붙는다.
+        coveringSources.Clear();
+        float total = 0f;
         foreach (var source in field.Sources)
         {
             if (source == null || !source.IsEmitting) continue;
             if (ReferenceEquals(source, this)) continue; // 4단계 직원의 오라는 동료에게만 (자기 자신에겐 붙지 않는다)
             if (!source.Covers(myPos)) continue;
-
-            // 견딜 수 있는 침식이 고정량 이상이면 완전히 막는다
-            if (tolerance >= source.FixedErosionAmount) continue;
-
-            if (strongest == null || source.FixedErosionAmount > strongest.FixedErosionAmount ||
-                (source.FixedErosionAmount == strongest.FixedErosionAmount &&
-                 GetErosionFromSource(source.ErosionSourceKey) > GetErosionFromSource(strongest.ErosionSourceKey)))
-                strongest = source; // 동률이면 이미 걸려 있는 쪽을 유지 (떼고 다시 붙이는 출렁임 방지)
+            coveringSources.Add(source);
+            total += source.FixedErosionAmount;
         }
+        CoveringAuraTotal = total;
 
-        if (strongest != null)
+        if (total > ErosionTolerance)
         {
-            var source = strongest;
-            coveredByAny = true;
-            activeEntitySourceKeys.Add(source.ErosionSourceKey);
+            foreach (var source in coveringSources)
+            {
+                coveredByAny = true;
+                activeEntitySourceKeys.Add(source.ErosionSourceKey);
 
-            // 적 개체의 오라는 그 개체의 남은 상한까지만 (공격으로 이미 준 만큼 빠진다)
-            float maxApplied = float.MaxValue;
-            var owner = (source as HostileErosionAura)?.Owner;
-            if (owner != null && owner.Data != null && owner.Data.hostileStats != null)
-                maxApplied = EnemyErosionRoom(owner, includeAura: false);
+                // 적 개체의 오라는 그 개체의 남은 상한까지만 (공격으로 이미 준 만큼 빠진다)
+                float maxApplied = float.MaxValue;
+                var owner = (source as HostileErosionAura)?.Owner;
+                if (owner != null && owner.Data != null && owner.Data.hostileStats != null)
+                    maxApplied = EnemyErosionRoom(owner, includeAura: false);
 
-            SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount, maxApplied);
+                SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount, maxApplied);
+            }
         }
 
         // 범위를 벗어난 개체 발원지의 침식을 돌려준다
