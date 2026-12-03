@@ -215,4 +215,8 @@ public class HostileCombatStats
 
     [Tooltip("드랍 수량")]
     [Min(0)] public int subdueDropAmount = 1;
+
+    [Tooltip("처치 시 침식 결정체(방어구 재료) 1개를 바닥에 떨굴 확률. 0이면 안 떨굼.\n" +
+             "위협 단계마다 XenopsHealth.CRYSTAL_CHANCE_PER_STAGE만큼 오른다 — 초반 방어구 재료의 주 공급원(물량 적)")]
+    [Range(0f, 1f)] public float erosionCrystalDropChance = 0f;
 }
