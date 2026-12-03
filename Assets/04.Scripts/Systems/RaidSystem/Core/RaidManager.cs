@@ -547,6 +547,51 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     }
 
     /// <summary>
+    /// 정체를 드러낸 위장체를 습격으로 다룬다 (사용자 결정) — 침공 알림·전투 상태로 들어가고, 처치하면 격퇴.
+    /// 이미 다른 습격이 진행 중이면 그 습격의 적으로 합친다(새 습격을 열지 않음 — 습격은 한 번에 하나).
+    /// 위장 중(숨어 있는 동안)은 습격이 아니므로 다음 습격 일정은 그대로 흐른다.
+    /// </summary>
+    /// <returns>새 위장체 습격을 열었으면 true (호출한 쪽은 따로 경고를 띄우지 않는다)</returns>
+    public bool BeginRevealedDisguiseRaid(Xenops revealed, Vector3 position)
+    {
+        if (revealed == null) return false;
+        if (IsRaidActive)
+        {
+            if (!spawnedEntities.Contains(revealed)) spawnedEntities.Add(revealed);
+            return false;
+        }
+
+        var raid = activeRaid ?? availableRaids.Find(r => r != null);
+        if (raid == null) return false;
+        CancelRaidTask();
+        activeRaid = raid;
+        activeRaidType = RaidType.Disguise;
+        activeThreatStage = CurrentThreatStage;
+        ClearRaidLocations();
+        raidLocations.Add(position); // RegisterRaidLocation은 위장체 습격을 건너뛴다 — 드러난 자리는 직접 표시
+        activePlan.Clear();
+        currentWaveIndex = 0; wavesSpawned = raid.waves.Count; spawnedInWave = 0; // 더 나올 웨이브 없음 (불러온 뒤에도 감시만)
+        spawnedEntities.Clear();
+        spawnedEntities.Add(revealed);
+        activeDisruption = false;
+        currentState = RaidState.InProgress;
+        GameMessageBus.Publish(new RaidStartedMessage(raid));
+
+        NotificationManager.instance?.PushLetter(new Letter
+        {
+            title = $"침공 발생 — {TypeLabel(RaidType.Disguise)} · {StageLabel(activeThreatStage)}",
+            body = "직원으로 위장해 있던 침식체가 정체를 드러냈습니다. 직원을 소집해 처치하세요.",
+            onClick = FocusRaidLocation(position),
+            type = LetterType.Threat,
+            pauseUntilRead = true
+        });
+        TimeManager.instance?.ForcePause();
+
+        MonitorRaidCompletionAsync(RestartRaidTask()).Forget();
+        return true;
+    }
+
+    /// <summary>
     /// 현재 레이드를 강제로 종료합니다.
     /// </summary>
     public void ForceEndRaid()
@@ -1450,7 +1495,9 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             NotificationManager.instance?.PushLetter(new Letter
             {
                 title = "침공 격퇴",
-                body = $"{activeRaid.raidName}을(를) 격퇴했습니다.",
+                body = activeRaidType == RaidType.Disguise
+                    ? "정체를 드러낸 위장체를 처치했습니다."
+                    : $"{activeRaid.raidName}을(를) 격퇴했습니다.",
                 type = LetterType.Positive
             });
         }
