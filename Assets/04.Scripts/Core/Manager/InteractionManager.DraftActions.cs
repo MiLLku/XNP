@@ -144,11 +144,17 @@ public partial class InteractionManager
         var plant = FindHit<PlantBase>(hits);
         var building = FindHit<Building>(hits);
         var construction = FindHit<ConstructionSite>(hits);
-        var patient = FindHit<Employee>(hits);
+        var patient = FindHit<Employee>(hits, e => e.IsDowned) ?? FindHit<Employee>(hits);
+        Employee rescuer = null;
         var cache = FindHit<ExplorationCache>(hits);
         var labels = new HashSet<string>();
         foreach (var order in _workSystemManager.AllOrders)
         {
+            if (patient != null && patient.IsDowned && order.workType == WorkType.Treatment)
+                foreach (var task in order.taskQueue.AssignedTasks)
+                    if (task.target is RescueOrder assignedRescue && assignedRescue.patient == patient)
+                        rescuer = task.assignedWorker;
+
             if (order.IsForcedOnly || !order.CanAssignWorker() || !_workSystemManager.CanForceWork(employee, order.workType))
                 continue;
             foreach (var task in order.taskQueue.PendingTasks)
@@ -181,6 +187,11 @@ public partial class InteractionManager
                     actions.Add((label, () => _workSystemManager.TryAssignForcedWork(employee, order, task)));
             }
         }
+
+        if (rescuer != null)
+            actions.Add(($"구조 중 · {rescuer.DisplayName}", null));
+        else if (patient != null && patient.IsDowned && !RescueOrder.FindBed(patient, out _, out _, out _))
+            actions.Add(("사용 가능한 침대 없음", null));
     }
 
     private void AddCacheActions(List<(string label, Action execute)> actions, Employee employee, ExplorationCache cache)
@@ -234,12 +245,12 @@ public partial class InteractionManager
             }));
     }
 
-    private static T FindHit<T>(Collider2D[] hits) where T : Component
+    private static T FindHit<T>(Collider2D[] hits, Func<T, bool> matches = null) where T : Component
     {
         foreach (var hit in hits)
         {
             var component = hit.GetComponentInParent<T>();
-            if (component != null) return component;
+            if (component != null && (matches == null || matches(component))) return component;
         }
         return null;
     }

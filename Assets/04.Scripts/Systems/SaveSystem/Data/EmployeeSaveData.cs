@@ -91,6 +91,7 @@ public class EmployeeSaveData
 
     /// <summary>배고픔 (0~100, 낮을수록 배고픔)</summary>
     public float hunger;
+    public float starvingTime;
 
     /// <summary>피로 (0~100, 낮을수록 피곤함)</summary>
     public float fatigue;

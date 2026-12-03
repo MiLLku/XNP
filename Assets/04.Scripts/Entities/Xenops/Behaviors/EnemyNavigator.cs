@@ -135,11 +135,11 @@ public class EnemyNavigator : MonoBehaviour
         if (_finderMap != map)
         {
             _finderMap = map;
-            _walkFinder = new TilePathfinder(map) { RequireClearDropEntry = true };
-            _breachFinder = new TilePathfinder(map) { RequireClearDropEntry = true, BreachMode = true };
-            _buildFinder = new TilePathfinder(map) { RequireClearDropEntry = true, BuildMode = true };
-            _breachBuildFinder = new TilePathfinder(map) { RequireClearDropEntry = true, BreachMode = true, BuildMode = true };
-            _digFinder = new TilePathfinder(map) { RequireClearDropEntry = true, BreachMode = true, DigMode = true };
+            _walkFinder = new TilePathfinder(map) { RequirePhysicalClearance = true };
+            _breachFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true };
+            _buildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BuildMode = true };
+            _breachBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, BuildMode = true };
+            _digFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, DigMode = true };
         }
         return true;
     }
@@ -380,6 +380,8 @@ public class EnemyNavigator : MonoBehaviour
             if (c.x < 0 || c.x >= GameMap.MAP_WIDTH || c.y < 0 || c.y >= GameMap.MAP_HEIGHT) return false;
             if (map.TileGrid[c.x, c.y] != 0 && !map.IsLadder(c.x, c.y)) return false;
             if (map.DoesTileBlockMovement(c.x, c.y)) return false;
+            var building = Building.GetBuildingAt(c);
+            if (building != null && building.TryGetComponent(out Door door) && !door.IsPassable) return false;
         }
         return true;
     }

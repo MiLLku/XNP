@@ -2229,9 +2229,11 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     /// 특정 위치가 현재 직원의 작업 범위 내에 있는지 확인합니다.
     /// </summary>
     public bool IsPositionInWorkRange(Vector3Int targetPosition, Vector2Int buildingSize = default)
-    {
-        Vector3Int standingTile = GetFootTile();
+        => IsPositionInWorkRangeFrom(GetFootTile(), targetPosition, buildingSize);
 
+    internal bool IsPositionInWorkRangeFrom(Vector3Int standingTile, Vector3Int targetPosition,
+        Vector2Int buildingSize = default)
+    {
         int sx = Mathf.Max(1, buildingSize.x);
         int sy = Mathf.Max(1, buildingSize.y);
 
@@ -2495,14 +2497,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 candidatePos.y < 0 || candidatePos.y >= GameMap.MAP_HEIGHT)
             { rejectedOutOfBounds++; continue; }
 
-            // 단일 셀만 작업 범위 제한(대상 좌우 1칸·상하 범위). 다중 셀은 둘레 후보라 인접 보장.
-            if (!multiCell)
-            {
-                int workDx = Mathf.Abs(targetTilePos.x - candidatePos.x);
-                int workDy = targetTilePos.y - candidatePos.y;
-                if (workDx > 1 || workDy < -1 || workDy > 2)
-                { rejectedOutOfRange++; continue; }
-            }
+            if (!IsPositionInWorkRangeFrom(new Vector3Int(candidatePos.x, candidatePos.y, 0), targetTilePos, buildingSize))
+            { rejectedOutOfRange++; continue; }
 
             // 발 위치가 건설 대상 footprint 안이면 막힘 판정을 예외 처리한다
             // (청사진은 아직 미완성이므로 직원이 그 위/아래/안에 겹쳐 서서 작업할 수 있어야 함).
@@ -2604,7 +2600,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
             // 실제 이동과 같은 정책으로 검증해야 한다 — 여기서 통과한 위치를
             // 이어서 movement.MoveTo가 거부하면 직원이 그 자리에서 멈춘다.
-            List<Vector2Int> path = pathfinder.FindPath(startPos, candidate.position, PathOptions.Default);
+            List<Vector2Int> path = pathfinder.FindPath(startPos, candidate.position, PathOptions.Default,
+                allowGoalFallback: false);
             if (path == null || path.Count == 0) { rejectedNoPath++; continue; }
 
             if (showDebugInfo)

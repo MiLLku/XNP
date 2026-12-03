@@ -9,10 +9,10 @@ public class BottomBarUI : MonoBehaviour
     [SerializeField] private Button scheduleButton;
     [SerializeField] private Button employeeButton;
     [SerializeField] private Button zoneButton;
+    [SerializeField] private Button codexButton;
 
     [SerializeField] private WorkModeBarUI workModeBar;
     [SerializeField] private ZoneModeBarUI zoneModeBar;
-    private Button codexButton;
     private XenopsCodexPanel codex;
 
     private static readonly UIPanelType[] MainPanels =
@@ -22,41 +22,13 @@ public class BottomBarUI : MonoBehaviour
 
     private void Awake()
     {
-        ConfigureLayout();
+        BottomHudLayout.Dock((RectTransform)transform, BottomHudLayout.Bottom, new Vector2(480f, 76f));
         researchButton?.onClick.AddListener(() => TogglePanel(UIPanelType.ResearchTreeUI));
         scheduleButton?.onClick.AddListener(() => TogglePanel(UIPanelType.ScheduleUI));
         employeeButton?.onClick.AddListener(() => TogglePanel(UIPanelType.EmployeeUI));
         workButton?.onClick.AddListener(OnWorkClicked);
         zoneButton?.onClick.AddListener(OnZoneClicked);
-    }
-
-    private void ConfigureLayout()
-    {
-        if (workButton == null) return;
-
-        var rect = (RectTransform)transform;
-        BottomHudLayout.Dock(rect, BottomHudLayout.Bottom, new Vector2(480f, 76f));
-        var container = (RectTransform)workButton.transform.parent;
-        BottomHudLayout.Inset(container, 0, 0, 0, 0);
-        var layout = container.GetComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(0, 0, 0, 0);
-        layout.spacing = 9f;
-        layout.childAlignment = TextAnchor.MiddleLeft;
-        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-        layout.childControlWidth = layout.childControlHeight = true;
-
-        var buttons = new[] { workButton, researchButton, zoneButton, scheduleButton, employeeButton };
-        string[] labels = { "명령", "연구", "구역", "일정", "직원" };
-        for (int i = 0; i < buttons.Length; i++)
-        {
-            if (buttons[i] == null) continue;
-            buttons[i].transform.SetSiblingIndex(i);
-            BottomHudLayout.StyleRoundButton(buttons[i], labels[i], 70f);
-        }
-
-        codexButton = RuntimeUI.Btn(container, "도감", 70f, ToggleCodex, BottomHudLayout.ButtonColor);
-        codexButton.name = "CodexBtn";
-        BottomHudLayout.StyleRoundButton(codexButton, "도감", 70f);
+        codexButton?.onClick.AddListener(ToggleCodex);
     }
 
     private void LateUpdate()

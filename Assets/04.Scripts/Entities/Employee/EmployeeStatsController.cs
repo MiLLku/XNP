@@ -404,7 +404,8 @@ public class EmployeeStatsController : MonoBehaviour
         // 정신력은 상태형 모디파이어 — 먹이면 즉시 원상복구된다
         if (currentNeeds.hunger <= 0f)
         {
-            if (_starvingTime <= 0f) PushStarvationWarning();
+            // 정지 중에는 시간이 쌓이지 않으므로 재개된 첫 프레임에만 경고한다.
+            if (deltaTime > 0f && _starvingTime <= 0f) PushStarvationWarning();
             _starvingTime += deltaTime;
             if (_starvingTime > STARVATION_GRACE && ApplyHealthChange(-STARVATION_HEALTH_DECAY * deltaTime))
                 return;
@@ -1118,6 +1119,7 @@ public class EmployeeStatsController : MonoBehaviour
         data.currentMental = (int)currentStats.mental;
 
         data.hunger = currentNeeds.hunger;
+        data.starvingTime = currentNeeds.hunger <= 0f ? _starvingTime : 0f;
         data.fatigue = currentNeeds.fatigue;
         data.fun = currentNeeds.fun;
 
@@ -1155,6 +1157,7 @@ public class EmployeeStatsController : MonoBehaviour
             fatigue = data.fatigue,
             fun = data.fun
         };
+        _starvingTime = currentNeeds.hunger <= 0f ? Mathf.Max(0f, data.starvingTime) : 0f;
 
         // 특성 보정 캐시 재계산
         Employee emp = GetComponent<Employee>();

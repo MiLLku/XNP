@@ -16,8 +16,8 @@ public class TilePathfinder
     private readonly Vector2Int? removedTerrain;
     private const int EMPLOYEE_HEIGHT = 2;
 
-    // 물리로 움직이는 적은 옆 칸으로 진입할 공간이 있어야 아래로 떨어질 수 있다.
-    internal bool RequireClearDropEntry { get; set; }
+    // 물리로 움직이는 적은 낙하 진입로와 도약할 머리 위 공간이 필요하다.
+    internal bool RequirePhysicalClearance { get; set; }
 
     /// <summary>
     /// 돌파 모드 (적 전용 인스턴스) — 플레이어가 지은 건물(벽·문·바닥 등)을 비용을 치르고 지나갈 수 있는 칸으로 본다.
@@ -453,10 +453,16 @@ public class TilePathfinder
     {
         if (!IsValidPosition(to))    return false;
         if (Mathf.Abs(heightDiff) > 2) return false;
-        if (heightDiff < 0 && RequireClearDropEntry && !HasClearDropEntry(from, to)) return false;
+        if (heightDiff < 0 && RequirePhysicalClearance && !HasClearDropEntry(from, to)) return false;
 
         if (heightDiff > 0)
         {
+            if (RequirePhysicalClearance && !IsLadder(from) && !IsLadder(to))
+            {
+                // 턱 아래에서는 옆 칸으로 들어가기 전에 현재 칸에서 턱 높이까지 올라야 한다.
+                for (int y = from.y + EMPLOYEE_HEIGHT; y <= to.y; y++)
+                    if (!IsSpaceClear(from.x, y, allowDestruction: false)) return false;
+            }
             for (int y = from.y + 1; y <= to.y; y++)
                 if (!IsSpaceClear(to.x, y + EMPLOYEE_HEIGHT - 1)) return false;
         }

@@ -99,10 +99,28 @@ public class CookingStation : MonoBehaviour, IPlanHost, IMaterialReceiver, IBuil
 
         if (Time.time < nextCheck) return;
         nextCheck = Time.time + CHECK_INTERVAL;
-        if (!HasJob && IsRunning && HasFuel) TryStartJob();
+        if (!IsRunning || !HasFuel) return;
+        if (HasMissingIngredients()) CancelJob();
+        if (!HasJob) TryStartJob();
     }
 
     #region 요리 시작
+
+    private bool HasMissingIngredients()
+    {
+        var inventory = InventoryManager.instance;
+        if (pending.Count == 0 || inventory == null || haulOrder == null ||
+            haulOrder.taskQueue.AssignedCount > 0)
+            return false;
+
+        // 예약은 재고를 잠글 뿐이다. 실물이 사라지면 작업만 취소해 계획에서 다시 고른다.
+        foreach (var entry in pending)
+        {
+            int outside = MaterialSourceRegistry.instance?.GetTotalAvailable(entry.Key) ?? 0;
+            if (inventory.GetItemCount(entry.Key) + outside < entry.Value) return true;
+        }
+        return false;
+    }
 
     private void TryStartJob()
     {

@@ -205,7 +205,7 @@ public class InventoryManager : DestroySingleton<InventoryManager>, ISaveModule,
         foreach (var kv in globalInventory)
         {
             if (kv.Key != null && kv.Key.isFood)
-                total += GetAvailableAmount(kv.Key);
+                total += Mathf.Max(0, GetAvailableAmount(kv.Key));
         }
         return total;
     }

@@ -48,7 +48,7 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
     private State    _state = State.Idle;
     private Employee _target;
     private float    _cooldownTimer;
-    private float    _aimTimer;   // 조준 진행 — 거리를 벗어나면 처음부터
+    private float    _aimTimer;   // 사격 조건이 끊기면 조준을 처음부터 다시 한다
 
     // ─────────────────────────────────────────
     #region 초기화
@@ -144,10 +144,17 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
             }
         }
 
-        // 길을 막은 건물 — 사거리 안이면 산을 뱉어 부순다
+        // 길을 막은 건물 — 사거리 안에서 표면이 보일 때 산을 뱉는다
         var wall = _nav.TargetBuilding;
         if (wall != null && EnemyNavigator.DistanceToBuilding(transform.position, wall) <= _attackRange)
         {
+            if (!HasBuildingFiringAngle(wall))
+            {
+                if (!_nav.Steer(_moveSpeed)) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+                _state = State.Positioning;
+                return;
+            }
+
             _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             if (_cooldownTimer <= 0f)
             {
@@ -167,9 +174,10 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
             return;
         }
 
-        // 다른 층이면 사거리 계산보다 길 따라가기가 먼저
-        if (Mathf.Abs(_target.transform.position.y - transform.position.y) > SAME_LEVEL_DY && _nav.Steer(_moveSpeed))
+        // 사격 각도가 나오지 않으면 이동을 시도하고, 경로도 없으면 제자리에서 기다린다.
+        if (!HasFiringAngle(_target))
         {
+            if (!_nav.Steer(_moveSpeed)) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             _state = State.Positioning;
             return;
         }
@@ -205,13 +213,14 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
     {
         if (_target == null || _target.IsIncapacitated)
         {
+            _aimTimer = 0f;
             _state = State.Idle;
             return;
         }
 
         float dist = HorizontalDist(_target);
 
-        if (dist < _minRange || dist > _attackRange)
+        if (dist < _minRange || dist > _attackRange || !HasFiringAngle(_target))
         {
             _aimTimer = 0f;
             _state = State.Positioning;
@@ -268,15 +277,13 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
         if (EmployeeManager.instance == null) return null;
         Employee best = null;
         float bestScore = float.MaxValue;
-        Vector2 eye = (Vector2)transform.position + Vector2.up;
         foreach (var e in EmployeeManager.instance.AllEmployees)
         {
             if (!CombatTargeting.IsTargetable(e)) continue;
             float d = HorizontalDist(e);
             if (d < _minRange || d > _attackRange) continue;
-            if (Mathf.Abs(e.transform.position.y - transform.position.y) > SAME_LEVEL_DY) continue;
             float score = CombatTargeting.EffectiveDistance(transform.position, e);
-            if (score >= bestScore || !EnemyNavigator.HasTileLineOfSight(eye, (Vector2)e.transform.position + Vector2.up)) continue;
+            if (score >= bestScore || !HasFiringAngle(e)) continue;
             best = e;
             bestScore = score;
         }
@@ -285,6 +292,27 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
 
     private float HorizontalDist(Employee emp)
         => Mathf.Abs(emp.transform.position.x - transform.position.x);
+
+    private bool HasFiringAngle(Employee employee)
+    {
+        Vector2 from = transform.position;
+        Vector2 to = employee.transform.position;
+        return Mathf.Abs(to.y - from.y) <= SAME_LEVEL_DY &&
+               EnemyNavigator.HasTileLineOfSight(from + Vector2.up, to + Vector2.up);
+    }
+
+    private bool HasBuildingFiringAngle(Building building)
+    {
+        Vector2 eye = (Vector2)transform.position + Vector2.up;
+        Vector2 position = building.transform.position;
+        Vector2 size = building.buildingData != null ? (Vector2)building.buildingData.size : Vector2.one;
+        // 가장 가까운 표면 바로 안쪽을 겨냥해, 목표 건물 칸에서 시야 검사를 끝낸다.
+        const float inset = 0.05f;
+        Vector2 target = new Vector2(
+            Mathf.Clamp(eye.x, position.x + inset, position.x + size.x - inset),
+            Mathf.Clamp(eye.y, position.y + inset, position.y + size.y - inset));
+        return EnemyNavigator.HasTileLineOfSight(eye, target);
+    }
 
     #endregion
 
