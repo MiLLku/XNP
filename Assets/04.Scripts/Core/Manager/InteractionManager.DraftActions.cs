@@ -172,6 +172,11 @@ public partial class InteractionManager
                     _ => Vector3Int.FloorToInt(task.GetPosition()) == cell
                 };
                 if (!matches || !task.CanBeAssignedTo(employee)) continue;
+                if (target is RescueOrder rescueTarget)
+                {
+                    AddRescueActions(actions, labels, employee, rescueTarget.patient);
+                    continue;
+                }
                 string label = target switch
                 {
                     MiningOrder => "채광",
@@ -190,8 +195,21 @@ public partial class InteractionManager
 
         if (rescuer != null)
             actions.Add(($"구조 중 · {rescuer.DisplayName}", null));
-        else if (patient != null && patient.IsDowned && !RescueOrder.FindBed(patient, out _, out _, out _))
-            actions.Add(("사용 가능한 침대 없음", null));
+    }
+
+    /// <summary>
+    /// 쓰러진 직원 소생 — '즉시 소생 진행'(그 자리 바닥, 3배 시간)과 '이송해 소생 진행'(침대로 옮겨서).
+    /// 누일 침대가 없으면 즉시 소생만 보인다.
+    /// </summary>
+    private void AddRescueActions(List<(string label, Action execute)> actions, HashSet<string> labels,
+        Employee employee, Employee patient)
+    {
+        var medical = FindAnyObjectByType<MedicalManager>();
+        if (medical == null || patient == null) return;
+        if (labels.Add("즉시 소생 진행"))
+            actions.Add(("즉시 소생 진행", () => medical.OrderRescue(patient, employee, floor: true)));
+        if (RescueOrder.FindBed(patient, out _, out _, out _) && labels.Add("이송해 소생 진행"))
+            actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
     }
 
     private void AddCacheActions(List<(string label, Action execute)> actions, Employee employee, ExplorationCache cache)
