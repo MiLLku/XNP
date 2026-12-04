@@ -186,12 +186,15 @@ public class EmployeeCombat : MonoBehaviour
         if (target == null) { ReturnToAnchorIfNeeded(); return; }
 
         float dist = Vector2.Distance(transform.position, target.transform.position);
+        // 사거리 안이어도 바닥·벽·천장이 가로막으면 닿지 않는다 (원거리·근접 공통 — 층을 넘어 때리지 않는다)
+        bool reach = dist <= range && HasClearLine(target);
 
         switch (stance)
         {
             case CombatStance.HoldPosition:
-                // 이동 없음 — 사거리 내일 때만 공격
-                if (dist <= range) TryAttack(target);
+                // 이동 없음 — 사거리 내·가로막히지 않았을 때만 공격. 막힌 대상은 놓고 보이는 적을 다시 찾는다
+                if (reach) TryAttack(target);
+                else if (dist <= range) target = null;
                 break;
 
             case CombatStance.Guard:
@@ -199,7 +202,7 @@ public class EmployeeCombat : MonoBehaviour
                 if (Vector2.Distance(anchor, target.transform.position) > leash)
                 { target = null; ReturnToAnchorIfNeeded(); return; }
 
-                if (dist <= range) { StopApproach(); TryAttack(target); }
+                if (reach) { StopApproach(); TryAttack(target); }
                 else Approach(target.transform.position);
                 break;
 
@@ -213,10 +216,10 @@ public class EmployeeCombat : MonoBehaviour
                     if (dir == 0f) dir = 1f;
                     Approach(target.transform.position + new Vector3(dir * prefer, 0f, 0f));
                 }
-                else if (dist <= range) StopApproach();
+                else if (reach) StopApproach();
                 else Approach(target.transform.position);
 
-                if (dist <= range) TryAttack(target);
+                if (reach) TryAttack(target);
                 break;
         }
     }
@@ -391,7 +394,10 @@ public class EmployeeCombat : MonoBehaviour
         {
             if (x == null || x.State == XenopsState.Subdued) continue;
             float d = Vector2.Distance(origin, x.transform.position);
-            if (d <= radius && d < bestDist) { best = x; bestDist = d; }
+            if (d > radius || d >= bestDist) continue;
+            // 점거는 움직이지 않으니 가로막힌 적(다른 층 등)은 고르지 않는다
+            if (stance == CombatStance.HoldPosition && !HasClearLine(x)) continue;
+            best = x; bestDist = d;
         }
         return best;
     }
@@ -453,6 +459,9 @@ public class EmployeeCombat : MonoBehaviour
         var weapon = Weapon;
         bool ranged = weapon != null && weapon.weaponClass == WeaponClass.Ranged;
 
+        // 근접: 바닥·벽 너머로는 닿지 않는다
+        if (!ranged && !HasClearLine(victim)) { target = null; return; }
+
         // 원거리: 발사 순간 즉시 판정 — 지형·닫힌 문에 막히면 빗나간다 (투사체 없음, 탄도선만)
         if (ranged && !FireRangedShot(victim, hitSuccess))
         {
@@ -487,6 +496,21 @@ public class EmployeeCombat : MonoBehaviour
         if (exp > 0) growth.GainCombatExperience(CurrentSkill, exp);
     }
 
+    /// <summary>몸 높이에서 대상 몸 가운데까지 지형·건설물(바닥·벽·천장·닫힌 문)이 가로막지 않는지</summary>
+    private bool HasClearLine(Xenops x)
+    {
+        if (x == null) return false;
+        return !RangedShot.IsBlocked(EyePoint(), AimPointOf(x), out _);
+    }
+
+    private Vector2 EyePoint() => transform.position + new Vector3(0f, 0.3f, 0f);
+
+    private static Vector2 AimPointOf(Xenops x)
+    {
+        var col = x.GetComponent<Collider2D>();
+        return col != null ? (Vector2)col.bounds.center : (Vector2)x.transform.position;
+    }
+
     /// <summary>
     /// 원거리 사격 — 탄도선을 그리고, 대상까지 사선이 열려 있으면 true.
     /// 빗나간 사격은 대상 옆으로 비껴 간 선을 그린다 (피해 없음).
@@ -494,9 +518,8 @@ public class EmployeeCombat : MonoBehaviour
     private bool FireRangedShot(Xenops victim, bool hitSuccess)
     {
         // 발밑 타일 칸이 아니라 몸 높이에서 쏜다
-        Vector2 origin = transform.position + new Vector3(0f, 0.3f, 0f);
-        var col = victim.GetComponent<Collider2D>();
-        Vector2 aim = col != null ? (Vector2)col.bounds.center : (Vector2)victim.transform.position;
+        Vector2 origin = EyePoint();
+        Vector2 aim = AimPointOf(victim);
         var color = new Color(1f, 0.92f, 0.6f, 0.9f);
 
         if (RangedShot.IsBlocked(origin, aim, out var blockPoint))

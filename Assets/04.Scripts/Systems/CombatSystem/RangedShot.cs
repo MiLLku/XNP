@@ -9,11 +9,13 @@ using UnityEngine;
 public static class RangedShot
 {
     public const float TRACER_SECONDS = 0.1f;
-    private const float SAMPLE_STEP = 0.2f;
 
     private static Material _tracerMaterial;
 
-    /// <summary>from→to 사이를 지형(이동 차단 칸)·닫힌 문이 막으면 처음 막힌 지점을 돌려준다</summary>
+    /// <summary>
+    /// from→to 사이를 지형(이동 차단 칸)·건설 바닥(돌·나무 바닥, 캣워크·다리)·닫힌 문이 막으면 처음 막힌 지점을 돌려준다.
+    /// 선이 지나는 칸을 빠짐없이 따라간다 (모서리만 스치는 칸도). 쏜 자리 칸은 막지 않는다.
+    /// </summary>
     public static bool IsBlocked(Vector2 from, Vector2 to, out Vector2 blockPoint)
     {
         blockPoint = to;
@@ -23,15 +25,23 @@ public static class RangedShot
         Vector2 d = to - from;
         float len = d.magnitude;
         if (len < 0.01f) return false;
-        Vector2 step = d / len;
-        var fromCell = Cell(from);
-        var toCell = Cell(to);
-        for (float t = SAMPLE_STEP; t < len; t += SAMPLE_STEP)
+
+        // 격자 순회 (Amanatides–Woo)
+        var cell = Cell(from);
+        var end = Cell(to);
+        int stepX = d.x > 0 ? 1 : -1, stepY = d.y > 0 ? 1 : -1;
+        float tDeltaX = Mathf.Abs(d.x) > 1e-6f ? Mathf.Abs(1f / d.x) : float.MaxValue;
+        float tDeltaY = Mathf.Abs(d.y) > 1e-6f ? Mathf.Abs(1f / d.y) : float.MaxValue;
+        float tMaxX = Mathf.Abs(d.x) > 1e-6f ? ((stepX > 0 ? cell.x + 1 - from.x : from.x - cell.x) * tDeltaX) : float.MaxValue;
+        float tMaxY = Mathf.Abs(d.y) > 1e-6f ? ((stepY > 0 ? cell.y + 1 - from.y : from.y - cell.y) * tDeltaY) : float.MaxValue;
+
+        for (int guard = 0; guard < 256 && cell != end; guard++)
         {
-            Vector2 p = from + step * t;
-            var c = Cell(p);
-            if (c == fromCell || c == toCell) continue; // 쏜 자리·노린 자리 칸은 막지 않는다
-            if (BlocksShot(map, c)) { blockPoint = p; return true; }
+            float t;
+            if (tMaxX < tMaxY) { t = tMaxX; cell.x += stepX; tMaxX += tDeltaX; }
+            else               { t = tMaxY; cell.y += stepY; tMaxY += tDeltaY; }
+            if (t > 1f) break;
+            if (BlocksShot(map, cell)) { blockPoint = from + d * t; return true; }
         }
         return false;
     }
@@ -42,6 +52,9 @@ public static class RangedShot
     {
         if (c.x < 0 || c.y < 0 || c.x >= GameMap.MAP_WIDTH || c.y >= GameMap.MAP_HEIGHT) return true;
         if (map.DoesTileBlockMovement(c.x, c.y)) return true;
+        // 캣워크·다리처럼 지나다닐 수 있게 지은 바닥도 총알은 막는다 (사다리는 통과)
+        var floor = FloorTile.GetFloorTileAt(c);
+        if (floor != null && !floor.IsPassable()) return true;
         var b = Building.GetBuildingAt(c);
         var door = b != null ? b.GetComponent<Door>() : null;
         return door != null && !door.IsPassable;
