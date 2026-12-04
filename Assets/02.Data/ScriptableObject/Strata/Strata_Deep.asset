@@ -35,6 +35,6 @@ MonoBehaviour:
   filamentSecondLayer: 1
   filamentFruitTile: 0
   filamentFruitChance: 0.06
-  baseErosion: 0
+  baseErosion: 35
   temperatureOffset: 0
   poolFluid: 2
