@@ -73,8 +73,8 @@ public class ErosionRecoveryConfig : ScriptableObject
     #region 방 침식 유입
 
     [Header("방 침식 유입 — 침식된 직원")]
-    [Tooltip("직원의 침식이 이 값 이상이면 자기가 있는 방의 침식을 올리는 발원지가 됩니다.")]
-    [Min(0f)] public float employeeEmitThreshold = 30f;
+    [Tooltip("직원의 침식이 이 값 이상이면 자기가 있는 방의 침식을 올리는 발원지가 됩니다. 0 = 침식이 조금이라도 있으면 (사용자 결정: 직원은 현재 침식 수치만큼 내뿜는다).")]
+    [Min(0f)] public float employeeEmitThreshold = 0f;
 
     [Tooltip("발원지가 된 직원 한 명이 방에 넣는 초당 침식량.\n방 침식은 그 직원의 침식 수치를 넘지 않습니다.")]
     [Min(0f)] public float employeeEmitPerSecond = 0.03f;

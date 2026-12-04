@@ -25,7 +25,7 @@ using UnityEngine;
 ///   이 플래그를 통해 "오라 밖에서 20초 경과" 회복 조건을 관리합니다.
 /// </summary>
 [RequireComponent(typeof(Employee))]
-public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, ITerrainErosionSource
+public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
 {
     #region 상수
 
@@ -182,15 +182,12 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
 
     private void OnEnable()
     {
-        // IsEmitting이 단계를 보고 판단하므로 항상 등록해 두어도 안전하다
-        EntityErosionField.instance?.RegisterSource(this);
         // IsActive가 침식 수치를 보고 판단하므로 방 침식 발원지로도 항상 등록해 둔다
         TerrainErosionManager.instance?.RegisterSource(this);
     }
 
     private void OnDisable()
     {
-        EntityErosionField.instance?.UnregisterSource(this);
         TerrainErosionManager.instance?.UnregisterSource(this);
     }
 
@@ -198,8 +195,9 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
 
     #region ITerrainErosionSource — 침식된 직원은 자기가 있는 방을 오염시킨다
 
-    // 침식이 employeeEmitThreshold 이상이면 발원지가 되어, TerrainErosionManager의 틱마다 방 침식을 올린다.
+    // 침식이 조금이라도 있으면 발원지가 되어 (사용자 결정: 현재 침식 수치만큼 내뿜는다), TerrainErosionManager의 틱마다 방 침식을 올린다.
     // 방 침식은 그 직원의 침식 수치를 넘지 않는다(포화) — 더 더러운 사람이 들어와야 더 오른다.
+    // 자기 자신은 그 방 침식(= 자기 침식 이하)에서 깎인 값만 받으므로 스스로 오르지 않는다(되먹임 없음).
     // 실외에서는 아무 일도 없다. 세척대로 직원 침식을 기준 아래로 낮추면 멈춘다.
 
     public Vector2Int TilePosition => new Vector2Int(
@@ -214,6 +212,7 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
         => isActiveAndEnabled
         && employee != null && employee.State != EmployeeState.Dead && !hasMutated
         && recoveryConfig != null && statsController != null
+        && statsController.ErosionLevel > 0f
         && statsController.ErosionLevel >= recoveryConfig.employeeEmitThreshold;
 
     public string SourceDisplayName => $"{(employee != null ? employee.DisplayName : "직원")} (침식됨)";
@@ -281,42 +280,7 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
         Debug.Log($"[ErosionController] {employee.DisplayName}: 침식 단계 변경 {prevStage} → {newStage} (침식: {erosion:F1})");
     }
 
-    #region 전파 오라 (IEntityErosionSource)
-
-    /// <summary>
-    /// 4단계 침식 직원은 <b>자기 주변 타일을 오염시킵니다</b>.
-    ///
-    /// 예전에는 주변 직원을 직접 찾아 침식을 꽂았지만, 지금은 제놉스 오라와 같은 방식으로
-    /// 타일 레이어에 깔아두기만 하고 그 위에 선 직원이 스스로 받습니다.
-    /// 오염이 사람이 아니라 <b>장소</b>에 생기므로 "저 통로는 지나가면 안 된다"가 성립합니다.
-    ///
-    /// 방 침식에는 기여하지 않습니다 — 개체가 떠나면 사라지는 오염입니다.
-    /// </summary>
-    public Vector2 EmitPosition => transform.position;
-
-    public float EmitRadius => cachedStageDef != null ? cachedStageDef.auraRange : 0f;
-
-    /// <summary>범위 안 동료에게 붙는 고정량. 벗어나면 돌아갑니다.</summary>
-    public float FixedErosionAmount => cachedStageDef != null ? cachedStageDef.auraErosionPerSecond : 0f;
-
-    public bool HorizontalOnly => false;
-
-    public bool Covers(Vector2 worldPosition)
-        => cachedStageDef != null
-        && Vector2.Distance(EmitPosition, worldPosition) <= cachedStageDef.auraRange;
-
-    public bool IsEmitting
-        => isActiveAndEnabled
-        && employee != null && employee.State != EmployeeState.Dead
-        && cachedStageDef != null && cachedStageDef.hasErosionAura
-        && cachedStageDef.auraErosionPerSecond > 0f
-        && cachedStageDef.auraRange > 0f;
-
-    public string ErosionSourceKey => ErosionSource.PropagationKey(employee != null ? employee.InstanceId : GetEntityId().GetHashCode());
-
-    public string ErosionSourceName => $"{(employee != null ? employee.DisplayName : "직원")} 전파침식";
-
-    #endregion
+    // 직원 자체 오라(4단계 전파 오라)는 없앴다 (사용자 결정) — 대신 직원은 현재 침식 수치만큼 내뿜는 방 침식 발원지다(아래 ITerrainErosionSource).
 
     /// <summary>
     /// 침식 회복을 처리합니다.
