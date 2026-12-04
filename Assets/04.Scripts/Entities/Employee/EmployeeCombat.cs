@@ -222,13 +222,16 @@ public class EmployeeCombat : MonoBehaviour
         }
     }
 
-    /// <summary>탐지 반경 — 점거는 자기 사거리, 경계/카이팅은 경계 반경(+특성 가감).</summary>
+    /// <summary>
+    /// 탐지 반경 — 점거는 자기 사거리, 경계/카이팅은 경계 반경(+특성 가감)과 무기 사거리 중 큰 값 (사용자 결정).
+    /// 경계 반경(6)만 쓰면 사거리 8로 쏘는 적 사수·그 곁에 선 호위병을 못 찾아, 석궁을 들고도 맞기만 했다.
+    /// </summary>
     private float GetDetectRadius()
     {
         if (stance == CombatStance.HoldPosition) return GetAttackRange();
 
         float baseRadius = Cfg != null ? Cfg.guardRadius : 6f;
-        return Mathf.Max(1f, baseRadius + GetTraitGuardBonus());
+        return Mathf.Max(1f, baseRadius + GetTraitGuardBonus(), GetAttackRange());
     }
 
     /// <summary>특성 경계 반경 가감 합산 (flat).</summary>
