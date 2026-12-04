@@ -37,7 +37,7 @@ MonoBehaviour:
   infiltrateInterval: 30
   hostileStats:
     moveSpeed: 2
-    maxHealth: 320
+    maxHealth: 240
     defense: 0.3
     attackSpeed: 0.6
     attackDamage: 18
