@@ -57,6 +57,9 @@ public class ErosionRecoveryConfig : ScriptableObject
     [Tooltip("실외 칸의 실효 침식 상한. 실효 침식 = 좌우 그라디언트 + 그 칸 지층 기본 침식(침식 동굴 30, 심부 35, 경계 70, 최하층 140)이고, 합이 이 값을 넘지 않습니다.")]
     [Min(0f)] public float maxEffectiveErosion = 250f;
 
+    [Tooltip("방 침식 상한. 0이면 씬의 TerrainErosionManager 값(200)을 쓴다. 깊은 곳을 3단계 방어구로도 위험하게 두려고 300 (사용자 결정).")]
+    [Min(0f)] public float roomErosionCap = 300f;
+
     [Header("환경 노출 (방 침식 + 타일 침식)")]
     [Tooltip("유효 침식 1당 초당 받는 침식량. 예: 0.01이면 침식 50인 방에서 초당 0.5씩 오릅니다.")]
     [Min(0f)] public float exposurePerErosionPoint = 0.01f;

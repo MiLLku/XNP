@@ -60,7 +60,9 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
     public int SourceCount => sources.Count;
 
     /// <summary>방 침식 상한</summary>
-    public float RoomErosionMax => roomErosionMax;
+    /// <summary>방 침식 상한 — 설정 에셋(ErosionRecoveryConfig.roomErosionCap)이 있으면 그 값, 없으면 씬 값</summary>
+    public float RoomErosionMax => ErosionManager.instance != null && ErosionManager.instance.RecoveryConfig != null && ErosionManager.instance.RecoveryConfig.roomErosionCap > 0f
+        ? ErosionManager.instance.RecoveryConfig.roomErosionCap : roomErosionMax;
 
     /// <summary>
     /// 지금의 실외 침식 = 기본값 + 이벤트 모디파이어 합.
@@ -369,7 +371,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (!unbounded && room.Erosion >= source.SaturationLevel) continue;
 
             float added = source.ErosionPerSecond * deltaTime;
-            float cap = unbounded ? roomErosionMax : Mathf.Min(source.SaturationLevel, roomErosionMax);
+            float cap = unbounded ? RoomErosionMax : Mathf.Min(source.SaturationLevel, RoomErosionMax);
 
             room.Erosion = Mathf.Min(cap, room.Erosion + added);
         }
@@ -383,7 +385,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             bool unbounded = room.TerrainErosionSaturation <= 0f;
             if (!unbounded && room.Erosion >= room.TerrainErosionSaturation) continue;
 
-            float cap = unbounded ? roomErosionMax : Mathf.Min(room.TerrainErosionSaturation, roomErosionMax);
+            float cap = unbounded ? RoomErosionMax : Mathf.Min(room.TerrainErosionSaturation, RoomErosionMax);
             room.Erosion = Mathf.Min(cap, room.Erosion + room.TerrainErosionRate * deltaTime);
         }
 
@@ -398,7 +400,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
                 if (room.ErosionLeak <= 0f) continue;
 
                 float pull = 1f - Mathf.Exp(-room.ErosionLeak * seepRate * deltaTime);
-                room.Erosion = Mathf.Clamp(room.Erosion + (GetAmbientErosionFor(room) - room.Erosion) * pull, 0f, roomErosionMax);
+                room.Erosion = Mathf.Clamp(room.Erosion + (GetAmbientErosionFor(room) - room.Erosion) * pull, 0f, RoomErosionMax);
             }
         }
 
@@ -525,7 +527,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         }
 
         if (target != null)
-            target.Erosion = Mathf.Min(roomErosionMax, target.Erosion + amount / target.CellCount);
+            target.Erosion = Mathf.Min(RoomErosionMax, target.Erosion + amount / target.CellCount);
     }
 
     /// <inheritdoc cref="GetRoomErosionAt(int,int)"/>
