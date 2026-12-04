@@ -13,8 +13,8 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewErosionShooter", menuName = "StampSystem/ErosionShooter Data")]
 public class ErosionShooterData : XenopsData
 {
-    [Header("투사체 설정")]
-    [Tooltip("투사체 프리팹 (필수). ErosionProjectile 컴포넌트가 부착되어 있어야 합니다.")]
+    [Header("투사체 설정 — 프리팹은 사용 안 함: 즉시 판정(RangedShot). 속도×수명 = 사선 최대 길이")]
+    [Tooltip("투사체 프리팹 (사용 안 함 — 남겨 둠)")]
     public GameObject projectilePrefab;
 
     [Tooltip("투사체 이동 속도 (units/초)")]

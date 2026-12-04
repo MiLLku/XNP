@@ -59,7 +59,7 @@ public class CombatConfig : ScriptableObject
     public float kitingPreferredDistance = 5f;
 
     
-    [Header("원거리 (아군 투사체)")]
+    [Header("원거리 (아군 투사체) — 사용 안 함: 원거리는 즉시 판정(RangedShot)")]
     [Tooltip("아군 투사체 프리팹 (AllyProjectile 컴포넌트 필수). 미설정 시 원거리 무기도 즉시 타격으로 폴백")]
     public GameObject allyProjectilePrefab;
 
