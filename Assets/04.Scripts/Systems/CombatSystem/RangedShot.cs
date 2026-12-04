@@ -75,7 +75,7 @@ public static class RangedShot
         line.startColor = color;
         line.endColor = new Color(color.r, color.g, color.b, color.a * 0.4f);
         line.startWidth = line.endWidth = 0.05f;
-        Object.Destroy(go, TRACER_SECONDS);
+        UnityEngine.Object.Destroy(go, TRACER_SECONDS);
     }
 
     // ─────────────────────────────────────────────
