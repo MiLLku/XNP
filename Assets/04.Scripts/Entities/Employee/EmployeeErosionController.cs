@@ -560,7 +560,7 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
 
     /// <summary>
     /// 이 직원이 견딜 수 있는 침식 — 착용 장비 합 + 특성·스킬 보너스.
-    /// 칸 침식이 이 값 이하면 전부 막고, 넘으면 그 칸 침식을 전부 받습니다(문턱).
+    /// 방·환경 침식은 이 값을 넘은 만큼만 받고, 적 오라는 범위 안 오라의 합이 이 값을 넘으면 전부 받습니다.
     /// 침식 필터의 안전/위험 표시도 이 값을 씁니다.
     /// </summary>
     public float ErosionTolerance =>
@@ -703,13 +703,15 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
             ? TerrainErosionManager.instance.GetRoomErosionAt(cell)
             : 0f;
 
-        // 문턱 — 견딜 수 있는 침식 이하면 전부 막고, 넘으면 그 칸 침식을 전부 받는다
-        if (ambient <= 0f || ambient <= ErosionTolerance) return;
+        // 방·환경 침식은 견딜 수 있는 침식을 넘은 만큼만 받는다 (사용자 결정 — 적 오라의 '넘으면 전부'와 다르다)
+        // 예: 견딜 수 있는 침식 85, 칸 침식 100 → 이 직원에게는 15짜리 칸이다
+        float effective = EffectiveAmbient(ambient);
+        if (effective <= 0f) return;
 
-        float room = ambient - statsController.ErosionLevel; // 천장까지 남은 양
+        float room = effective - statsController.ErosionLevel; // 천장(깎인 칸 침식)까지 남은 양
         if (room <= 0f) return;
 
-        float perSecond = ambient * recoveryConfig.exposurePerErosionPoint;
+        float perSecond = effective * recoveryConfig.exposurePerErosionPoint;
 
         MarkAuraExposure();
         AddErosionClamped(perSecond * elapsed, ErosionSource.NATURAL, "환경 침식", room);
@@ -718,6 +720,9 @@ public class EmployeeErosionController : MonoBehaviour, IEntityErosionSource, IT
     #endregion
 
     #region 내부 유틸
+
+    /// <summary>이 직원에게 실제로 작용하는 방·환경 침식 = max(0, 칸 침식 − 견딜 수 있는 침식)</summary>
+    public float EffectiveAmbient(float ambient) => Mathf.Max(0f, ambient - ErosionTolerance);
 
     private void RefreshStageCache(ErosionStage stage)
     {

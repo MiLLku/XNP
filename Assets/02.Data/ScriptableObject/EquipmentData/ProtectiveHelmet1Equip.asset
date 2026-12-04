@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ProtectiveHelmet1Equip
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemData: {fileID: 11400000, guid: dff90b1aaecc44299f11e48b7aac53c9, type: 2}
-  description: "헬멧 칸 침식 방호 장비. 견딜 수 있는 침식 15. 다른 장비의 값과 합산되며, 칸 침식이 합산을 넘으면 그 칸 침식을 전부 받는다."
+  description: "헬멧 칸 침식 방호 장비. 견딜 수 있는 침식 15. 다른 장비의 값과 합산되며, 방·환경 침식은 합산을 넘은 만큼만 받고, 적 오라는 합이 이 값을 넘으면 전부 받는다."
   slot: 1
   weaponClass: 0
   baseDamage: 0

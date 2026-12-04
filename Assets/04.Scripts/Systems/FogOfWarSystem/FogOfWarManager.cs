@@ -75,7 +75,7 @@ public class FogOfWarManager : DestroySingleton<FogOfWarManager>, ISaveModule
     private int _erosionFilterLevel = 1;
 
     private const int FogSortingOrder = 20; // 지형·개체·하이라이트 위, 방/구역 오버레이 아래
-    private const float ErosionScale = 100f; // 셰이더와 같아야 한다
+    private const float ErosionScale = 300f; // 셰이더와 같아야 한다 — 방 침식 상한(300)까지 담는다
 
     /// <summary>침식 필터 단계 수 (0 끔 / 1 안개 / 2 수치)</summary>
     public const int ErosionFilterLevels = 3;

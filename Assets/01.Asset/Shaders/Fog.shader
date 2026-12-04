@@ -147,7 +147,7 @@ Shader "XNP/Fog"
                 float dark = lerp(1, _DimAlpha * (1 - data.g), data.r);
 
                 // 침식 안개: 기준 이상에서만, 수치가 높을수록 짙게
-                float erosion = data.b * 100;
+                float erosion = data.b * 300; // FogOfWarManager.ErosionScale과 같아야 한다
                 float t = saturate((erosion - _ErosionMin) / max(_ErosionMax - _ErosionMin, 1e-3));
                 float fogAlpha = lerp(_ErosionAlphaMin, _ErosionAlphaMax, t)
                                * saturate((erosion - _ErosionMin) * 0.5 + 0.5) // 기준 근처 ±1에서 부드럽게 나타남
@@ -167,12 +167,13 @@ Shader "XNP/Fog"
                 float3 premul = fogColor * fogAlpha;
                 float alpha = fogAlpha;
 
-                // 선택한 직원 기준 안전/위험 — 칸 침식이 견딜 수 있는 침식 이하면 안전색, 넘으면 위험색.
+                // 선택한 직원 기준 안전/위험 — 칸 침식이 견딜 수 있는 침식 이하면 안전색, 넘을수록 위험색이 짙어진다
+                // (방 침식은 넘은 만큼만 받으므로 조금 넘는 칸은 옅게, 25 이상 넘으면 완전한 위험색)
                 // 공기가 통하는 탐색된 칸(data.b > 0)에만 칠한다
                 if (_ToleranceOn > 0.5 && _ErosionVisible > 0.5)
                 {
                     float open = saturate(data.b * 255 - 0.5);
-                    float danger = saturate(erosion - _Tolerance); // 견딜 수 있는 값까지는 0, 1 넘으면 위험
+                    float danger = saturate((erosion - _Tolerance) / 25.0); // 받는 양(넘은 만큼)에 비례
                     float4 tint = lerp(_SafeColor, _DangerColor, danger);
                     float ta = tint.a * open;
                     premul = tint.rgb * ta + premul * (1 - ta);
