@@ -846,6 +846,18 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             return;
         }
 
+        // 우선순위가 앞선 작업물에 집을 일이 생겼으면 이 작업물을 이어 하지 않고 놓는다 — 다음 판단에서 가장 앞선 일을 집는다.
+        // (수리 작업물의 건물을 하나씩 계속 고치는 동안, 치료를 앞에 둔 직원이 쓰러진 동료를 소생하러 가지 않아 셋이 죽었다)
+        if (!order.IsForcedOnly && worker.Draft?.ForcedWorkType == null &&
+            HasCandidateWork(worker, worker.GetWorkPriority(order.workType)))
+        {
+            order.UnassignWorker(worker);
+            employeeToOrderMap.Remove(worker);
+            employeeToTaskMap.Remove(worker);
+            worker.SetState(EmployeeState.Idle);
+            return;
+        }
+
         // 같은 작업물에서 다음 작업 할당 (큐에서)
         if (showDebugInfo)
         {
