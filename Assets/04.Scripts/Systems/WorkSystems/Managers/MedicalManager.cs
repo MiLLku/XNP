@@ -73,6 +73,51 @@ public class MedicalManager : MonoBehaviour
         map[patient] = order;
     }
 
+    /// <summary>이 환자의 소생 대상 (없으면 null)</summary>
+    internal static RescueOrder FindRescue(Employee patient)
+    {
+        var mm = FindAnyObjectByType<MedicalManager>();
+        if (mm == null || patient == null || !mm.rescueOrders.TryGetValue(patient, out var order) || order == null) return null;
+        foreach (var t in order.targets) if (t is RescueOrder r && r.patient == patient) return r;
+        return null;
+    }
+
+    /// <summary>
+    /// 플레이어가 고른 소생 방식으로 직접 시킨다 — floor면 그 자리 바닥(즉시 소생), 아니면 침대로 옮겨서.
+    /// 소집 직원이면 강제 작업으로, 아니면 일반 배정으로.
+    /// </summary>
+    internal bool OrderRescue(Employee patient, Employee rescuer, bool floor)
+    {
+        var wsm = WorkSystemManager.instance;
+        if (wsm == null || patient == null || rescuer == null || !patient.IsDowned) return false;
+        Ensure(rescueOrders, patient, wsm, () => new RescueOrder(patient), "소생");
+        var order = rescueOrders[patient];
+        var rescue = FindRescue(patient);
+        if (rescue == null) return false;
+        rescue.ForceFloor = floor;
+        if (rescuer.IsDrafted)
+        {
+            foreach (var task in order.taskQueue.PendingTasks)
+                if (ReferenceEquals(task.target, rescue)) return wsm.TryAssignForcedWork(rescuer, order, task);
+            return false;
+        }
+        return wsm.AssignEmployeeToOrder(rescuer, order);
+    }
+
+    /// <summary>불러온 뒤 바닥 소생을 이어 한다 — 진행량은 그대로, 하던 직원이 다시 맡는다(없거나 못 하면 다른 직원이 이어 받음)</summary>
+    internal void ResumeFloorRescue(Employee patient, Employee rescuer, float progress)
+    {
+        var wsm = WorkSystemManager.instance;
+        if (wsm == null || patient == null || !patient.IsDowned) return;
+        Ensure(rescueOrders, patient, wsm, () => new RescueOrder(patient), "소생");
+        var rescue = FindRescue(patient);
+        if (rescue == null) return;
+        rescue.ForceFloor = true;
+        rescue.FloorProgress = progress;
+        if (rescuer == null || rescuer == patient || rescuer.IsIncapacitated || !rescuer.CanPerformWork(WorkType.Treatment)) return;
+        OrderRescue(patient, rescuer, floor: true);
+    }
+
     internal void ResumeRescue(Employee patient, Employee carrier)
     {
         var wsm = WorkSystemManager.instance;

@@ -268,6 +268,7 @@ public class Employee : MonoBehaviour
         growth.Initialize();
         growth.ApplyInitialCombatLevels(data.initialMeleeLevel, data.initialRangedLevel);
         growth.ApplyInitialWorkLevels(data.initialWorkLevels);
+        work.PlaceDefaultRest(); // 치료 숙련을 알아야 휴식 자리를 정한다
         erosionController.Initialize(
             ErosionManager.instance?.StageConfig,
             ErosionManager.instance?.RecoveryConfig);
@@ -637,6 +638,14 @@ public class Employee : MonoBehaviour
             downedCarrierId = dn != null && dn.IsDowned && dn.Carrier != null ? dn.Carrier.InstanceId : 0
         };
 
+        // 바닥 소생 중이었으면 소생하던 직원과 진행량 (불러온 뒤 MedicalManager가 이어 준다)
+        var floorRescue = dn != null && dn.IsDowned ? MedicalManager.FindRescue(this) : null;
+        if (floorRescue != null && (floorRescue.FloorRescuer != null || floorRescue.FloorProgress > 0f))
+        {
+            saveData.floorRescuerId = floorRescue.FloorRescuer != null ? floorRescue.FloorRescuer.InstanceId : 0;
+            saveData.floorRescueProgress = floorRescue.FloorProgress;
+        }
+
         // 각 서브 컴포넌트 데이터 수집
         statsController?.PopulateSaveData(saveData);
         work?.PopulateSaveData(saveData);
@@ -688,6 +697,9 @@ public class Employee : MonoBehaviour
         statsController?.RestoreFromSaveData(data);
         work?.RestoreFromSaveData(data);
         growth?.RestoreFromSaveData(data);
+        // 휴식 칸이 없던 옛 저장 — 숙련이 복원된 뒤 새 직원과 같은 규칙으로 자리를 잡는다
+        if (data.workPriorities == null || !data.workPriorities.Exists(w => w.workType == (int)WorkType.Resting))
+            work?.PlaceDefaultRest();
         mental?.RestoreFromSaveData(data);
         equipment?.RestoreFromSaveData(data);
         erosionController?.RestoreFromSaveData(data);

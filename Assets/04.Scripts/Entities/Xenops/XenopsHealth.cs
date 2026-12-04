@@ -133,6 +133,7 @@ public class XenopsHealth : MonoBehaviour
         // 드랍 처리
         TryDrop();
         TryDropRaidTrophy();
+        TryDropErosionCrystal();
         HusbandryManager.instance?.OnXenopsDied(_xenops); // 불길한 알·침식된 인간 시체
         XenopsCodexManager.instance?.OnKilled(_xenops != null ? _xenops.Data : null); // 도감 연구도
 
@@ -155,6 +156,30 @@ public class XenopsHealth : MonoBehaviour
             if (item != null)
                 InventoryManager.instance.AddItem(item, stats.subdueDropAmount);
         }
+    }
+
+    /// <summary>위협 단계마다 오르는 침식 결정체 드랍 확률</summary>
+    private const float CRYSTAL_CHANCE_PER_STAGE = 0.05f;
+    /// <summary>침식 결정체 아이템 ID (GameDatabase)</summary>
+    private const int EROSION_CRYSTAL_ITEM_ID = 105;
+
+    /// <summary>
+    /// 확률로 침식 결정체 1개를 바닥에 떨굽니다 — 직원이 창고로 운반.
+    /// 방어구 재료가 거점 구조물(14일 이후)·사육에서만 나와 초반엔 방어구를 못 만들던 문제 (사용자 결정: 물량 적 드랍).
+    /// </summary>
+    private void TryDropErosionCrystal()
+    {
+        if (_xenops?.Data == null) return;
+        float chance = _xenops.Data.hostileStats.erosionCrystalDropChance;
+        if (chance <= 0f) return;
+        int stage = RunStatsManager.instance != null ? RunStatsManager.instance.ThreatStage : 0;
+        chance = Mathf.Clamp01(chance + CRYSTAL_CHANCE_PER_STAGE * stage);
+        if (Random.value >= chance) return;
+
+        var crystal = GameDatabase.Instance != null ? GameDatabase.Instance.GetItemData(EROSION_CRYSTAL_ITEM_ID) : null;
+        if (crystal == null) return;
+        ItemRefundHelper.SpawnRefunds(new System.Collections.Generic.Dictionary<ItemData, int> { { crystal, 1 } },
+            transform.position, Vector2Int.one);
     }
 
     /// <summary>습격으로 온 적이면 확률로 전리품(레벨업 재료)을 바닥에 떨굽니다 — 직원이 창고로 운반.</summary>

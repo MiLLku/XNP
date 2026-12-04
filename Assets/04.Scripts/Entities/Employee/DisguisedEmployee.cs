@@ -88,6 +88,10 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
         esd.activeMentalEvents = new List<MentalEventSaveData>();
         esd.activeAbnormalBehavior = 0;
         esd.isDrafted = false;
+        // 원본이 다쳐 있어도 복제체는 멀쩡한 몸으로 — 체력을 그대로 베끼면 첫 프레임에 "피해를 입었다"로 보고 곧바로 정체를 드러냈다
+        esd.currentHealth = esd.maxHealth;
+        esd.downedTimeLeft = 0f;
+        esd.downedCarrierId = 0;
 
         var body = EmployeeManager.instance.InstantiateFromSave(esd);
         if (body == null) return null;
@@ -155,7 +159,7 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
 
         // 피해를 입으면 정체를 드러낸다
         var stats = _emp.Stats;
-        if (stats.health < stats.maxHealth - 0.01f) { Reveal(); return; }
+        if (stats.health < stats.maxHealth - 0.01f) { Reveal(); return; } // 알림은 Reveal이 (습격 개시 또는 경고)
 
         // 작업 속도 = 원본 속도 × SPEED_SCALE (원본이 없으면 복제체 자신의 속도 × SPEED_SCALE)
         var work = GetComponent<EmployeeWork>();
@@ -210,11 +214,7 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
     }
 
     /// <summary>플레이어가 위장체를 소집하려 했다 — 경고 후 정체를 드러낸다</summary>
-    public void ExposeByDraft()
-    {
-        PushLetter("경고", "직원으로 위장한 침식체가 정체를 드러냈습니다!", true);
-        Reveal();
-    }
+    public void ExposeByDraft() => Reveal();
 
     /// <summary>
     /// 본모습으로 — 그 자리에 침식체를 세우고 복제체는 없앤다(맡던 작업은 풀린다).
@@ -236,6 +236,11 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
             var raid = RaidManager.instance;
             x.ApplyThreatScaling(raid != null ? raid.StageMultiplierFor(RunStatsManager.instance.ThreatStage) : 1f, true);
         }
+
+        // 드러난 위장체는 습격이다 (사용자 결정) — 침공 알림·전투 상태, 처치하면 격퇴.
+        // 다른 습격이 진행 중이면 그 습격에 합쳐지므로 여기서 경고만 띄운다.
+        bool raidOpened = x != null && RaidManager.instance != null && RaidManager.instance.BeginRevealedDisguiseRaid(x, pos);
+        if (!raidOpened) PushLetter("경고", "직원으로 위장한 침식체가 정체를 드러냈습니다!", true);
         Debug.Log($"[Disguise] 정체 공개 @ {pos}");
         Destroy(gameObject);
     }

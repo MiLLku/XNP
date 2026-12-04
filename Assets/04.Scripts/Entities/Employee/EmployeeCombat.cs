@@ -42,7 +42,6 @@ public class EmployeeCombat : MonoBehaviour
     /// <summary>접근 경로를 못 찾았을 때 다시 시도할 시각 — 닿지 않는 적에게 매 프레임 경로를 구하며 경고를 쏟던 것을 막는다</summary>
     private float approachRetryAt;
     private const float APPROACH_RETRY_DELAY = 2f;
-    private bool projectilePoolReady;
 
     // 사격 조준 — 매 사격 전에 aimTime 동안 멈춰 서서 조준한다
     private Xenops aimTarget;
@@ -187,12 +186,15 @@ public class EmployeeCombat : MonoBehaviour
         if (target == null) { ReturnToAnchorIfNeeded(); return; }
 
         float dist = Vector2.Distance(transform.position, target.transform.position);
+        // 사거리 안이어도 바닥·벽·천장이 가로막으면 닿지 않는다 (원거리·근접 공통 — 층을 넘어 때리지 않는다)
+        bool reach = dist <= range && HasClearLine(target);
 
         switch (stance)
         {
             case CombatStance.HoldPosition:
-                // 이동 없음 — 사거리 내일 때만 공격
-                if (dist <= range) TryAttack(target);
+                // 이동 없음 — 사거리 내·가로막히지 않았을 때만 공격. 막힌 대상은 놓고 보이는 적을 다시 찾는다
+                if (reach) TryAttack(target);
+                else if (dist <= range) target = null;
                 break;
 
             case CombatStance.Guard:
@@ -200,7 +202,7 @@ public class EmployeeCombat : MonoBehaviour
                 if (Vector2.Distance(anchor, target.transform.position) > leash)
                 { target = null; ReturnToAnchorIfNeeded(); return; }
 
-                if (dist <= range) { StopApproach(); TryAttack(target); }
+                if (reach) { StopApproach(); TryAttack(target); }
                 else Approach(target.transform.position);
                 break;
 
@@ -214,21 +216,24 @@ public class EmployeeCombat : MonoBehaviour
                     if (dir == 0f) dir = 1f;
                     Approach(target.transform.position + new Vector3(dir * prefer, 0f, 0f));
                 }
-                else if (dist <= range) StopApproach();
+                else if (reach) StopApproach();
                 else Approach(target.transform.position);
 
-                if (dist <= range) TryAttack(target);
+                if (reach) TryAttack(target);
                 break;
         }
     }
 
-    /// <summary>탐지 반경 — 점거는 자기 사거리, 경계/카이팅은 경계 반경(+특성 가감).</summary>
+    /// <summary>
+    /// 탐지 반경 — 점거는 자기 사거리, 경계/카이팅은 경계 반경(+특성 가감)과 무기 사거리 중 큰 값 (사용자 결정).
+    /// 경계 반경(6)만 쓰면 사거리 8로 쏘는 적 사수·그 곁에 선 호위병을 못 찾아, 석궁을 들고도 맞기만 했다.
+    /// </summary>
     private float GetDetectRadius()
     {
         if (stance == CombatStance.HoldPosition) return GetAttackRange();
 
         float baseRadius = Cfg != null ? Cfg.guardRadius : 6f;
-        return Mathf.Max(1f, baseRadius + GetTraitGuardBonus());
+        return Mathf.Max(1f, baseRadius + GetTraitGuardBonus(), GetAttackRange());
     }
 
     /// <summary>특성 경계 반경 가감 합산 (flat).</summary>
@@ -389,7 +394,10 @@ public class EmployeeCombat : MonoBehaviour
         {
             if (x == null || x.State == XenopsState.Subdued) continue;
             float d = Vector2.Distance(origin, x.transform.position);
-            if (d <= radius && d < bestDist) { best = x; bestDist = d; }
+            if (d > radius || d >= bestDist) continue;
+            // 점거는 움직이지 않으니 가로막힌 적(다른 층 등)은 고르지 않는다
+            if (stance == CombatStance.HoldPosition && !HasClearLine(x)) continue;
+            best = x; bestDist = d;
         }
         return best;
     }
@@ -451,13 +459,16 @@ public class EmployeeCombat : MonoBehaviour
         var weapon = Weapon;
         bool ranged = weapon != null && weapon.weaponClass == WeaponClass.Ranged;
 
-        if (ranged && TryFireProjectile(victim, damage, hitSuccess))
+        // 근접: 바닥·벽 너머로는 닿지 않는다
+        if (!ranged && !HasClearLine(victim)) { target = null; return; }
+
+        // 원거리: 발사 순간 즉시 판정 — 지형·닫힌 문에 막히면 빗나간다 (투사체 없음, 탄도선만)
+        if (ranged && !FireRangedShot(victim, hitSuccess))
         {
-            equipment?.NotifyAttackPerformed();           // 무기 내구도는 발사 시점에 소모
-            return;                                       // 피해·OnHit 능력은 투사체 명중 시
+            if (hitSuccess) Debug.Log($"[Combat] {employee.DisplayName}: 사선이 막혀 빗나감");
+            hitSuccess = false;
         }
 
-        // 근접 (원거리인데 투사체 프리팹 미설정이면 즉시 타격 폴백)
         equipment?.NotifyAttackPerformed();               // 무기 내구도 소모
 
         if (!hitSuccess)
@@ -485,49 +496,46 @@ public class EmployeeCombat : MonoBehaviour
         if (exp > 0) growth.GainCombatExperience(CurrentSkill, exp);
     }
 
-    /// <summary>
-    /// 아군 투사체를 발사합니다. 프리팹/풀 미비 시 false (근접 폴백).
-    /// 빗나간 공격도 투사체는 정상적으로 날아가 충돌 시 사라지되 피해를 주지 않습니다.
-    /// </summary>
-    private bool TryFireProjectile(Xenops victim, float damage, bool hitSuccess)
+    /// <summary>몸 높이에서 대상 몸 가운데까지 지형·건설물(바닥·벽·천장·닫힌 문)이 가로막지 않는지</summary>
+    private bool HasClearLine(Xenops x)
     {
-        var cfg = Cfg;
-        var prefab = cfg != null ? cfg.allyProjectilePrefab : null;
-        if (prefab == null || PoolManager.instance == null) return false;
+        if (x == null) return false;
+        return !RangedShot.IsBlocked(EyePoint(), AimPointOf(x), out _);
+    }
 
-        if (!projectilePoolReady)
+    private Vector2 EyePoint() => transform.position + new Vector3(0f, 0.3f, 0f);
+
+    private static Vector2 AimPointOf(Xenops x)
+    {
+        var col = x.GetComponent<Collider2D>();
+        return col != null ? (Vector2)col.bounds.center : (Vector2)x.transform.position;
+    }
+
+    /// <summary>
+    /// 원거리 사격 — 탄도선을 그리고, 대상까지 사선이 열려 있으면 true.
+    /// 빗나간 사격은 대상 옆으로 비껴 간 선을 그린다 (피해 없음).
+    /// </summary>
+    private bool FireRangedShot(Xenops victim, bool hitSuccess)
+    {
+        // 발밑 타일 칸이 아니라 몸 높이에서 쏜다
+        Vector2 origin = EyePoint();
+        Vector2 aim = AimPointOf(victim);
+        var color = new Color(1f, 0.92f, 0.6f, 0.9f);
+
+        if (RangedShot.IsBlocked(origin, aim, out var blockPoint))
         {
-            PoolManager.instance.RegisterPool(prefab, prewarm: 8, maxSize: 64);
-            projectilePoolReady = true;
+            RangedShot.DrawTracer(origin, blockPoint, color);
+            return false;
         }
-
-        // 발밑 타일 콜라이더에 즉시 명중하지 않게 살짝 위에서 발사
-        Vector3 origin = transform.position + new Vector3(0f, 0.3f, 0f);
-        Vector2 dir = victim.transform.position - origin;
-
-        // 빗나간 사격은 대상 옆으로 비껴 날아가 그대로 지나친다 (적을 통과, 지형에 막힘)
         if (!hitSuccess)
         {
-            float spread = cfg.missSpreadDegrees * (Random.value < 0.5f ? -1f : 1f) * Random.Range(0.6f, 1f);
-            dir = Quaternion.Euler(0f, 0f, spread) * dir;
+            Vector2 dir = RangedShot.MissDirection(aim - origin);
+            Vector2 end = origin + dir.normalized * (Vector2.Distance(origin, aim) + 1.5f);
+            if (RangedShot.IsBlocked(origin, end, out var missBlock)) end = missBlock;
+            RangedShot.DrawTracer(origin, end, color);
+            return true;
         }
-
-        var proj = PoolManager.instance.Spawn<AllyProjectile>(prefab, origin);
-        if (proj == null) return false;
-
-        proj.Init(dir, cfg.allyProjectileSpeed, damage, GetPenetration(), cfg.allyProjectileLifetime, !hitSuccess,
-            hit =>
-            {
-                if (this == null) return;                 // 발사자 사망/파괴 후 명중
-                if (!hitSuccess) return;                  // 빗나간 사격은 OnHit 능력도 발동하지 않는다
-
-                equipment?.TriggerAbilities(AbilityTriggerType.OnHit);
-                if (hit == target)
-                {
-                    var h = hit != null ? hit.GetComponent<XenopsHealth>() : null;
-                    if (h == null || h.IsDead) target = null;
-                }
-            });
+        RangedShot.DrawTracer(origin, aim, color);
         return true;
     }
 

@@ -24,7 +24,7 @@ public enum WorkType
     Demolish,
     /// <summary>세척 (방에 고인 침식 제거)</summary>
     Cleaning,
-    /// <summary>휴식</summary>
+    /// <summary>휴식 — 수면·오락 등 일이 아닌 모든 것. 작업물은 없고 우선순위 줄에서 '여기까지는 쉬기 전에 한다'는 경계로만 쓴다</summary>
     Resting,
     /// <summary>식사</summary>
     Eating,
@@ -55,6 +55,10 @@ public static class WorkTypeDefaults
     public static readonly WorkType[] BaseOrder =
     {
         WorkType.Recuperation,   // 맨 앞: 기본값에선 요양이 가장 먼저
+        // 휴식(수면·오락 등 일 아닌 것) — 휴식 시간대에 이보다 앞에 둔 작업은 쉬기 전에 먼저 한다.
+        // 기본은 치료 바로 위(밤엔 자고 소생하지 않음). 치료에 능한 직원은 치료 바로 아래로 간다
+        // (EmployeeWork.PlaceDefaultRest). 끌 수는 없다 — 항상 줄에 남는다.
+        WorkType.Resting,
         WorkType.Treatment,      // 쓰러진 동료는 2시간 안에 소생시켜야 한다
         WorkType.Building,
         // 식량 — 끊기면 판이 끝난다

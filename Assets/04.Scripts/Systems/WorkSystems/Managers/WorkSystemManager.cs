@@ -432,6 +432,18 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return TryAssignGlobal(employee, enabledTypes);
     }
 
+    /// <summary>
+    /// 우선순위가 priorityBelow보다 앞인 작업 중 이 직원이 집을 만한 작업물이 있는지 — 할당은 하지 않는다.
+    /// 자는 직원을 깨울지 정할 때 쓴다 (깨우고 나서 할 일이 없으면 헛걸음이라).
+    /// </summary>
+    public bool HasCandidateWork(Employee employee, int priorityBelow)
+    {
+        if (employee == null || SaveManager.instance?.IsLoading == true) return false;
+        List<WorkType> types = employee.GetEnabledWorkTypes();
+        types.RemoveAll(t => employee.GetWorkPriority(t) >= priorityBelow);
+        return types.Count > 0 && GetCandidateOrders(employee, types).Any();
+    }
+
     /// <summary>구역 내 태스크만 대상으로 할당을 시도합니다.</summary>
     private bool TryAssignInZone(Employee employee, List<WorkType> enabledTypes, Zone zone)
     {
@@ -830,6 +842,18 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             RemoveWorkOrder(order, isCancellation: false);
 
             // 직원이 다음 작업을 EmployeeAI에서 가져올 수 있도록 Idle로 전환
+            worker.SetState(EmployeeState.Idle);
+            return;
+        }
+
+        // 우선순위가 앞선 작업물에 집을 일이 생겼으면 이 작업물을 이어 하지 않고 놓는다 — 다음 판단에서 가장 앞선 일을 집는다.
+        // (수리 작업물의 건물을 하나씩 계속 고치는 동안, 치료를 앞에 둔 직원이 쓰러진 동료를 소생하러 가지 않아 셋이 죽었다)
+        if (!order.IsForcedOnly && worker.Draft?.ForcedWorkType == null &&
+            HasCandidateWork(worker, worker.GetWorkPriority(order.workType)))
+        {
+            order.UnassignWorker(worker);
+            employeeToOrderMap.Remove(worker);
+            employeeToTaskMap.Remove(worker);
             worker.SetState(EmployeeState.Idle);
             return;
         }

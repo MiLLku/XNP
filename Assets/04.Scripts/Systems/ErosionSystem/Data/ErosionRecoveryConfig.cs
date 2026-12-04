@@ -54,8 +54,11 @@ public class ErosionRecoveryConfig : ScriptableObject
     [Tooltip("좌우 그라디언트로 도달할 수 있는 최대 실외 침식. 맵 끝까지 나갔을 때의 값입니다.")]
     [Min(0f)] public float maxOutdoorErosion = 60f;
 
-    [Tooltip("실외 칸의 실효 침식 상한. 실효 침식 = 좌우 그라디언트 + 그 칸 지층 기본 침식(침식 동굴 30, 최하층 45)이고, 합이 이 값을 넘지 않습니다.")]
-    [Min(0f)] public float maxEffectiveErosion = 100f;
+    [Tooltip("실외 칸의 실효 침식 상한. 실효 침식 = 좌우 그라디언트 + 그 칸 지층 기본 침식(침식 동굴 30, 심부 35, 경계 70, 최하층 140)이고, 합이 이 값을 넘지 않습니다.")]
+    [Min(0f)] public float maxEffectiveErosion = 250f;
+
+    [Tooltip("방 침식 상한. 0이면 씬의 TerrainErosionManager 값(200)을 쓴다. 깊은 곳을 3단계 방어구로도 위험하게 두려고 300 (사용자 결정).")]
+    [Min(0f)] public float roomErosionCap = 300f;
 
     [Header("환경 노출 (방 침식 + 타일 침식)")]
     [Tooltip("유효 침식 1당 초당 받는 침식량. 예: 0.01이면 침식 50인 방에서 초당 0.5씩 오릅니다.")]
@@ -73,8 +76,8 @@ public class ErosionRecoveryConfig : ScriptableObject
     #region 방 침식 유입
 
     [Header("방 침식 유입 — 침식된 직원")]
-    [Tooltip("직원의 침식이 이 값 이상이면 자기가 있는 방의 침식을 올리는 발원지가 됩니다.")]
-    [Min(0f)] public float employeeEmitThreshold = 30f;
+    [Tooltip("직원의 침식이 이 값 이상이면 자기가 있는 방의 침식을 올리는 발원지가 됩니다. 0 = 침식이 조금이라도 있으면 (사용자 결정: 직원은 현재 침식 수치만큼 내뿜는다).")]
+    [Min(0f)] public float employeeEmitThreshold = 0f;
 
     [Tooltip("발원지가 된 직원 한 명이 방에 넣는 초당 침식량.\n방 침식은 그 직원의 침식 수치를 넘지 않습니다.")]
     [Min(0f)] public float employeeEmitPerSecond = 0.03f;

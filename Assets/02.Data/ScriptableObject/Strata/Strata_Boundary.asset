@@ -36,5 +36,5 @@ MonoBehaviour:
   filamentSecondLayer: 1
   filamentFruitTile: 0
   filamentFruitChance: 0.06
-  baseErosion: 0
+  baseErosion: 70
   temperatureOffset: 0

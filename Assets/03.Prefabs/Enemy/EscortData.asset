@@ -37,10 +37,10 @@ MonoBehaviour:
   infiltrateInterval: 30
   hostileStats:
     moveSpeed: 3
-    maxHealth: 160
+    maxHealth: 120
     defense: 0.2
     attackSpeed: 0.8
-    attackDamage: 6
+    attackDamage: 4.5
     attackRange: 1.5
     size: 1
     aoeErosionPerSecond: 8
@@ -48,3 +48,4 @@ MonoBehaviour:
     erosionCapPerEmployee: -1
     subdueDropItemId: 27
     subdueDropAmount: 1
+    erosionCrystalDropChance: 0.15

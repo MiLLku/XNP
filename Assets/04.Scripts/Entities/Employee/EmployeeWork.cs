@@ -2008,8 +2008,15 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         Func<bool> valid = () => patient != null && patient.IsDowned && downed != null &&
                                  (downed.Carrier == null || downed.Carrier == employee);
 
-        if (!valid() || !RescueOrder.FindBed(patient, out var bedPos, out var medical, out var ordinary))
-        { CancelWork(); return; }
+        if (!valid()) { CancelWork(); return; }
+
+        // 바닥 소생 — '즉시 소생 진행'을 골랐거나 누일 침대가 없다 (옮기지 않고 그 자리에서, 3배 시간)
+        Vector3 bedPos = default; MedicalBed medical = null; SleepingBed ordinary = null;
+        if (order.ForceFloor || !RescueOrder.FindBed(patient, out bedPos, out medical, out ordinary))
+        {
+            await FloorReviveAsync(order, patient, downed, alreadyCarrying, valid, ct);
+            return;
+        }
         if (medical != null && !medical.TryReserve(patient)) { CancelWork(); return; }
         reservedMedicalBed = medical;
         carriedPatient = downed;
@@ -2046,6 +2053,42 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         if (reservedMedicalBed != null) reservedMedicalBed.Release(patient);
         carriedPatient = null;
         reservedMedicalBed = null;
+        downed.Revive();
+        growth?.GainWorkExperience(WorkType.Treatment, Mathf.RoundToInt(total));
+        FinishWithdrawWork();
+    }
+
+    /// <summary>바닥 소생: 쓰러진 자리(업고 있었으면 발밑)에서 RescueOrder.FLOOR_WORK만큼 — 진행량은 작업물에 남아 이어 한다</summary>
+    private async UniTask FloorReviveAsync(RescueOrder order, Employee patient, EmployeeDowned downed,
+        bool alreadyCarrying, Func<bool> valid, CancellationToken ct)
+    {
+        if (alreadyCarrying) downed.PutDown();
+        carriedPatient = null;
+
+        if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
+            !await WalkToAsync(patient.transform.position, valid, ct))
+        { CancelWork(); return; }
+
+        employee.SetState(EmployeeState.Working);
+        order.FloorRescuer = employee;
+        float total = RescueOrder.FLOOR_WORK;
+        while (order.FloorProgress < total)
+        {
+            if (!valid() || employee.State != EmployeeState.Working ||
+                !IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)))
+            {
+                if (order.FloorRescuer == employee) order.FloorRescuer = null;
+                CancelWork();
+                return;
+            }
+            float speed = Mathf.Max(0.1f, GetWorkSpeed(WorkType.Treatment));
+            order.FloorProgress += speed * Time.deltaTime;
+            workProgress = Mathf.Clamp01(order.FloorProgress / total);
+            await UniTask.Yield(GameLoop.Frame, ct);
+        }
+        if (order.FloorRescuer == employee) order.FloorRescuer = null;
+        if (!valid()) { CancelWork(); return; }
+
         downed.Revive();
         growth?.GainWorkExperience(WorkType.Treatment, Mathf.RoundToInt(total));
         FinishWithdrawWork();
@@ -2155,6 +2198,13 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         if (workPriorities == null) InitializeWorkPriorities();
 
+        // 휴식은 끌 수 없다 — 빠졌으면 맨 뒤(모든 작업을 쉬기 전에 함)로 되돌린다
+        if (active != null && !active.Contains(WorkType.Resting))
+        {
+            active = new List<WorkType>(active);
+            active.Add(WorkType.Resting);
+        }
+
         foreach (var wp in workPriorities)
         {
             int index = active != null ? active.IndexOf(wp.workType) : -1;
@@ -2219,6 +2269,53 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     {
         var work = workPriorities?.FirstOrDefault(w => w.workType == type);
         return work != null ? work.priority : DEFAULT_MAX_PRIORITY;
+    }
+
+    #endregion
+
+    #region 휴식 기본 자리
+
+    /// <summary>치료 숙련이 이 레벨 이상이면 '치료에 능한 직원'으로 본다</summary>
+    private const int SKILLED_TREATER_LEVEL = 3;
+
+    /// <summary>치료에 능한 직원인지 — 치료 숙련 Lv3 이상이거나 치료 속도를 올리는 특성이 있음</summary>
+    public bool IsSkilledTreater()
+    {
+        if (GetTraitWorkSpeedModifier(WorkType.Treatment) > 1f) return true;
+        return employee != null && employee.Growth != null &&
+               employee.Growth.GetAptitudeLevel(WorkType.Treatment) >= SKILLED_TREATER_LEVEL;
+    }
+
+    /// <summary>
+    /// 휴식을 기본 자리에 놓습니다 — 보통은 요양 바로 뒤(기본 순서에선 치료 바로 위 — 지금까지처럼 휴식 시간엔 쉰다),
+    /// 치료에 능한 직원은 치료 바로 아래(자는 시간에도 쓰러진 동료를 옮기고 소생한다).
+    ///
+    /// 새 직원 생성 직후와, 휴식 칸이 없던 옛 저장을 불러온 직후에만 부릅니다
+    /// (숙련 레벨이 복원된 뒤여야 하므로 Employee가 부른다). 플레이어가 옮긴 자리는 건드리지 않습니다.
+    /// </summary>
+    public void PlaceDefaultRest()
+    {
+        if (workPriorities == null) InitializeWorkPriorities();
+
+        var rest = workPriorities.FirstOrDefault(w => w.workType == WorkType.Resting);
+        if (rest == null)
+        {
+            rest = new WorkPriority { workType = WorkType.Resting };
+            workPriorities.Add(rest);
+        }
+        rest.enabled = true;
+
+        var order = workPriorities.Where(w => w.enabled && w != rest).OrderBy(w => w.priority).ToList();
+        int treat = order.FindIndex(w => w.workType == WorkType.Treatment);
+        // 보통은 요양 바로 뒤 — 휴식 시간엔 지금까지처럼 아무 일도 하지 않는다
+        // (옛 저장에서 플레이어가 채광 등을 치료보다 앞에 뒀어도 밤에 채광하러 가지 않게, '치료 바로 위'가 아니라 요양 바로 뒤).
+        // 기본 순서에선 요양 다음이 치료라 둘은 같은 자리다.
+        int at = treat >= 0 && IsSkilledTreater()
+            ? treat + 1
+            : order.FindIndex(w => w.workType == WorkType.Recuperation) + 1;
+        order.Insert(Mathf.Clamp(at, 0, order.Count), rest);
+
+        for (int i = 0; i < order.Count; i++) order[i].priority = i;
     }
 
     #endregion

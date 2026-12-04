@@ -43,11 +43,12 @@ MonoBehaviour:
     attackDamage: 4
     attackRange: 6
     size: 1
-    aoeErosionPerSecond: 15
+    aoeErosionPerSecond: 10
     aoeErosionRange: 3
     erosionCapPerEmployee: -1
     subdueDropItemId: 18
     subdueDropAmount: 1
+    erosionCrystalDropChance: 0.15
   hitErosionAmount: 5
   dotDamagePerSecond: 3
   dotDuration: 5

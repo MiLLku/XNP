@@ -160,16 +160,6 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             enabled = false;
             return;
         }
-        if (_data.projectilePrefab == null)
-        {
-            Debug.LogError($"[ErosionShooterBehavior] {name}: projectilePrefab이 비어 있습니다.");
-            enabled = false;
-            return;
-        }
-
-        // 풀 초기화 — PoolManager에 prefab을 사전 등록 (prewarm·max 명시)
-        PoolManager.instance?.RegisterPool(_data.projectilePrefab, prewarm: 20, maxSize: 100);
-
         // 스탯 캐시
         var s           = _data.hostileStats;
         _moveSpeed      = s.moveSpeed;
@@ -481,24 +471,24 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         return true;
     }
 
-    /// <summary>지정 위치를 향해 침식 투사체를 발사합니다 (타겟·벽 공통). hit=false면 옆으로 비껴 쏜다.</summary>
+    /// <summary>
+    /// 지정 위치를 향해 침식 사격 (타겟·벽 공통) — 발사 순간 즉시 판정, 투사체 없음 (RangedShot).
+    /// hit=false면 옆으로 비껴 쏜다. 사선 위 처음 닿는 직원·건물·지형이 맞는다.
+    /// </summary>
     private void FireProjectile(Vector2 targetPos, bool hit = true)
     {
         // 공격 애니메이션 트리거 (이동→공격, 종료 후 자동 복귀)
         if (_animator != null)
             _animator.SetTrigger(AnimAttack);
 
-        Vector2 direction = (targetPos - (Vector2)transform.position).normalized;
-        if (!hit)
-        {
-            var cfg = EmployeeManager.instance != null ? EmployeeManager.instance.CombatConfig : null;
-            float spread = (cfg != null ? cfg.missSpreadDegrees : 12f) * (Random.value < 0.5f ? -1f : 1f) * Random.Range(0.6f, 1f);
-            direction = Quaternion.Euler(0f, 0f, spread) * direction;
-        }
-        var proj = PoolManager.instance.Spawn<ErosionProjectile>(_data.projectilePrefab, transform.position);
+        Vector2 origin = transform.position;
+        Vector2 direction = (targetPos - origin).normalized;
+        if (!hit) direction = RangedShot.MissDirection(direction);
         float mult = _xenops != null ? _xenops.StatMultiplier : 1f; // 위협 단계 배율 — 체력 피해에만
-        proj.Init(direction, _projectileSpeed, _erosionOnHit, _healthDamageOnHit * mult, _erosionOnHit + _healthDamageOnHit * mult, _projectileLifetime);
-        proj.Owner = _xenops;
+        float reach = Mathf.Max(attackRangeX, _projectileSpeed * _projectileLifetime);
+        Vector2 end = RangedShot.FireErosionShot(_xenops, origin, direction, reach,
+            _erosionOnHit, _healthDamageOnHit * mult, _erosionOnHit + _healthDamageOnHit * mult);
+        RangedShot.DrawTracer(origin, end, new Color(0.75f, 0.35f, 1f, 0.9f));
 
         _cooldownTimer = _attackInterval;
         _engageTimer   = 0f; // 공격(타겟·벽) = 진행 중 → 도달 불가 타이머 리셋
