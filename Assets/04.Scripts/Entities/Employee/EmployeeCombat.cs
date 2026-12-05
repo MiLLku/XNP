@@ -4,11 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 직원 전투 태세 서브 컴포넌트. 소집(Draft) 중에만 동작한다.
 ///
-/// 태세 (가용 여부는 무기 타입이 결정):
-///   점거   — 위치 고정, 자기 사거리 내 적만 공격
-///   방어   — 공격 안 함, 감쇄 증폭 + 어그로 (방어형 장비 필요)
-///   경계   — 경계 반경(Config 기본 + 특성 guardRangeBonus) 내 적 교전, leash 복귀 (기본)
-///   카이팅 — 원거리 전용, 최소 거리 유지 후퇴 + 사격
+/// 점령은 방을 정리하고, 경계는 제자리에서 사거리 내 적에게 대응한다.
 ///
 /// 전투 능력치는 <b>전적으로 무기(EquipmentData)가 보유</b>하고, 직원의 근접/원거리 숙련과
 /// 전투 특성이 그 값을 조정한다 (직원 자체는 공격력을 갖지 않는다):
@@ -30,10 +26,11 @@ public class EmployeeCombat : MonoBehaviour
     private EmployeeGrowth growth;
     private EmployeeStatsController stats;
 
-    [SerializeField] private CombatStance stance = CombatStance.Guard;
+    private CombatStance stance = CombatStance.None;
+    private Vector2Int occupiedRoomCell;
+    private Xenops orderedTarget;
+    private int restoredTargetId;
 
-    /// <summary>경계/점거 기준점 (소집 또는 태세 변경 시 현재 위치)</summary>
-    private Vector3 anchor;
     private float scanTimer;
     private float attackTimer;
     private Xenops target;
@@ -56,10 +53,6 @@ public class EmployeeCombat : MonoBehaviour
     /// <summary>현재 태세</summary>
     public CombatStance Stance => stance;
 
-    /// <summary>방어 태세 중인지 (Employee.TakeDamage 감쇄 증폭 + 적 어그로에서 참조)</summary>
-    public bool IsDefending => draft != null && draft.IsDrafted && !draft.BlocksAutonomousCombat &&
-        stance == CombatStance.Defend;
-
     private static CombatConfig Cfg => EmployeeManager.instance != null ? EmployeeManager.instance.CombatConfig : null;
 
     #region 초기화
@@ -77,174 +70,192 @@ public class EmployeeCombat : MonoBehaviour
         if (draft != null) draft.OnDraftChanged += OnDraftChanged;
     }
 
-    private void Start()
-    {
-        // 구독 이전에 이미 소집된 상태로 시작하는 경우(로드 복원 등) anchor 보정
-        if (draft != null && draft.IsDrafted && anchor == Vector3.zero)
-            anchor = transform.position;
-    }
-
     private void OnDestroy()
     {
         if (draft != null) draft.OnDraftChanged -= OnDraftChanged;
     }
 
-    private void OnDraftChanged(bool drafted)
-    {
-        anchor = transform.position;
-        target = null;
-        movingToTarget = false;
-        if (drafted && !CanUseStance(stance))
-            stance = CombatStance.Guard; // 무기 교체 등으로 불가해진 태세 보정
-    }
+    private void OnDraftChanged(bool drafted) => ClearOrders();
 
     #endregion
 
-    #region 태세 API (UI에서 호출)
-
-    /// <summary>현재 무기/장비 기준 태세 사용 가능 여부.</summary>
-    public bool CanUseStance(CombatStance s)
+    public bool CanUseStance(CombatStance mode)
     {
-        var weapon = equipment != null ? equipment.GetItemInSlot(EquipmentSlot.Weapon) : null;
-        WeaponClass wc = weapon != null ? weapon.weaponClass : WeaponClass.Melee;
+        if (draft == null || !draft.IsDrafted || draft.BlocksAutonomousCombat ||
+            employee.IsIncapacitated || NonViolent) return false;
 
-        switch (s)
-        {
-            case CombatStance.HoldPosition: return true;
-            case CombatStance.Guard:        return true;
-            case CombatStance.Defend:       return wc == WeaponClass.Melee && HasDefensiveGear();
-            case CombatStance.Kiting:       return wc == WeaponClass.Ranged;
-            default: return false;
-        }
+        return mode == CombatStance.Guard ||
+            (mode == CombatStance.Occupy &&
+             (stance == mode || RoomManager.instance?.GetRoom(movement.GetFootTile()) != null));
     }
 
-    /// <summary>태세를 변경합니다. 불가한 태세면 false.</summary>
-    public bool SetStance(CombatStance s)
+    public bool SetStance(CombatStance mode)
     {
-        if (!CanUseStance(s)) return false;
-        stance = s;
-        anchor = transform.position;
-        target = null;
-        movingToTarget = false;
+        if (!CanUseStance(mode)) return false;
+        bool turnOff = stance == mode;
+        ClearOrders();
+        draft.CancelPlayerMove();
+        if (turnOff) return true;
+
+        stance = mode;
+        if (mode == CombatStance.Occupy)
+            occupiedRoomCell = movement.GetFootTile();
         return true;
     }
 
-    /// <summary>
-    /// 플레이어 이동 명령 시 호출 (EmployeeDraft.CommandMoveTo).
-    /// 경계/점거 기준점을 목적지로 옮기고 현재 교전을 해제해 이동 명령이 우선되게 한다.
-    /// 도착 후에는 새 기준점에서 태세대로 재교전한다.
-    /// </summary>
-    public void OnPlayerMoveCommand(Vector3 destination)
+    internal bool CanOrderAttack(Xenops enemy) => draft != null && draft.IsDrafted &&
+        !draft.BlocksAutonomousCombat && !employee.IsIncapacitated && !NonViolent && IsHostile(enemy);
+
+    internal void OrderAttack(Xenops enemy)
     {
-        anchor = destination;
+        if (!CanOrderAttack(enemy)) return;
+        ClearOrders();
+        draft.CancelPlayerMove();
+        orderedTarget = enemy;
+    }
+
+    internal void ClearOrders()
+    {
+        StopApproach();
+        stance = CombatStance.None;
+        orderedTarget = null;
+        restoredTargetId = 0;
         target = null;
-        movingToTarget = false;
+        aimTarget = null;
+        aimTimer = 0f;
+        scanTimer = 0f;
+        approachRetryAt = 0f;
     }
 
-    /// <summary>방어형 장비(isDefensiveGear) 보유 여부 — 슬롯 전체 검사.</summary>
-    public bool HasDefensiveGear()
+    private void SetTarget(Xenops enemy)
     {
-        if (equipment == null) return false;
-        foreach (EquipmentSlot slot in System.Enum.GetValues(typeof(EquipmentSlot)))
-        {
-            var d = equipment.GetItemInSlot(slot);
-            if (d != null && d.isDefensiveGear) return true;
-        }
-        return false;
+        if (target == enemy) return;
+        target = enemy;
+        aimTarget = null;
+        aimTimer = 0f;
     }
 
-    #endregion
-
-    #region 전투 루프
+    private static bool IsHostile(Xenops enemy)
+    {
+        if (enemy == null || !enemy.isActiveAndEnabled || enemy.State == XenopsState.Subdued ||
+            enemy.Data?.xenopsType != XenopsType.Hostile) return false;
+        var health = enemy.GetComponent<XenopsHealth>();
+        return health != null && !health.IsDead;
+    }
 
     private void Update()
     {
-        if (draft == null || !draft.IsDrafted || draft.BlocksAutonomousCombat) return;
-        if (employee == null || employee.IsIncapacitated) return;
-        if (stance == CombatStance.Defend) return; // 방어: 공격 안 함 (효과는 TakeDamage/어그로 측)
-        if (NonViolent) return;                    // 전투 결격: 소집해도 이동 명령만 따른다
+        if (Time.deltaTime <= 0f || SaveManager.instance?.IsLoading == true ||
+            draft == null || !draft.IsDrafted || draft.BlocksAutonomousCombat ||
+            employee.IsIncapacitated || NonViolent || draft.PlayerMove != null) return;
+
+        if (restoredTargetId != 0)
+        {
+            orderedTarget = XenopsManager.instance?.GetXenopsByInstanceId(restoredTargetId);
+            restoredTargetId = 0;
+        }
 
         attackTimer -= Time.deltaTime;
-        UpdateAim(Time.deltaTime);
-
         scanTimer -= Time.deltaTime;
         if (scanTimer <= 0f)
         {
             scanTimer = Cfg != null ? Cfg.targetScanInterval : 0.5f;
             EvaluateCombat();
         }
+        UpdateAim(Time.deltaTime);
     }
 
     private void EvaluateCombat()
     {
-        float range = GetAttackRange();
-
-        // 타겟 유효성 재확인
-        if (target != null && (target.State == XenopsState.Subdued || target.gameObject == null))
-            target = null;
-        if (target == null) target = FindNearestHostile(GetDetectRadius());
-        if (target == null) { ReturnToAnchorIfNeeded(); return; }
-
-        float dist = Vector2.Distance(transform.position, target.transform.position);
-        // 사거리 안이어도 바닥·벽·천장이 가로막으면 닿지 않는다 (원거리·근접 공통 — 층을 넘어 때리지 않는다)
-        bool reach = dist <= range && HasClearLine(target);
-
-        switch (stance)
+        if (stance == CombatStance.Guard)
         {
-            case CombatStance.HoldPosition:
-                // 이동 없음 — 사거리 내·가로막히지 않았을 때만 공격. 막힌 대상은 놓고 보이는 적을 다시 찾는다
-                if (reach) TryAttack(target);
-                else if (dist <= range) target = null;
-                break;
+            SetTarget(FindTarget(null, out _));
+            if (target != null) TryAttack(target);
+            return;
+        }
 
-            case CombatStance.Guard:
-                float leash = (Cfg != null ? Cfg.guardLeashRadius : 9f);
-                if (Vector2.Distance(anchor, target.transform.position) > leash)
-                { target = null; ReturnToAnchorIfNeeded(); return; }
+        if (stance == CombatStance.Occupy)
+        {
+            var room = RoomManager.instance?.GetRoom(occupiedRoomCell);
+            if (room == null)
+            {
+                ClearOrders();
+                return;
+            }
 
-                if (reach) { StopApproach(); TryAttack(target); }
-                else Approach(target.transform.position);
-                break;
+            var enemy = FindTarget(room, out bool hasHostiles);
+            if (!hasHostiles)
+            {
+                draft.SetDrafted(false);
+                return;
+            }
+            Engage(enemy, room.Id);
+            return;
+        }
 
-            case CombatStance.Kiting:
-                float minDist = Cfg != null ? Cfg.kitingMinDistance : 3f;
-                float prefer  = Cfg != null ? Cfg.kitingPreferredDistance : 5f;
-                if (dist < minDist)
-                {
-                    // 적 반대 방향으로 후퇴 (후퇴 중에도 사격은 계속)
-                    float dir = Mathf.Sign(transform.position.x - target.transform.position.x);
-                    if (dir == 0f) dir = 1f;
-                    Approach(target.transform.position + new Vector3(dir * prefer, 0f, 0f));
-                }
-                else if (reach) StopApproach();
-                else Approach(target.transform.position);
+        if (!IsHostile(orderedTarget))
+        {
+            orderedTarget = null;
+            StopApproach();
+            SetTarget(null);
+            return;
+        }
+        Engage(orderedTarget);
+    }
 
-                if (reach) TryAttack(target);
-                break;
+    private void Engage(Xenops enemy, int? roomId = null)
+    {
+        if (target != enemy)
+        {
+            StopApproach();
+            approachRetryAt = 0f;
+        }
+        SetTarget(enemy);
+        if (enemy == null) return;
+        if (CanHit(enemy))
+        {
+            StopApproach();
+            TryAttack(enemy);
+        }
+        else
+        {
+            Approach(enemy.transform.position, roomId);
         }
     }
 
-    /// <summary>
-    /// 탐지 반경 — 점거는 자기 사거리, 경계/카이팅은 경계 반경(+특성 가감)과 무기 사거리 중 큰 값 (사용자 결정).
-    /// 경계 반경(6)만 쓰면 사거리 8로 쏘는 적 사수·그 곁에 선 호위병을 못 찾아, 석궁을 들고도 맞기만 했다.
-    /// </summary>
-    private float GetDetectRadius()
-    {
-        if (stance == CombatStance.HoldPosition) return GetAttackRange();
+    private bool CanHit(Xenops enemy) =>
+        Vector2.Distance(transform.position, enemy.transform.position) <= GetAttackRange() && HasClearLine(enemy);
 
-        float baseRadius = Cfg != null ? Cfg.guardRadius : 6f;
-        return Mathf.Max(1f, baseRadius + GetTraitGuardBonus(), GetAttackRange());
-    }
-
-    /// <summary>특성 경계 반경 가감 합산 (flat).</summary>
-    private float GetTraitGuardBonus()
+    private Xenops FindTarget(Room room, out bool hasHostiles)
     {
-        float bonus = 0f;
-        var data = employee.Data;
-        if (data?.traits != null)
-            foreach (var t in data.traits)
-                if (t != null) bonus += t.effects.guardRangeBonus;
-        return bonus;
+        hasHostiles = false;
+        var hostiles = XenopsManager.instance?.GetXenopsByType(XenopsType.Hostile);
+        if (hostiles == null) return null;
+
+        Xenops attackable = null, approachable = null;
+        float attackDistance = float.PositiveInfinity, approachDistance = float.PositiveInfinity;
+        foreach (var enemy in hostiles)
+        {
+            if (!IsHostile(enemy)) continue;
+            Vector2Int cell = Vector2Int.FloorToInt(enemy.transform.position);
+            if (room != null && RoomManager.instance.GetRoom(cell) != room) continue;
+            hasHostiles = true;
+
+            float distance = Vector2.Distance(transform.position, enemy.transform.position);
+            if (distance < attackDistance && CanHit(enemy))
+            {
+                attackable = enemy;
+                attackDistance = distance;
+            }
+            else if (attackable == null && room != null && distance < approachDistance &&
+                     (enemy == target && movingToTarget ||
+                      movement.CanReachExactTile(cell, new PathOptions { allowedRoomId = room.Id })))
+            {
+                approachable = enemy;
+                approachDistance = distance;
+            }
+        }
+        return attackable ?? approachable;
     }
 
     #region 전투 능력치 계산 — 기본값은 무기, 조정은 숙련·특성
@@ -382,25 +393,7 @@ public class EmployeeCombat : MonoBehaviour
 
     #endregion
 
-    private Xenops FindNearestHostile(float radius)
-    {
-        if (XenopsManager.instance == null) return null;
-
-        Xenops best = null;
-        float bestDist = float.MaxValue;
-        Vector3 origin = stance == CombatStance.HoldPosition ? transform.position : anchor;
-
-        foreach (var x in XenopsManager.instance.GetXenopsByType(XenopsType.Hostile))
-        {
-            if (x == null || x.State == XenopsState.Subdued) continue;
-            float d = Vector2.Distance(origin, x.transform.position);
-            if (d > radius || d >= bestDist) continue;
-            // 점거는 움직이지 않으니 가로막힌 적(다른 층 등)은 고르지 않는다
-            if (stance == CombatStance.HoldPosition && !HasClearLine(x)) continue;
-            best = x; bestDist = d;
-        }
-        return best;
-    }
+    #region 공격 및 접근
 
     private void TryAttack(Xenops victim)
     {
@@ -419,6 +412,7 @@ public class EmployeeCombat : MonoBehaviour
 
     /// <summary>
     /// 조준 진행 — 대상이 죽거나 사거리를 벗어나거나 사수가 움직이면 조준이 풀린다.
+    /// 조준 도중 사선이 막혔으면 발사하지 않는다.
     /// 다 차면 쏘고, 다음 사격은 공격 간격 뒤 다시 조준부터.
     /// </summary>
     private void UpdateAim(float dt)
@@ -426,7 +420,7 @@ public class EmployeeCombat : MonoBehaviour
         if (aimTarget == null) return;
 
         var h = aimTarget.GetComponent<XenopsHealth>();
-        bool lost = aimTarget.State == XenopsState.Subdued || h == null || h.IsDead
+        bool lost = !IsHostile(aimTarget) || h == null || h.IsDead
                     || aimTarget != target
                     || Vector2.Distance(transform.position, aimTarget.transform.position) > GetAttackRange()
                     || (movement != null && movement.IsMoving)
@@ -439,6 +433,7 @@ public class EmployeeCombat : MonoBehaviour
         var victim = aimTarget;
         aimTarget = null;
         aimTimer = 0f;
+        if (!HasClearLine(victim)) return;
         PerformAttack(victim);
     }
 
@@ -539,12 +534,11 @@ public class EmployeeCombat : MonoBehaviour
         return true;
     }
 
-    private void Approach(Vector3 pos)
+    private void Approach(Vector3 pos, int? roomId)
     {
         if (movement == null || movingToTarget || Time.time < approachRetryAt) return;
         movingToTarget = true;
-        // 소집 중 교전 이동 — 플레이어 통제하에 있으므로 배정 구역을 적용하지 않는다.
-        movement.MoveTo(pos,
+        movement.MoveTo(pos, new PathOptions { allowedRoomId = roomId },
             onComplete: () => movingToTarget = false,
             onFailed:   () => { movingToTarget = false; approachRetryAt = Time.time + APPROACH_RETRY_DELAY; });
     }
@@ -558,16 +552,6 @@ public class EmployeeCombat : MonoBehaviour
         }
     }
 
-    private void ReturnToAnchorIfNeeded()
-    {
-        if (stance != CombatStance.Guard && stance != CombatStance.Kiting) return;
-        if (movingToTarget) return;
-        // 플레이어가 시킨 이동이 이미 그 자리로 가는 중 — 새 이동으로 덮으면 도착 처리와 경로 표시가 끊긴다
-        if (draft != null && draft.PlayerMove != null) return;
-        if (Vector2.Distance(transform.position, anchor) > 1.5f)
-            Approach(anchor);
-    }
-
     #endregion
 
     #region 저장/로드
@@ -576,14 +560,17 @@ public class EmployeeCombat : MonoBehaviour
     public void PopulateSaveData(EmployeeSaveData data)
     {
         data.combatStance = (int)stance;
+        data.combatRoomX = occupiedRoomCell.x;
+        data.combatRoomY = occupiedRoomCell.y;
+        data.combatTargetId = orderedTarget != null ? orderedTarget.InstanceId : restoredTargetId;
     }
 
-    /// <summary>EmployeeSaveData에서 전투 태세를 복원합니다 (범위 밖 값은 Guard).</summary>
     public void RestoreFromSaveData(EmployeeSaveData data)
     {
-        stance = System.Enum.IsDefined(typeof(CombatStance), data.combatStance)
-            ? (CombatStance)data.combatStance
-            : CombatStance.Guard;
+        stance = data.combatStance == (int)CombatStance.Occupy ? CombatStance.Occupy :
+            data.combatStance == (int)CombatStance.Guard ? CombatStance.Guard : CombatStance.None;
+        occupiedRoomCell = new Vector2Int(data.combatRoomX, data.combatRoomY);
+        restoredTargetId = data.combatTargetId;
     }
 
     #endregion

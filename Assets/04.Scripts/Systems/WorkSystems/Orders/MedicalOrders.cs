@@ -45,17 +45,21 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     /// <summary>
     /// 환자를 누일 침대 — 가장 가까운 사용 가능한 의료 침대, 없으면 환자에게 배정된 일반 침대.
     /// </summary>
-    public static bool FindBed(Employee patient, out Vector3 position, out MedicalBed medical, out SleepingBed ordinary)
+    public static bool FindBed(Employee patient, out Vector3 position, out MedicalBed medical, out SleepingBed ordinary,
+        Employee rescuer = null)
     {
         position = default;
         medical = null;
         ordinary = null;
         if (patient == null) return false;
 
+        bool Allowed(Vector3 position) => patient.ZoneAssignment?.Allows(position) != false &&
+            rescuer?.ZoneAssignment?.Allows(position) != false;
+
         float best = float.MaxValue;
         foreach (var bed in MedicalBed.All)
         {
-            if (bed == null || !bed.IsOperating) continue;
+            if (bed == null || !bed.IsOperating || !Allowed(bed.LiePosition)) continue;
             var occ = bed.Occupant;
             if (occ != null && occ != patient) continue;
             float d = Vector2.Distance(bed.LiePosition, patient.transform.position);
@@ -64,7 +68,7 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
         if (medical != null) return true;
 
         var own = SleepingBed.FindOwnedBy(patient);
-        if (own == null || !own.IsFunctional) return false;
+        if (own == null || !own.IsFunctional || !Allowed(own.SleepPosition)) return false;
         ordinary = own;
         position = own.SleepPosition;
         return true;

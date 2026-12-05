@@ -51,6 +51,7 @@ public static class RangedShot
     private static bool BlocksShot(GameMap map, Vector2Int c)
     {
         if (c.x < 0 || c.y < 0 || c.x >= GameMap.MAP_WIDTH || c.y >= GameMap.MAP_HEIGHT) return true;
+        if (!map.IsPassableTile(c.x, c.y)) return true;
         if (map.DoesTileBlockMovement(c.x, c.y)) return true;
         // 캣워크·다리처럼 지나다닐 수 있게 지은 바닥도 총알은 막는다 (사다리는 통과)
         var floor = FloorTile.GetFloorTileAt(c);

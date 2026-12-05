@@ -150,7 +150,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
             return;
         }
 
-        if (_target != null && InMeleeRange(_target))
+        if (_target != null && CanHitEmployee(_target))
         {
             _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             _state       = State.Attacking;
@@ -166,8 +166,16 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         }
     }
 
-    private bool InMeleeRange(Employee e)
-        => HorizontalDist(e) <= _attackRange && Mathf.Abs(e.transform.position.y - transform.position.y) <= SAME_LEVEL_DY;
+    private bool CanHitEmployee(Employee employee)
+    {
+        if (HorizontalDist(employee) > _attackRange ||
+            Mathf.Abs(employee.transform.position.y - transform.position.y) > SAME_LEVEL_DY)
+            return false;
+
+        Vector2 contactHeight = Vector2.up * 0.3f;
+        return !RangedShot.IsBlocked((Vector2)transform.position + contactHeight,
+            (Vector2)employee.transform.position + contactHeight, out _);
+    }
 
     private void Attack()
     {
@@ -186,7 +194,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
             return;
         }
 
-        if (!InMeleeRange(_target))
+        if (!CanHitEmployee(_target))
         {
             _state = State.Chasing;
             return;

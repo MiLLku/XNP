@@ -215,8 +215,7 @@ public class ZoneManager : DestroySingleton<ZoneManager>, ISaveModule
     /// <summary>
     /// 이 타일을 허용 구역만 쓰는 직원이 밟아도 되는지.
     ///
-    ///   · 어느 구역에도 없는 타일 — 통과 (중립)
-    ///   · 구역에 속한 타일 — 그중 하나라도 허용 목록에 있으면 통과
+    ///   · 허용 목록에 있는 구역에 속한 타일만 통과
     ///
     /// 구역이 겹칠 수 있으므로 '이 타일의 구역'을 하나로 물어선 안 됩니다.
     /// </summary>
@@ -224,15 +223,9 @@ public class ZoneManager : DestroySingleton<ZoneManager>, ISaveModule
     {
         if (allowedZoneIds == null) return true;
 
-        bool inAnyZone = false;
-        foreach (var zone in zones.Values)
-        {
-            if (!zone.ContainsTile(tile)) continue;
-            inAnyZone = true;
-            if (allowedZoneIds.Contains(zone.zoneId)) return true;
-        }
-
-        return !inAnyZone;
+        foreach (int id in allowedZoneIds)
+            if (zones.TryGetValue(id, out var zone) && zone.ContainsTile(tile)) return true;
+        return false;
     }
 
     /// <summary>등록된 모든 구역을 반환합니다.</summary>

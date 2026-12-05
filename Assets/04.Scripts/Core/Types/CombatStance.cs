@@ -1,14 +1,9 @@
-/// <summary>
-/// 소집(Draft) 중 전투 태세. 가용 태세는 장착 무기 타입이 결정한다.
-///   근접: 점거 / 방어(방어형 장비 보유 시) / 경계
-///   원거리: 점거 / 경계 / 카이팅
-/// </summary>
+/// <summary>소집 전투 명령. 0~3은 이전 세이브에서 쓰던 태세 값이다.</summary>
 public enum CombatStance
 {
-    HoldPosition = 0, //점거
-    Defend = 1, //방어
-    Guard = 2, //경계
-    Kiting = 3, //카이팅
+    None = 4,
+    Occupy = 5,
+    Guard = 6,
 }
 
 /// <summary>무기 분류 — 가용 태세와 교전 방식 결정.</summary>

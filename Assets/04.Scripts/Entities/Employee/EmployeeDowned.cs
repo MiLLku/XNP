@@ -109,7 +109,7 @@ public class EmployeeDowned : MonoBehaviour
     {
         var pos = world ?? (carrier != null ? carrier.transform.position : transform.position);
         carrier = null;
-        transform.position = pos;
+        if (employee?.ZoneAssignment?.Allows(pos) != false) transform.position = pos;
         SetPhysics(true);
     }
 
@@ -140,7 +140,10 @@ public class EmployeeDowned : MonoBehaviour
         if (carrier != null)
         {
             if (carrier.State == EmployeeState.Dead || carrier.State == EmployeeState.Downed) PutDown();
-            else transform.position = carrier.transform.position + new Vector3(0f, 0.6f, 0f);
+            else if (employee.ZoneAssignment?.Allows(carrier.transform.position) == false)
+                PutDown(transform.position);
+            else
+                transform.position = carrier.transform.position + new Vector3(0f, 0.6f, 0f);
         }
 
         // 업혀 가는 동안은 사망 타이머가 멈춘다 (사용자 결정)

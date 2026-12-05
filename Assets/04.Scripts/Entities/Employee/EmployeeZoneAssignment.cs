@@ -9,7 +9,6 @@ using UnityEngine;
 ///
 /// 동작 규칙:
 ///   - 배정된 구역이 있으면 <b>모든 활동</b>(작업·취침·오락·세척)을 그 구역 안에서 해결
-///   - 구역 안에 필요한 시설이 없으면 전체 탐색으로 폴백 (직원이 멈추지 않도록)
 ///   - 미배정(-1)은 '일반' 상태 — 맵 전체를 자유롭게 씀 (기본값, 해제 불가능한 기본 선택지)
 ///
 /// 여러 직원에게 같은 구역을 배정해 함께 묶을 수 있습니다.
@@ -32,6 +31,8 @@ public class EmployeeZoneAssignment : MonoBehaviour
     [SerializeField] private int assignedZoneId = GENERAL_ZONE_ID;
 
     private Employee employee;
+    private int cachedPathZoneId = int.MinValue;
+    private PathOptions cachedPathOptions;
 
     #endregion
 
@@ -91,6 +92,10 @@ public class EmployeeZoneAssignment : MonoBehaviour
         if (assignedZoneId == newId) return;
 
         assignedZoneId = newId;
+        employee?.CancelWork();
+        employee?.GetComponent<EmployeeMovement>()?.StopMoving();
+        if (employee != null && employee.State == EmployeeState.Moving && !employee.IsDrafted)
+            employee.SetState(EmployeeState.Idle);
         OnZoneAssignmentChanged?.Invoke();
     }
 
@@ -103,58 +108,29 @@ public class EmployeeZoneAssignment : MonoBehaviour
     public PathOptions GetPathOptions()
     {
         int id = AssignedZoneId;
-        return id >= 0 ? PathOptions.ForZone(id) : PathOptions.Default;
+        if (cachedPathZoneId != id)
+        {
+            cachedPathZoneId = id;
+            cachedPathOptions = id >= 0 ? PathOptions.ForZone(id) : PathOptions.Default;
+        }
+        return cachedPathOptions;
     }
+
+    public bool Allows(Vector3 position) =>
+        GetPathOptions().Allows(Vector2Int.FloorToInt(position));
 
     /// <summary>
     /// 활동 수행을 위한 시설을 찾습니다.
-    /// 구역이 배정됐으면 구역 안에서 먼저 찾고, 없으면 전체에서 가장 가까운 것을 씁니다.
+    /// 구역에 배정된 직원은 그 안의 시설만 사용한다.
     /// </summary>
-    /// <param name="facilityTag">시설의 Unity 태그</param>
-    /// <param name="myPosition">직원 현재 위치</param>
-    /// <returns>가장 가까운 시설 오브젝트 (없으면 null)</returns>
-    public GameObject FindNearestFacility(string facilityTag, Vector3 myPosition)
-    {
-        var allFacilities = FacilityTag.FindAll(facilityTag)
-            .Where(f => f != null)
-            .ToArray();
-
-        if (allFacilities.Length == 0) return null;
-
-        Zone zone = AssignedZone;
-        if (zone != null)
-        {
-            var inZone = allFacilities.Where(f =>
-            {
-                var tile = new Vector2Int(
-                    Mathf.FloorToInt(f.transform.position.x),
-                    Mathf.FloorToInt(f.transform.position.y)
-                );
-                return zone.ContainsTile(tile);
-            }).ToArray();
-
-            if (inZone.Length > 0)
-            {
-                return inZone
-                    .OrderBy(f => Vector2.Distance(myPosition, f.transform.position))
-                    .First();
-            }
-            // 구역 안에 시설 없음 → 전체에서 탐색 (직원이 멈추지 않도록 폴백)
-        }
-
-        return allFacilities
+    public GameObject FindNearestFacility(string facilityTag, Vector3 myPosition) =>
+        FacilityTag.FindAll(facilityTag)
+            .Where(f => f != null && Allows(f.transform.position))
             .OrderBy(f => Vector2.Distance(myPosition, f.transform.position))
-            .First();
-    }
+            .FirstOrDefault();
 
-    /// <summary>
-    /// 해당 시설 태그의 시설이 이 직원에게 하나라도 있는지 확인합니다.
-    /// 구역이 배정됐어도 폴백이 있으므로, 맵에 하나라도 있으면 true입니다.
-    /// </summary>
-    public bool HasAnyFacility(string facilityTag)
-    {
-        return FacilityTag.AnyExists(facilityTag);
-    }
+    public bool HasAnyFacility(string facilityTag) =>
+        FacilityTag.FindAll(facilityTag).Any(f => f != null && Allows(f.transform.position));
 
     #endregion
 

@@ -3,8 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// 소집(Draft) 시스템.
-/// 소집 중에는 스케줄, AI 자율 행동이 모두 중지되고
-/// 플레이어의 직접 이동/공격 명령만 수행합니다.
+/// 소집 중에는 직접 명령과 선택한 전투 태세를 수행합니다.
+/// 휴식에 양보하는 강제 작업은 자율 행동으로 복귀할 수 있습니다.
 ///
 /// 우선순위: Dead > MentalBreak > Drafted > 스케줄/AI
 ///   - Dead, MentalBreak 상태에서는 소집 불가
@@ -21,6 +21,7 @@ public class EmployeeDraft : MonoBehaviour
     private Employee employee;
     private EmployeeWork work;
     private EmployeeMovement movement;
+    private EmployeeAI ai;
     private Action playerMoveCompletion;
 
     #endregion
@@ -54,6 +55,7 @@ public class EmployeeDraft : MonoBehaviour
         employee = GetComponent<Employee>();
         work = GetComponent<EmployeeWork>();
         movement = GetComponent<EmployeeMovement>();
+        ai = GetComponent<EmployeeAI>();
     }
 
     #endregion
@@ -106,16 +108,18 @@ public class EmployeeDraft : MonoBehaviour
     internal void CommandMoveTo(Vector3 worldPosition, Action onFailed)
     {
         if (!isDrafted || employee == null || employee.IsIncapacitated || IsWaitingAfterForcedWork) return;
+        if (employee.ZoneAssignment?.Allows(worldPosition) == false)
+        {
+            onFailed?.Invoke();
+            return;
+        }
         if (ForcedWorkType.HasValue) work?.CancelWork();
-
-        // 전투 기준점을 목적지로 이동 + 현재 교전 해제 (이동 명령 우선)
-        GetComponent<EmployeeCombat>()?.OnPlayerMoveCommand(worldPosition);
+        employee.Combat?.ClearOrders();
 
         // Drafted 상태 유지하면서 이동
         if (movement != null)
         {
             movement.StopMoving();
-            // 플레이어의 명시적 지시는 배정 구역보다 우선한다.
             playerMoveCompletion = () =>
             {
                 if (isDrafted)
@@ -134,9 +138,16 @@ public class EmployeeDraft : MonoBehaviour
 
     #endregion
 
+    internal void CancelPlayerMove()
+    {
+        movement?.StopMoving();
+        playerMoveCompletion = null;
+    }
+
     internal void BeginForcedWork(WorkType type)
     {
-        GetComponent<EmployeeCombat>()?.OnPlayerMoveCommand(transform.position);
+        employee.Combat?.ClearOrders();
+        CancelPlayerMove();
         ForcedWorkType = type;
     }
 
@@ -152,8 +163,9 @@ public class EmployeeDraft : MonoBehaviour
 
     private void EnterDraft()
     {
-        // 진행 중 작업 즉시 취소
-        work?.CancelWork();
+        // 소집 전에 진행하던 자율 행동과 작업을 중단한다.
+        if (ai != null) ai.InterruptForDraft();
+        else work?.CancelWork();
 
         // 이동 즉시 중지
         movement?.StopMoving();
@@ -194,7 +206,8 @@ public class EmployeeDraft : MonoBehaviour
     public void RestoreFromSaveData(EmployeeSaveData data)
     {
         IsWaitingAfterForcedWork = data.waitingAfterForcedWork;
-        isDrafted = IsWaitingAfterForcedWork || data.forcedWorkInProgress;
+        isDrafted = !employee.IsIncapacitated && employee.State != EmployeeState.MentalBreak &&
+            (data.isDrafted || IsWaitingAfterForcedWork || data.forcedWorkInProgress);
         if (isDrafted && !employee.IsIncapacitated && employee.State != EmployeeState.MentalBreak)
             employee.ForceState(EmployeeState.Drafted);
     }

@@ -930,7 +930,7 @@ public class EmployeeStatsController : MonoBehaviour
         }
     }
 
-    private static float SleepDeprivedThreshold
+    internal static float SleepDeprivedThreshold
     {
         get
         {

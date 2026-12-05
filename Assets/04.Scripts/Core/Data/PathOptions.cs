@@ -3,24 +3,23 @@ using System.Collections.Generic;
 /// <summary>
 /// 길찾기 옵션. TilePathfinder.FindPath에 전달하여 구역 제한을 적용합니다.
 ///
-/// 구역 정책:
-///   - allowedZoneIds 설정 시 해당 구역 밖 타일(다른 구역 타일)은 완전 차단
-///   - 구역 미지정(zoneId == -1) 타일(중립 타일)은 항상 통과 허용
-///
-/// 이 설계로 직원은 중립 타일은 자유롭게 통과하되,
-/// 자기에게 배정되지 않은 남의 구역으로는 진입할 수 없습니다.
-///
-/// 구역을 배정받지 않은 직원(= '일반')은 <see cref="Default"/>를 쓰며 맵 전체를 자유롭게 다닙니다.
+/// 구역이 지정된 경우 해당 구역 안의 타일만 허용한다.
 /// </summary>
 public class PathOptions
 {
     /// <summary>
     /// 허용된 구역 ID 집합.
     /// null이면 전체 탐색 허용.
-    /// 설정 시 해당 구역 밖의 '다른 구역 타일'은 완전 차단.
-    /// zoneId == -1 (중립 타일)은 항상 허용.
     /// </summary>
     public HashSet<int> allowedZoneIds;
+    public int? allowedRoomId;
+    public int? requiredPatientZoneId;
+
+    public bool Allows(UnityEngine.Vector2Int tile) =>
+        (allowedZoneIds == null || ZoneManager.instance?.IsTileAllowed(tile, allowedZoneIds) == true) &&
+        (!requiredPatientZoneId.HasValue ||
+            ZoneManager.instance?.GetZone(requiredPatientZoneId.Value)?.ContainsTile(tile) != false) &&
+        (!allowedRoomId.HasValue || RoomManager.instance?.GetRoomId(tile) == allowedRoomId.Value);
 
     // ── 프리셋 ──
 
@@ -35,7 +34,6 @@ public class PathOptions
 
     /// <summary>
     /// 특정 구역 안에서만 이동하는 옵션.
-    /// 해당 구역 타일 + 중립 타일만 통과 허용.
     /// </summary>
     public static PathOptions ForZone(int zoneId)
     {

@@ -377,8 +377,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
     /// <summary>
     /// AI가 호출: 직원에게 적합한 작업을 자동으로 찾아 할당합니다.
-    /// workZoneId가 유효하면 해당 구역 내 태스크를 우선 탐색합니다.
-    /// 구역 내 태스크가 없으면 구역 미할당 상태에서 전체 탐색으로 fallback합니다.
+    /// 배정된 구역 안에서만 태스크를 탐색합니다.
     /// priorityBelow를 주면 직원 우선순위 값이 그보다 작은(=더 급한) 작업만 후보로 삼습니다 (요양 판정용).
     /// </summary>
     public bool TryAssignWorkToEmployee(Employee employee, int workZoneId = -1, int priorityBelow = int.MaxValue)
@@ -414,22 +413,9 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                       $"활성화된 작업: [{string.Join(",", enabledTypes)}], 전체 작업물 수={allOrders.Count}");
         }
 
-        // 구역 지정: 구역 내 태스크 우선 시도
-        Zone workZone = (workZoneId >= 0 && ZoneManager.instance != null)
-            ? ZoneManager.instance.GetZone(workZoneId)
-            : null;
-
-        if (workZone != null)
-        {
-            if (TryAssignInZone(employee, enabledTypes, workZone))
-                return true;
-            // 구역 내 작업 없음 → fallback
-            if (showDebugInfo)
-                Debug.Log($"[WorkSystemManager] 구역 내 작업 없음 → 전체 탐색으로 fallback");
-        }
-
-        // 전체 탐색 (구역 미지정 또는 구역 내 작업 없음)
-        return TryAssignGlobal(employee, enabledTypes);
+        Zone workZone = employee.ZoneAssignment?.AssignedZone ??
+            (workZoneId >= 0 ? ZoneManager.instance?.GetZone(workZoneId) : null);
+        return TryAssignAvailableWork(employee, enabledTypes, workZone);
     }
 
     /// <summary>
@@ -441,41 +427,16 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         if (employee == null || SaveManager.instance?.IsLoading == true) return false;
         List<WorkType> types = employee.GetEnabledWorkTypes();
         types.RemoveAll(t => employee.GetWorkPriority(t) >= priorityBelow);
-        return types.Count > 0 && GetCandidateOrders(employee, types).Any();
+        var zone = employee.ZoneAssignment?.AssignedZone;
+        return (types.Contains(WorkType.Research) && employee.CanPerformWork(WorkType.Research) &&
+                FindResearchBench(employee, zone) != null) ||
+               GetCandidateOrders(employee, types).Any(o => zone == null ||
+                   o.GetPendingTasksInZone(zone, employee).Count > 0);
     }
 
-    /// <summary>구역 내 태스크만 대상으로 할당을 시도합니다.</summary>
-    private bool TryAssignInZone(Employee employee, List<WorkType> enabledTypes, Zone zone)
+    private bool TryAssignAvailableWork(Employee employee, List<WorkType> enabledTypes, Zone zone)
     {
-        var candidates = GetCandidateOrders(employee, enabledTypes).ToList();
-        if (showDebugInfo)
-            Debug.Log($"[WorkSystemManager] 구역 내 후보 작업물 수={candidates.Count}");
-
-        foreach (var order in candidates)
-        {
-            // 작업물 내에 구역 내 태스크가 하나라도 있는지 확인
-            int zoneTaskCount = order.GetPendingTasksInZone(zone, employee).Count;
-            if (zoneTaskCount == 0)
-            {
-                if (showDebugInfo)
-                    Debug.Log($"[WorkSystemManager]   '{order.orderName}': 구역 내 태스크 없음, 스킵");
-                continue;
-            }
-
-            if (AssignEmployeeToOrderInZone(employee, order, zone))
-                return true;
-        }
-        return false;
-    }
-
-    /// <summary>전체 작업물에서 할당을 시도합니다.</summary>
-    private bool TryAssignGlobal(Employee employee, List<WorkType> enabledTypes)
-    {
-        var candidates = GetCandidateOrders(employee, enabledTypes).ToList();
-        if (showDebugInfo)
-            Debug.Log($"[WorkSystemManager] 전체 후보 작업물 수={candidates.Count}");
-
-        // 연구는 작업물이 아니라 작업대 자리 — 직원의 작업 순서에서 연구 차례가 오면 빈 작업대에 앉힌다
+        var candidates = GetCandidateOrders(employee, enabledTypes);
         int researchPriority = enabledTypes.Contains(WorkType.Research) && employee.CanPerformWork(WorkType.Research)
             ? employee.GetWorkPriority(WorkType.Research) : int.MaxValue;
         bool researchTried = false;
@@ -484,52 +445,38 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             if (!researchTried && employee.GetWorkPriority(order.workType) > researchPriority)
             {
                 researchTried = true;
-                if (TryAssignResearch(employee)) return true;
+                if (TryAssignResearch(employee, zone)) return true;
             }
-            if (AssignEmployeeToOrder(employee, order))
+            if (zone != null && order.GetPendingTasksInZone(zone, employee).Count == 0) continue;
+            if (AssignEmployeeToOrderInZone(employee, order, zone))
                 return true;
         }
-        if (!researchTried && researchPriority != int.MaxValue && TryAssignResearch(employee)) return true;
+        if (!researchTried && researchPriority != int.MaxValue && TryAssignResearch(employee, zone)) return true;
 
-        if (candidates.Count == 0)
-        {
-            if (showDebugInfo)
-            {
-                // 후보가 0인 이유 추적 (어떤 작업물이 왜 걸러졌는지)
-                foreach (var order in allOrders)
-                {
-                    string reason = "";
-                    if (!enabledTypes.Contains(order.workType)) reason += $"타입{order.workType}활성안됨,";
-                    if (!order.isActive) reason += "비활성,";
-                    if (order.isPaused) reason += "일시정지,";
-                    if (!order.CanAssignWorker()) reason += $"할당불가(pending={order.taskQueue.PendingCount},workers={order.assignedWorkers.Count}/{order.maxAssignedWorkers}),";
-                    if (!string.IsNullOrEmpty(reason))
-                        Debug.Log($"[WorkSystemManager]   '{order.orderName}' 제외: {reason}");
-                }
-            }
-            return false;
-        }
-
-        if (showDebugInfo)
-            Debug.LogWarning($"[WorkSystemManager] {employee.Data?.employeeName}: 모든 후보 작업물 할당 실패");
         return false;
     }
 
-    /// <summary>진행 중인 연구가 있고 비어 있는, 걸어서 닿는 작업대에 직원을 앉힌다</summary>
-    private bool TryAssignResearch(Employee employee)
+    private ResearchWorkbench FindResearchBench(Employee employee, Zone zone)
     {
         var movement = employee.GetComponent<EmployeeMovement>();
-        if (movement == null) return false;
+        if (movement == null) return null;
         foreach (var bench in ResearchWorkbench.All)
         {
             if (bench == null || !bench.CanAutoAssign) continue;
-            if (!movement.CanReachExactTile(Vector2Int.FloorToInt(bench.WorkPosition))) continue;
-            bench.StartResearch(employee);
-            if (bench.CurrentWorker != employee) continue;
-            if (showDebugInfo) Debug.Log($"[WorkSystemManager] {employee.Data?.employeeName}: 연구 자동 배정");
-            return true;
+            var cell = Vector2Int.FloorToInt(bench.WorkPosition);
+            if (zone != null && !zone.ContainsTile(cell)) continue;
+            if (movement.CanReachExactTile(cell, zone != null ? PathOptions.ForZone(zone.zoneId) : null))
+                return bench;
         }
-        return false;
+        return null;
+    }
+
+    private bool TryAssignResearch(Employee employee, Zone zone)
+    {
+        var bench = FindResearchBench(employee, zone);
+        if (bench == null) return false;
+        bench.StartResearch(employee);
+        return bench.CurrentWorker == employee;
     }
 
     /// <summary>
@@ -580,7 +527,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     }
 
     /// <summary>
-    /// 플레이어가 특정 직원을 특정 작업물에 수동으로 할당합니다 (구역 필터 없음).
+    /// 플레이어가 특정 직원을 구역 안의 작업에 수동으로 할당합니다.
     /// </summary>
     public bool AssignEmployeeToOrder(Employee employee, WorkOrder order)
         => AssignEmployeeToOrderInZone(employee, order, null);
@@ -602,7 +549,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     private bool AssignForcedWork(Employee worker, WorkOrder order, WorkTask task, float progress)
     {
         if (!order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
-            !task.CanBeAssignedTo(worker)) return false;
+            !task.CanBeAssignedTo(worker) || worker.ZoneAssignment?.Allows(task.GetPosition()) == false) return false;
 
         worker.CancelWork();
         if (!order.AssignWorker(worker)) return false;
@@ -623,7 +570,8 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
     internal bool TryStartForcedWork(Employee worker, string label, IWorkTarget target)
     {
-        if (target == null || !CanForceWork(worker, target.GetWorkType()) || !target.IsWorkAvailable()) return false;
+        if (target == null || !CanForceWork(worker, target.GetWorkType()) || !target.IsWorkAvailable() ||
+            worker.ZoneAssignment?.Allows(target.GetWorkPosition()) == false) return false;
         foreach (var existing in allOrders)
             if (existing.IsForcedOnly && existing.targets.Contains(target)) return false;
 
@@ -718,6 +666,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     /// </summary>
     private bool AssignNextTaskFromQueue(Employee worker, WorkOrder order, Zone zone = null)
     {
+        zone = worker.ZoneAssignment?.AssignedZone ?? zone;
         WorkTask task = zone != null
             ? order.AssignNextTaskToWorkerInZone(worker, zone)
             : order.AssignNextTaskToWorker(worker);
