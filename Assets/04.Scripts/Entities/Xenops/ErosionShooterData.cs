@@ -31,4 +31,8 @@ public class ErosionShooterData : XenopsData
 
     [Tooltip("벽·건설물 명중 시 가하는 구조물 피해량 (Building.TakeDamage). 지형 타일은 1발에 파괴됨)")]
     [Min(0f)] public float structureDamage = 50f;
+
+    [Header("추적 대상")]
+    [Tooltip("None이면 프리팹 설정(ErosionShooterBehavior.trackingTargets)을 따른다. 같은 프리팹을 쓰는 적끼리 노리는 대상을 다르게 할 때 쓴다 (예: 변이체는 직원·건물 중 가장 가까운 것 — 사용자 결정).")]
+    public TrackTargetType trackingOverride = TrackTargetType.None;
 }

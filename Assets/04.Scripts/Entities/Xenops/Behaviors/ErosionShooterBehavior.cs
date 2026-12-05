@@ -160,6 +160,9 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             enabled = false;
             return;
         }
+        // 데이터에 추적 대상이 따로 정해져 있으면 프리팹 설정보다 우선 (변이체: 직원·건물 중 가장 가까운 것)
+        if (_data.trackingOverride != TrackTargetType.None) trackingTargets = _data.trackingOverride;
+
         // 스탯 캐시
         var s           = _data.hostileStats;
         _moveSpeed      = s.moveSpeed;

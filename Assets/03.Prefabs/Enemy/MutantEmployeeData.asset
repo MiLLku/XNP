@@ -54,3 +54,4 @@ MonoBehaviour:
   erosionOnHit: 12
   healthDamageOnHit: 1
   structureDamage: 50
+  trackingOverride: 3
