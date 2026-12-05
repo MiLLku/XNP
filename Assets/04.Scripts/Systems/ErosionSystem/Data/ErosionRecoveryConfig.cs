@@ -82,6 +82,10 @@ public class ErosionRecoveryConfig : ScriptableObject
     [Tooltip("발원지가 된 직원 한 명이 방에 넣는 초당 침식량.\n방 침식은 그 직원의 침식 수치를 넘지 않습니다.")]
     [Min(0f)] public float employeeEmitPerSecond = 0.03f;
 
+    [Header("방 침식 유입 — 변이체")]
+    [Tooltip("변이체 한 마리가 방에 넣는 초당 침식량 (직원보다 빠르게 — 사용자 결정).\n방 침식은 그 변이체의 침식 수치(변이 순간 원래 직원의 침식)를 넘지 않습니다. 기준값은 직원과 같습니다.")]
+    [Min(0f)] public float mutantEmitPerSecond = 0.5f;
+
     [Header("방 침식 유입 — 문")]
     [Tooltip("문이 여닫히는 순간 양쪽 공간의 침식이 섞이는 비율 (0~1). 한쪽이 실외면 방만 바깥 값으로 끌려갑니다.")]
     [Range(0f, 1f)] public float doorErosionExchangeRate = 0.05f;

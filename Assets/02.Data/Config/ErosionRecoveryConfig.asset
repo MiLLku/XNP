@@ -25,6 +25,7 @@ MonoBehaviour:
   purificationItemAmount: 80
   employeeEmitThreshold: 0
   employeeEmitPerSecond: 0.03
+  mutantEmitPerSecond: 0.5
   doorErosionExchangeRate: 0.05
   wallSeepRate: 0.003
   propagationCheckInterval: 8
