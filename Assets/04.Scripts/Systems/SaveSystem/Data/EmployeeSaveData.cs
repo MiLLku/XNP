@@ -211,8 +211,11 @@ public class EmployeeSaveData
     public bool waitingAfterForcedWork;
     public bool forcedWorkInProgress;
 
-    /// <summary>전투 태세 (CombatStance int 값). 구 세이브는 마이그레이션이 Guard로 보정</summary>
-    public int combatStance = (int)CombatStance.Guard;
+    /// <summary>전투 태세 및 점령 기준 칸과 직접 공격 대상</summary>
+    public int combatStance = (int)CombatStance.None;
+    public int combatRoomX;
+    public int combatRoomY;
+    public int combatTargetId;
 
     #endregion
 

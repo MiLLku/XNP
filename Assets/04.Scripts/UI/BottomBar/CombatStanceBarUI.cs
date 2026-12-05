@@ -6,10 +6,8 @@ using UnityEngine.UI;
 /// <summary>
 /// 전투 태세 바.
 /// Normal 모드에서 직원을 클릭하면 하단에 표시된다:
-///   [이름] [소집/해제] | [점거] [방어] [경계] [카이팅]
+///   [이름] [소집/해제] | [점령] [경계]
 ///
-/// - 태세 버튼은 소집 중 + 가용 태세(CanUseStance)만 활성화된다
-///   (방어 = 근접+방어형 장비, 카이팅 = 원거리 무기)
 /// - 우클릭 이동 명령은 InteractionManager가 처리
 /// - 루트는 항상 활성(선택 이벤트 구독 유지), content만 토글
 /// </summary>
@@ -26,10 +24,8 @@ public class CombatStanceBarUI : MonoBehaviour
     [SerializeField] private TMP_Text draftButtonText;
 
     [Header("태세 버튼")]
-    [SerializeField] private Button holdButton;
-    [SerializeField] private Button defendButton;
+    [SerializeField] private Button occupyButton;
     [SerializeField] private Button guardButton;
-    [SerializeField] private Button kitingButton;
 
     private static readonly Color ColActive   = new Color(0.25f, 0.55f, 1.00f);
     private static readonly Color ColInactive = new Color(0.14f, 0.14f, 0.18f);
@@ -51,10 +47,8 @@ public class CombatStanceBarUI : MonoBehaviour
     private void Awake()
     {
         draftButton?.onClick.AddListener(OnDraftClicked);
-        holdButton?.onClick.AddListener(()   => OnStanceClicked(CombatStance.HoldPosition));
-        defendButton?.onClick.AddListener(() => OnStanceClicked(CombatStance.Defend));
+        occupyButton?.onClick.AddListener(()   => OnStanceClicked(CombatStance.Occupy));
         guardButton?.onClick.AddListener(()  => OnStanceClicked(CombatStance.Guard));
-        kitingButton?.onClick.AddListener(() => OnStanceClicked(CombatStance.Kiting));
 
         if (content != null) content.SetActive(false);
     }
@@ -126,10 +120,9 @@ public class CombatStanceBarUI : MonoBehaviour
         if (draftButton != null) draftButton.interactable = !selected.IsIncapacitated;
         SetButtonColor(draftButton, drafted ? ColDrafted : ColInactive);
 
-        RefreshStanceButton(holdButton,   CombatStance.HoldPosition, drafted);
-        RefreshStanceButton(defendButton, CombatStance.Defend,       drafted);
+        RefreshStanceButton(occupyButton,   CombatStance.Occupy, drafted);
         RefreshStanceButton(guardButton,  CombatStance.Guard,        drafted);
-        RefreshStanceButton(kitingButton, CombatStance.Kiting,       drafted);
+
     }
 
     private void RefreshStanceButton(Button btn, CombatStance stance, bool drafted)

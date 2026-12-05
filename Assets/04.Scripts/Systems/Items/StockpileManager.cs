@@ -49,10 +49,12 @@ public class StockpileManager : DestroySingleton<StockpileManager>
     /// from에서 닿을 수 있는 가장 가까운 운영 중 Stockpile. 창고는 있어도 전부 닿을 수 없으면 null.
     /// (GetNearestStockpile의 null은 "창고 자체가 없음"이라 인벤토리 직행 폴백과 구분해야 한다)
     /// </summary>
-    public Stockpile GetNearestReachableStockpile(Vector2Int from)
+    public Stockpile GetNearestReachableStockpile(Vector2Int from,
+        System.Predicate<Vector3> canUsePosition = null)
     {
         return _stockpiles
-            .Where(s => s != null && s.IsOperational && ReachabilityMap.CanReach(from, s.GetDepositPosition()))
+            .Where(s => s != null && s.IsOperational &&
+                canUsePosition?.Invoke(s.GetDepositPosition()) != false && ReachabilityMap.CanReach(from, s.GetDepositPosition()))
             .OrderBy(s => Vector2Int.Distance(from,
                 new Vector2Int(
                     Mathf.FloorToInt(s.transform.position.x),

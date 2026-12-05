@@ -67,6 +67,7 @@ public class EmployeeMovement : MonoBehaviour
 
     /// <summary>현재 이동에 사용 중인 PathOptions</summary>
     private PathOptions currentPathOptions;
+    private Vector3? lastPositionInZone;
     private bool requireExactGoal;
 
     /// <summary>현재 낙하 중 여부</summary>
@@ -239,7 +240,8 @@ public class EmployeeMovement : MonoBehaviour
         Vector2Int foot = GetFootTile();
         if (pathfinder == null || pathfinder.HasBodyClearance(foot)) return;
 
-        if (hasSafePosition && CanRestAt(WorldToFootTile(lastSafePosition)))
+        if (hasSafePosition && CanRestAt(WorldToFootTile(lastSafePosition)) &&
+            ApplyAssignedZone(null).Allows(WorldToFootTile(lastSafePosition)))
         {
             transform.position = lastSafePosition;
             return;
@@ -250,7 +252,7 @@ public class EmployeeMovement : MonoBehaviour
             for (int dx = -1; dx <= 1; dx++)
             {
                 var candidate = new Vector2Int(foot.x + dx, foot.y + dy);
-                if (!CanRestAt(candidate)) continue;
+                if (!CanRestAt(candidate) || !ApplyAssignedZone(null).Allows(candidate)) continue;
                 transform.position = TileToWorld(candidate);
                 return;
             }
@@ -269,17 +271,33 @@ public class EmployeeMovement : MonoBehaviour
         return !isMoving && !isFalling && foot == WorldToFootTile(workPosition) && CanRestAt(foot);
     }
 
+    private PathOptions ApplyAssignedZone(PathOptions options)
+    {
+        var zone = employee?.ZoneAssignment?.AssignedZone;
+        if (zone == null) return options ?? PathOptions.Default;
+        var restricted = employee.ZoneAssignment.GetPathOptions();
+        if (options?.allowedRoomId != null || options?.requiredPatientZoneId != null)
+            return new PathOptions
+            {
+                allowedZoneIds = restricted.allowedZoneIds,
+                allowedRoomId = options.allowedRoomId,
+                requiredPatientZoneId = options.requiredPatientZoneId,
+            };
+        return restricted;
+    }
+
     internal float EstimateTravelTime(Vector2Int from, Vector2Int to, bool exactGoal)
     {
         if (pathfinder == null || ReachabilityMap.Current?.IsReachable(from, to) == false)
             return float.PositiveInfinity;
 
-        return pathfinder.GetPathCost(from, to, allowGoalFallback: !exactGoal) / Mathf.Max(0.1f, tileTransitionSpeed);
+        return pathfinder.GetPathCost(from, to, allowGoalFallback: !exactGoal, options: ApplyAssignedZone(null)) / Mathf.Max(0.1f, tileTransitionSpeed);
     }
 
     internal bool CanReachExactTile(Vector2Int goal, PathOptions options = null)
     {
-        if (pathfinder == null || isFalling || !pathfinder.IsValidPosition(goal)) return false;
+        options = ApplyAssignedZone(options);
+        if (pathfinder == null || isFalling || !pathfinder.IsValidPosition(goal) || !options.Allows(goal)) return false;
         Vector2Int from = GetFootTile();
         return from == goal ||
             (ReachabilityMap.Current?.IsReachable(from, goal, options) != false &&
@@ -292,7 +310,31 @@ public class EmployeeMovement : MonoBehaviour
 
     void Update()
     {
+        KeepPhysicalMovementInZone();
         CheckGroundAndFall();
+    }
+
+    private void KeepPhysicalMovementInZone()
+    {
+        var zone = employee?.ZoneAssignment?.AssignedZone;
+        if (zone == null)
+        {
+            lastPositionInZone = null;
+            return;
+        }
+
+        if (zone.ContainsTile(GetFootTile()))
+        {
+            lastPositionInZone = transform.position;
+            return;
+        }
+
+        // 새 구역 밖에서 배정받은 직원은 강제로 순간이동하지 않는다.
+        if (!lastPositionInZone.HasValue || !zone.ContainsTile(WorldToFootTile(lastPositionInZone.Value)))
+            return;
+
+        transform.position = lastPositionInZone.Value;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
     }
 
     #endregion
@@ -351,11 +393,22 @@ public class EmployeeMovement : MonoBehaviour
         Vector2Int foot = GetFootTile();
         float endY = Mathf.Max(1f, start.y - fallSpeed * deltaTime);
         int endTileY = Mathf.FloorToInt(endY);
+        var zone = employee?.ZoneAssignment?.AssignedZone;
+        bool insideZone = zone?.ContainsTile(foot) == true;
 
         // 고배속이나 프레임 지연에도 통과한 첫 발판에서 착지한다.
         for (int y = foot.y - 1; y >= endTileY; y--)
         {
             var crossed = new Vector2Int(foot.x, y);
+            if (insideZone && !zone.ContainsTile(crossed))
+            {
+                var safe = WorldToFootTile(lastSafePosition);
+                if (hasSafePosition && zone.ContainsTile(safe) && CanRestAt(safe))
+                    LandOnGround(safe);
+                else
+                    transform.position = new Vector3(start.x, y + 1.04f, start.z);
+                return;
+            }
             if (!pathfinder.HasBodyClearance(crossed)) return;
             if (!pathfinder.HasFooting(crossed)) continue;
             LandOnGround(crossed);
@@ -466,8 +519,7 @@ public class EmployeeMovement : MonoBehaviour
     }
 
     /// <summary>
-    /// 제한 없이(맵 전체) 이동합니다.
-    /// 직원의 배정 구역 안으로 제한하려면 EmployeeZoneAssignment.GetPathOptions()를 넘기세요.
+    /// 직원의 배정 구역 정책을 적용해 이동합니다.
     /// </summary>
     /// <param name="worldDestination">목표 월드 좌표</param>
     /// <param name="onComplete">이동 성공 시 콜백</param>
@@ -511,13 +563,20 @@ public class EmployeeMovement : MonoBehaviour
             return;
         }
 
+        options = ApplyAssignedZone(options);
+        Vector2Int goalTile = WorldToFootTile(worldDestination);
+        if (!options.Allows(goalTile))
+        {
+            onFailed?.Invoke();
+            return;
+        }
+
         StopMoving();
 
         // StopMoving 이후에 설정한다 — 재탐색 시에도 같은 정책을 쓰기 위해 유지되어야 한다.
         currentPathOptions = options;
 
         Vector2Int currentTile = GetFootTile();
-        Vector2Int goalTile = WorldToFootTile(worldDestination);
         bool ladderGoal = pathfinder.IsLadder(goalTile);
         requireExactGoal = exactGoal || ladderGoal;
         if (requireExactGoal) worldDestination = TileToWorld(goalTile);
@@ -673,6 +732,13 @@ public class EmployeeMovement : MonoBehaviour
             // ─────────────────────────────────────────────────────────────────
 
             Vector2Int prevTile = (currentPathIndex > 0) ? currentPath[currentPathIndex - 1] : GetFootTile();
+            if (!TilePathfinder.AllowsStep(prevTile, nextTile, currentPathOptions))
+            {
+                var fail = onMoveFailed;
+                StopMoving();
+                fail?.Invoke();
+                return;
+            }
             int heightDiff = nextTile.y - prevTile.y;
 
             if (showDebugLogs)
@@ -680,46 +746,38 @@ public class EmployeeMovement : MonoBehaviour
                 Debug.Log($"[EmployeeMovement] 타일 이동: {prevTile} -> {nextTile} (높이차: {heightDiff})");
             }
 
-            // ── 문(Door) 처리 ────────────────────────────────────────────────────
             Door doorAtNext = DoorManager.instance?.GetDoorAt(nextTile);
-            if (doorAtNext != null)
+            bool holdingDoor = doorAtNext != null && !doorAtNext.IsBroken;
+            if (holdingDoor && !doorAtNext.RequestOpen())
             {
-                if (!doorAtNext.InteractionAllowed && !doorAtNext.IsBroken)
-                {
-                    // 잠긴 문이고 파손되지 않음 → 이동 실패
-                    if (showDebugLogs)
-                        Debug.Log($"[EmployeeMovement] 문이 잠겨 이동 불가: {nextTile}");
-
-                    EnablePhysicsForMovement(true);
-                    var failCb     = onMoveFailed;
-                    isMoving       = false;
-                    currentPath    = null;
-                    currentPathIndex   = 0;
-                    onReachDestination = null;
-                    onMoveFailed       = null;
-                    failCb?.Invoke();
-                    return;
-                }
-
-                if (!doorAtNext.IsPassable)
-                {
-                    // 아직 닫혀 있음 → 열기 요청 후 완전히 열릴 때까지 대기
-                    doorAtNext.RequestOpen();
-                    if (showDebugLogs)
-                        Debug.Log($"[EmployeeMovement] 문 열리는 중 대기: {nextTile}");
-
-                    await UniTask.WaitUntil(() => doorAtNext.IsPassable || !isMoving, GameLoop.Frame, ct);
-
-                    if (!isMoving) return; // 대기 중 이동이 외부에서 중단된 경우
-                }
+                var fail = onMoveFailed;
+                StopMoving();
+                fail?.Invoke();
+                return;
             }
-            // ─────────────────────────────────────────────────────────────────────
 
-            await MoveToTileAsync(nextTile, heightDiff, ct);
+            try
+            {
+                if (holdingDoor && !doorAtNext.IsPassable)
+                {
+                    await UniTask.WaitUntil(() => doorAtNext == null || doorAtNext.IsPassable ||
+                        !doorAtNext.InteractionAllowed, GameLoop.Frame, ct);
+                    if (doorAtNext != null && !doorAtNext.IsPassable)
+                    {
+                        var fail = onMoveFailed;
+                        StopMoving();
+                        fail?.Invoke();
+                        return;
+                    }
+                }
+                await MoveToTileAsync(nextTile, heightDiff, ct);
+            }
+            finally
+            {
+                if (holdingDoor && doorAtNext != null) doorAtNext.ReleaseOpen();
+            }
+            if (!isMoving || ct.IsCancellationRequested) return;
             if (GetFootTile() == nextTile && CanRestAt(nextTile)) RememberSafePosition(nextTile);
-
-            // 문 통과 완료 → 요청 카운터 감소
-            doorAtNext?.ReleaseOpen();
 
             currentPathIndex++;
         }
@@ -731,6 +789,7 @@ public class EmployeeMovement : MonoBehaviour
         if (isMoving && reachedGoalTile && Vector3.Distance(transform.position, targetPosition) > stoppingDistance)
         {
             await MoveToPositionAsync(targetPosition, ct);
+            if (!isMoving || ct.IsCancellationRequested) return;
         }
 
         EnablePhysicsForMovement(true);
@@ -790,12 +849,14 @@ public class EmployeeMovement : MonoBehaviour
             float fractionOfJourney = distCovered / journeyLength;
 
             Vector3 newPos = Vector3.Lerp(startPos, endPos, fractionOfJourney);
+            if (!CanContinueRestrictedMove(newPos, startPos)) return;
             transform.position = newPos;
             UpdateSpriteDirection(endPos.x - startPos.x);
 
             await UniTask.Yield(GameLoop.Frame, ct);
         }
 
+        if (!CanContinueRestrictedMove(endPos, startPos)) return;
         transform.position = endPos;
         isClimbing = false; // 타일 이동 완료 → 낙하 판정 복원
 
@@ -824,6 +885,16 @@ public class EmployeeMovement : MonoBehaviour
     /// </summary>
     /// <param name="targetPos">목표 월드 좌표</param>
     /// <param name="ct">이동 취소 토큰</param>
+    private bool CanContinueRestrictedMove(Vector3 position, Vector3 start)
+    {
+        var cell = WorldToFootTile(position);
+        if (cell == WorldToFootTile(start) || currentPathOptions?.Allows(cell) != false) return true;
+        var fail = onMoveFailed;
+        StopMoving();
+        fail?.Invoke();
+        return false;
+    }
+
     private async UniTask MoveToPositionAsync(Vector3 targetPos, CancellationToken ct)
     {
         Vector3 startPos = transform.position;
@@ -837,13 +908,15 @@ public class EmployeeMovement : MonoBehaviour
             float distCovered = (Time.time - startTime) * tileTransitionSpeed;
             float fractionOfJourney = distCovered / journeyLength;
 
-            transform.position = Vector3.Lerp(startPos, targetPos, fractionOfJourney);
+            Vector3 position = Vector3.Lerp(startPos, targetPos, fractionOfJourney);
+            if (!CanContinueRestrictedMove(position, startPos)) return;
+            transform.position = position;
             UpdateSpriteDirection(targetPos.x - startPos.x);
 
             await UniTask.Yield(GameLoop.Frame, ct);
         }
 
-        transform.position = targetPos;
+        if (CanContinueRestrictedMove(targetPos, startPos)) transform.position = targetPos;
     }
 
     /// <summary>

@@ -226,6 +226,7 @@ public class ResearchWorkbench : MonoBehaviour, IBuildingFunction
             return;
         }
 
+        if (worker.ZoneAssignment?.Allows(WorkPosition) == false) return;
         _currentWorker = worker;
         _isResearching = true;
 

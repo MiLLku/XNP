@@ -206,7 +206,8 @@ public void Despawn(DroppedItem item)
     /// 다중 픽업(carryCapacity)에 사용됩니다. exclude로 첫 픽업한 아이템을 제외할 수 있습니다.
     /// </summary>
     /// <summary>조건에 맞고 from에서 걸어서 닿는 가장 가까운 집을 수 있는 더미 (없으면 null)</summary>
-    public DroppedItem FindNearestAvailable(Vector2Int from, System.Predicate<ItemData> accept)
+    public DroppedItem FindNearestAvailable(Vector2Int from, System.Predicate<ItemData> accept,
+        System.Predicate<Vector3> canUsePosition = null)
     {
         DroppedItem best = null;
         float bestDist = float.MaxValue;
@@ -214,7 +215,7 @@ public void Despawn(DroppedItem item)
         {
             if (i == null || !i.IsAvailable || i.itemData == null || (accept != null && !accept(i.itemData))) continue;
             Vector3 p = ((IMaterialSource)i).GetWithdrawPosition();
-            if (!ReachabilityMap.CanReach(from, p)) continue;
+            if (canUsePosition?.Invoke(p) == false || !ReachabilityMap.CanReach(from, p)) continue;
             float d = Vector2.Distance(from, p);
             if (d < bestDist) { best = i; bestDist = d; }
         }

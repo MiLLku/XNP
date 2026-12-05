@@ -199,11 +199,11 @@ public class TilePathfinder
         return FindPath(start, goal, null);
     }
 
-    internal float GetPathCost(Vector2Int start, Vector2Int goal, bool allowGoalFallback)
+    internal float GetPathCost(Vector2Int start, Vector2Int goal, bool allowGoalFallback, PathOptions options)
     {
-        if (start == goal && IsValidPosition(start)) return 0f;
+        if (start == goal && IsValidPosition(start) && options?.Allows(start) != false) return 0f;
 
-        var path = FindPath(start, goal, null, allowGoalFallback, logFailure: false);
+        var path = FindPath(start, goal, options, allowGoalFallback, logFailure: false);
         if (path == null) return float.PositiveInfinity;
 
         float cost = 0f;
@@ -222,10 +222,11 @@ public class TilePathfinder
     public List<Vector2Int> FindPath(Vector2Int start, Vector2Int goal, PathOptions options,
         bool allowGoalFallback = true, bool logFailure = true)
     {
+        if (options?.Allows(goal) == false) return null;
         if (!IsValidPosition(goal))
         {
             if (!allowGoalFallback) return null;
-            Vector2Int? nearestValid = FindNearestValidPosition(goal);
+            Vector2Int? nearestValid = FindNearestValidPosition(goal, options);
             if (nearestValid.HasValue)
                 goal = nearestValid.Value;
             else
@@ -354,7 +355,7 @@ public class TilePathfinder
         return true;
     }
 
-    private Vector2Int? FindNearestValidPosition(Vector2Int target)
+    private Vector2Int? FindNearestValidPosition(Vector2Int target, PathOptions options)
     {
         for (int radius = 1; radius <= 3; radius++)
         {
@@ -365,7 +366,7 @@ public class TilePathfinder
                     if (Mathf.Abs(dx) != radius && Mathf.Abs(dy) != radius) continue;
 
                     Vector2Int candidate = target + new Vector2Int(dx, dy);
-                    if (IsValidPosition(candidate))
+                    if (IsValidPosition(candidate) && options?.Allows(candidate) != false)
                         return candidate;
                 }
             }
@@ -624,16 +625,29 @@ public class TilePathfinder
             if (IsDiggable(to + Vector2Int.up)) baseCost += DIG_COST;
         }
 
-        // 허용 구역 외 타일 완전 차단
-        // toZoneId == -1 (구역 미지정 = 중립 타일)은 항상 통과 허용
-        if (options != null && options.allowedZoneIds != null && ZoneManager.instance != null)
-        {
-            // 구역은 겹칠 수 있으므로 '이 타일의 구역'을 하나로 묻지 않는다
-            if (!ZoneManager.instance.IsTileAllowed(to, options.allowedZoneIds))
-                return float.MaxValue;
-        }
+        if (!AllowsStep(from, to, options)) return float.MaxValue;
 
         return baseCost;
+    }
+
+    internal static bool AllowsStep(Vector2Int from, Vector2Int to, PathOptions options)
+    {
+        if (options == null || (options.allowedZoneIds == null && !options.allowedRoomId.HasValue &&
+            !options.requiredPatientZoneId.HasValue))
+            return true;
+        if (from == to) return true; // 구역 배정 당시 바깥에 있으면 인접한 구역 칸으로 진입 가능
+        if (!options.Allows(to)) return false;
+
+        // 대각선 계단과 긴 하강도 실제 발이 지나는 칸을 확인한다.
+        var start = new Vector2(from.x + 0.5f, from.y + 0.04f);
+        var end = new Vector2(to.x + 0.5f, to.y + 0.04f);
+        int steps = 4 * Mathf.Max(Mathf.Abs(to.x - from.x), Mathf.Abs(to.y - from.y));
+        for (int i = 1; i < steps; i++)
+        {
+            var cell = Vector2Int.FloorToInt(Vector2.Lerp(start, end, i / (float)steps));
+            if (cell != from && !options.Allows(cell)) return false;
+        }
+        return true;
     }
 
     private bool IsInBounds(Vector2Int pos)

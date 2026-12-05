@@ -460,12 +460,6 @@ public class Employee : MonoBehaviour
         if (equipment != null)
         {
             float reduction = equipment.GetTotalDamageReduction();
-            // 방어 태세: 방어형 장비 감쇄 증폭 (최대 90% 클램프)
-            if (combat != null && combat.IsDefending)
-            {
-                var cfg = EmployeeManager.instance?.CombatConfig;
-                reduction = Mathf.Min(90f, reduction * (cfg != null ? cfg.defendReductionMultiplier : 1.5f));
-            }
             if (reduction > 0f) amount *= 1f - reduction / 100f;
             if (countsAsHit) equipment.NotifyDamageTaken();
         }

@@ -264,7 +264,7 @@ public static class SaveMigration
         {
             foreach (var employee in data.employees)
             {
-                employee.combatStance = (int)CombatStance.Guard;
+                employee.combatStance = (int)CombatStance.None;
             }
         }
 

@@ -918,7 +918,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             return;
         }
 
-        Stockpile stockpile = stockpiles.GetNearestReachableStockpile(myTile);
+        Stockpile stockpile = stockpiles.GetNearestReachableStockpile(myTile, position =>
+            employee.ZoneAssignment?.HasZoneAssigned != true ||
+            movement.CanReachExactTile(Vector2Int.FloorToInt(position)));
         if (stockpile == null)
         {
             DropCarryAtFeet(carryPile, "닿는 창고 없음");
@@ -1096,8 +1098,11 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
     private IMaterialSource FindNearestMaterialSource(Vector2Int from, ItemData item, int amount,
         Predicate<IMaterialSource> accept)
     {
-        IMaterialSource stock = StockpileManager.instance?.GetNearestStockpileWith(from, item, amount, accept);
-        IMaterialSource other = MaterialSourceRegistry.instance?.FindNearestWith(from, item, amount, accept);
+        bool CanPickUp(IMaterialSource source) => (accept == null || accept(source)) &&
+            (employee.ZoneAssignment?.HasZoneAssigned != true ||
+             movement.CanReachExactTile(Vector2Int.FloorToInt(source.GetWithdrawPosition())));
+        IMaterialSource stock = StockpileManager.instance?.GetNearestStockpileWith(from, item, amount, CanPickUp);
+        IMaterialSource other = MaterialSourceRegistry.instance?.FindNearestWith(from, item, amount, CanPickUp);
 
         if (stock == null) return other;
         if (other == null) return stock;
@@ -1131,7 +1136,8 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         var candidates = sources
             .Select(source => (source, tile: Vector2Int.FloorToInt(source.GetWithdrawPosition()),
                 count: source.GetStoredAmount(request.itemData)))
-            .Where(pickup => ReachabilityMap.CanReach(start, pickup.source.GetWithdrawPosition()))
+            .Where(pickup => employee.ZoneAssignment?.Allows(pickup.source.GetWithdrawPosition()) != false &&
+                ReachabilityMap.CanReach(start, pickup.source.GetWithdrawPosition()))
             .OrderBy(pickup => Vector2Int.Distance(start, pickup.tile) + Vector2Int.Distance(pickup.tile, destination))
             .ToList();
         var nearby = candidates.GroupBy(pickup => pickup.tile).Take(Mathf.Clamp(amount, 12, 24))
@@ -1973,14 +1979,15 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         reservedMedicalBed = null;
     }
 
-    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct, bool exactTile = false)
+    private async UniTask<bool> WalkToAsync(Vector3 pos, Func<bool> stillValid, CancellationToken ct,
+        bool exactTile = false, PathOptions options = null)
     {
         bool arrived = false, failed = false;
         employee.SetState(EmployeeState.Moving);
         if (exactTile)
-            movement.MoveToExactTile(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+            movement.MoveToExactTile(pos, options, onComplete: () => arrived = true, onFailed: () => failed = true);
         else
-            movement.MoveTo(pos, onComplete: () => arrived = true, onFailed: () => failed = true);
+            movement.MoveTo(pos, options, onComplete: () => arrived = true, onFailed: () => failed = true);
         await UniTask.WaitUntil(() => arrived || failed || !stillValid(), GameLoop.Frame, ct);
         if (!arrived && !failed) movement.StopMoving();
         return arrived && stillValid();
@@ -2012,7 +2019,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
         // 바닥 소생 — '즉시 소생 진행'을 골랐거나 누일 침대가 없다 (옮기지 않고 그 자리에서, 3배 시간)
         Vector3 bedPos = default; MedicalBed medical = null; SleepingBed ordinary = null;
-        if (order.ForceFloor || !RescueOrder.FindBed(patient, out bedPos, out medical, out ordinary))
+        if (order.ForceFloor || !RescueOrder.FindBed(patient, out bedPos, out medical, out ordinary, employee))
         {
             await FloorReviveAsync(order, patient, downed, alreadyCarrying, valid, ct);
             return;
@@ -2033,7 +2040,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             downed.PickUp(employee);
         }
 
-        if (!await WalkToAsync(bedPos, CanContinue, ct, exactTile: true)) { CancelWork(); return; }
+        var carryOptions = new PathOptions { requiredPatientZoneId = patient.ZoneAssignment?.AssignedZone?.zoneId };
+        if (!await WalkToAsync(bedPos, () => CanContinue() && downed.Carrier == employee, ct,
+                exactTile: true, options: carryOptions)) { CancelWork(); return; }
         downed.PutDown(bedPos);
 
         // 3) 소생

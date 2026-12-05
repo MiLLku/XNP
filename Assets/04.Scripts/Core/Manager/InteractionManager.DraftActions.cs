@@ -27,10 +27,15 @@ public partial class InteractionManager
 
         var actions = new List<(string label, Action execute)>();
         var cell = Vector3Int.FloorToInt(world);
+        var hits = Physics2D.OverlapPointAll(world);
+        var enemy = FindHit<Xenops>(hits, e => employee.Combat?.CanOrderAttack(e) == true);
+        if (enemy != null)
+            actions.Add(("공격", () => employee.Combat.OrderAttack(enemy)));
+
         if (employee.Draft.CanStartForcedWork && _workSystemManager != null &&
+            employee.ZoneAssignment?.Allows(world) != false &&
             FogOfWarManager.instance?.IsExplored(cell.x, cell.y) == true)
         {
-            var hits = Physics2D.OverlapPointAll(world);
             AddQueuedWorkActions(actions, employee, cell, hits);
 
             var cache = FindHit<ExplorationCache>(hits);
@@ -208,7 +213,7 @@ public partial class InteractionManager
         if (medical == null || patient == null) return;
         if (labels.Add("즉시 소생 진행"))
             actions.Add(("즉시 소생 진행", () => medical.OrderRescue(patient, employee, floor: true)));
-        if (RescueOrder.FindBed(patient, out _, out _, out _) && labels.Add("이송해 소생 진행"))
+        if (RescueOrder.FindBed(patient, out _, out _, out _, employee) && labels.Add("이송해 소생 진행"))
             actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
     }
 

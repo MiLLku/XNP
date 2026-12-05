@@ -164,6 +164,8 @@ public class EmployeeAI : MonoBehaviour
     /// <summary>배고파서 음식 찾으러 가는 중 (이 시각까지) — 도중에 또 보내지 않게. 콜백이 끊겨도 풀리도록 시각으로 둠</summary>
     private float seekingFoodUntil;
     private float hungerCheckTimer;
+    private DroppedItem claimedFoodPile;
+    private bool recoveringFromDraftExhaustion;
 
     /// <summary>할 일이 없어 어슬렁거리는 중 (걷는 동안 재미가 조금 참)</summary>
     private bool isWandering;
@@ -208,6 +210,7 @@ public class EmployeeAI : MonoBehaviour
     void OnDisable()
     {
         CancelEquipChange();
+        ReleaseFoodClaim();
         hourSubscription?.Dispose();
         hourSubscription = null;
 
@@ -310,13 +313,27 @@ public class EmployeeAI : MonoBehaviour
         if (!enableAutonomousBehavior || employee == null) return;
         if (employee.IsIncapacitated)          return;
         if (employee.State == EmployeeState.MentalBreak)   return;
-        if (draft != null && draft.IsDrafted)              return;
+        if (draft != null && draft.IsDrafted)
+        {
+            InterruptForcedWorkForRest();
+            return;
+        }
+
+        if (recoveringFromDraftExhaustion &&
+            (!isSleeping && employee.State != EmployeeState.Moving ||
+             employee.Needs.fatigue >= EmployeeStatsController.SleepDeprivedThreshold))
+        {
+            recoveringFromDraftExhaustion = false;
+            StopSleeping();
+            if (employee.State == EmployeeState.Resting) employee.SetState(EmployeeState.Idle);
+            MakeDecision();
+        }
 
         // 수면은 순수하게 일정대로 — 수면 시간대가 끝나야(MakeDecision) 깬다. 그 전엔 욕구 판단도 하지 않는다
         if (isSleeping)
         {
             if (employee.State != EmployeeState.Resting) StopSleeping(); // 다른 이유로 깨움(징집·정신 이상 등)
-            else if (TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일(쓰러진 동료 소생 등)이 생기면 깨어 한다
+            else if (!recoveringFromDraftExhaustion && TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일(쓰러진 동료 소생 등)이 생기면 깨어 한다
             else if (employee.Needs.hunger <= SLEEP_WAKE_HUNGER)
             {
                 hungerCheckTimer -= Time.deltaTime;
@@ -405,8 +422,24 @@ public class EmployeeAI : MonoBehaviour
 
     #region 행동 결정
 
+    private void InterruptForcedWorkForRest()
+    {
+        if (Time.deltaTime <= 0f || SaveManager.instance?.IsLoading == true ||
+            draft.ForcedWorkType is not WorkType type ||
+            employee.GetWorkPriority(type) < employee.GetWorkPriority(WorkType.Resting)) return;
+
+        bool exhausted = employee.Needs.fatigue <= 0f;
+        var activity = schedule != null ? schedule.GetCurrentActivity() : ScheduleActivity.Anything;
+        if (!exhausted && (!IsRestActivity(activity) || !CanExecuteActivity(activity))) return;
+
+        draft.SetDrafted(false);
+        recoveringFromDraftExhaustion = exhausted;
+        ExecuteActivity(exhausted ? ScheduleActivity.Sleep : activity);
+    }
+
     private void MakeDecision()
     {
+        if (recoveringFromDraftExhaustion || draft?.IsDrafted == true) return;
         if (finishEquipmentMove != null && movement.IsMovingFor(finishEquipmentMove)) return;
 
         // 스케줄 활동 결정
@@ -573,17 +606,8 @@ public class EmployeeAI : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 해당 시설이 맵에 하나라도 있는지 확인합니다.
-    ///
-    /// 배정 구역 안에 없어도 전체 탐색으로 폴백하므로(FindNearestFacility),
-    /// 여기서 구역으로 걸러내면 직원이 아무것도 못 하고 멈춥니다.
-    /// </summary>
-    private bool HasFacility(string tag)
-    {
-        var objs = FindWithTagCached(tag);
-        return objs.Length > 0 && objs.Any(o => o != null);
-    }
+    private bool HasFacility(string tag) =>
+        FindWithTagCached(tag).Any(o => o != null && zoneAssignment?.Allows(o.transform.position) != false);
 
     #endregion
 
@@ -747,7 +771,11 @@ public class EmployeeAI : MonoBehaviour
 
         CancelCurrentAction();
         var bed = SleepingBed.FindOwnedBy(employee);
-        if (bed == null || movement == null) { StartSleeping(null); return; }
+        if (bed == null || movement == null || zoneAssignment?.Allows(bed.SleepPosition) == false)
+        {
+            StartSleeping(null);
+            return;
+        }
 
         employee.SetState(EmployeeState.Moving);
         movement.MoveTo(bed.SleepPosition,
@@ -757,6 +785,7 @@ public class EmployeeAI : MonoBehaviour
 
     private void StartSleeping(SleepingBed bed)
     {
+        if (draft?.IsDrafted == true) return;
         isSleeping = true;
         var stats = employee.StatsController;
         if (stats != null)
@@ -1452,13 +1481,20 @@ public class EmployeeAI : MonoBehaviour
             Mathf.FloorToInt(transform.position.y));
 
         bool stockFood = InventoryManager.instance != null && InventoryManager.instance.HasFood(accept);
-        Stockpile target = stockFood && StockpileManager.instance != null ? StockpileManager.instance.GetNearestStockpile(footTile) : null;
-        if (target != null && !ReachabilityMap.CanReach(footTile, target.GetDepositPosition())) target = null;
+        bool CanReachFood(Vector3 position) => zoneAssignment?.Allows(position) != false &&
+            (zoneAssignment?.HasZoneAssigned != true ||
+             movement.CanReachExactTile(Vector2Int.FloorToInt(position)));
+        Stockpile target = stockFood && StockpileManager.instance != null
+            ? StockpileManager.instance.All.Where(s => s != null && s.IsOperational)
+                .OrderBy(s => Vector2.Distance(footTile, s.GetDepositPosition()))
+                .FirstOrDefault(s => ReachabilityMap.CanReach(footTile, s.GetDepositPosition()) &&
+                    CanReachFood(s.GetDepositPosition()))
+            : null;
 
         // 배고파서 먹을 때는 바닥 음식도 — 창고보다 가깝거나 창고에서 꺼낼 수 없으면 바닥 더미에서 바로 먹는다
         if (eatAfterStocking && DroppedItemManager.instance != null)
         {
-            var floor = DroppedItemManager.instance.FindNearestAvailable(footTile, f => f.isFood && accept(f));
+            var floor = DroppedItemManager.instance.FindNearestAvailable(footTile, f => f.isFood && accept(f), CanReachFood);
             if (floor != null && (target == null ||
                 Vector2.Distance(footTile, floor.transform.position) < Vector2.Distance(footTile, target.GetDepositPosition())))
                 return GoToFloorFood(work, floor);
@@ -1507,6 +1543,7 @@ public class EmployeeAI : MonoBehaviour
     {
         CancelCurrentAction();
         pile.Claim();
+        claimedFoodPile = pile;
         employee.SetState(EmployeeState.Moving);
         seekingFoodUntil = Time.time + 60f;
 
@@ -1515,9 +1552,9 @@ public class EmployeeAI : MonoBehaviour
             {
                 seekingFoodUntil = 0f;
                 ItemData food = pile != null && pile.isActiveAndEnabled ? pile.itemData : null;
+                ReleaseFoodClaim();
                 if (food != null)
                 {
-                    pile.Unclaim();
                     if (pile.Withdraw(food, 1) && work.StoreFood(food, 1)) EatHeldFood(work);
                 }
                 employee.SetState(EmployeeState.Idle);
@@ -1526,7 +1563,7 @@ public class EmployeeAI : MonoBehaviour
             onFailed: () =>
             {
                 seekingFoodUntil = 0f;
-                if (pile != null && pile.isActiveAndEnabled) pile.Unclaim();
+                ReleaseFoodClaim();
                 OnActionFailed();
             });
         return true;
@@ -1576,6 +1613,7 @@ public class EmployeeAI : MonoBehaviour
     /// <summary>소지 식량 1개를 소비해 배고픔을 회복합니다. keepState면 하던 일(작업·오락 등)을 그대로 둡니다.</summary>
     private void EatHeldFood(EmployeeWork work, bool keepState = false)
     {
+        if (draft?.IsDrafted == true) return;
         ItemData food = work.HeldFood; // 소비 전에 읽어 둔다 (마지막 1개면 소비 후 null)
         int nutrition = work.ConsumeOneFood();
         if (nutrition <= 0)
@@ -1599,6 +1637,18 @@ public class EmployeeAI : MonoBehaviour
 
     #region 유틸리티
 
+    internal void InterruptForDraft()
+    {
+        recoveringFromDraftExhaustion = false;
+        CancelCurrentAction();
+    }
+
+    private void ReleaseFoodClaim()
+    {
+        if (claimedFoodPile != null) claimedFoodPile.Unclaim();
+        claimedFoodPile = null;
+    }
+
     private void CancelCurrentAction()
     {
         CancelEquipChange();
@@ -1606,11 +1656,12 @@ public class EmployeeAI : MonoBehaviour
         StopWashing();    // 세척 중이었다면 중단하고 슬롯 반납 (아니면 no-op)
         StopRecuperating(); // 요양 중이었다면 중단하고 슬롯 반납 (아니면 no-op)
 
-        if (isSleeping)
+        if (isSleeping || employee.StatsController?.IsSleeping == true)
         {
             StopSleeping();
             if (employee.State == EmployeeState.Resting) employee.SetState(EmployeeState.Idle);
         }
+        ReleaseFoodClaim();
         seekingFoodUntil = 0f;
 
         // 작업하러 걸어가던 중(Moving)이어도 맡은 작업은 내려놓는다 — 이동만 멈추면 작업이 배정된 채 남아
