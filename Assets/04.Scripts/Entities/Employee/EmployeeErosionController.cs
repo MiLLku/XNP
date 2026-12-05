@@ -29,7 +29,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
 {
     #region 상수
 
-    public const float FULL_EROSION_THRESHOLD = 200f;
+    private const float FULL_EROSION_THRESHOLD = 200f;
 
     /// <summary>침식 유지 수치의 하한.</summary>
     public const float MIN_MAINTAIN_TARGET = 0f;

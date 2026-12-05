@@ -74,9 +74,6 @@ public class XenopsSaveData
     public int spawnerIndex;
     public float spawnerTimer;
 
-    /// <summary>변이체 — 원래 직원의 침식 수치 (방 침식 발원지 세기). 0 = 변이체가 아니거나 이 필드가 없던 세이브</summary>
-    public float mutantErosion;
-
     /// <summary>침식된 인간 — 원래 사람·착용 장비·제압 남은 시간</summary>
     public ErodedHumanSaveData erodedHuman = new ErodedHumanSaveData();
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -444,8 +444,6 @@ public class Xenops : MonoBehaviour
         };
         var eroded = GetComponent<ErodedHuman>();
         if (eroded != null) saveData.erodedHuman = eroded.Capture();
-        var mutant = GetComponent<MutantErosionEmitter>();
-        if (mutant != null) saveData.mutantErosion = mutant.ErosionLevel;
         var spawner = GetComponent<SpawnerStructure>();
         if (spawner != null)
         {
@@ -476,7 +474,6 @@ public class Xenops : MonoBehaviour
         GetComponent<OutpostStructure>()?.RestoreProgress(data.buildProgress, data.builtSeconds);
         GetComponent<SpawnerStructure>()?.RestoreState(data.spawnerPattern, data.spawnerIndex, data.spawnerTimer);
         GetComponent<ErodedHuman>()?.Restore(data.erodedHuman);
-        RestoreMutantEmitter(data);
 
         if (health != null)
         {
@@ -521,19 +518,6 @@ public class Xenops : MonoBehaviour
         {
             Debug.Log($"[Xenops] {DisplayName} 복원 완료: 해석도 Lv.{InterpretationLevel}, State:{currentState}");
         }
-    }
-
-    /// <summary>변이체 발원지 복원 — 필드가 없던 세이브의 변이체는 변이 기준치(200)로 채운다</summary>
-    private void RestoreMutantEmitter(XenopsSaveData data)
-    {
-        float level = data.mutantErosion;
-        if (level <= 0f && xenopsData != null && ErosionManager.instance != null
-            && xenopsData.xenopsID == ErosionManager.instance.CorrodedXenopsDataId)
-            level = EmployeeErosionController.FULL_EROSION_THRESHOLD;
-        if (level <= 0f) return;
-        var emitter = GetComponent<MutantErosionEmitter>();
-        if (emitter == null) emitter = gameObject.AddComponent<MutantErosionEmitter>();
-        emitter.Init(level);
     }
 
     /// <summary>

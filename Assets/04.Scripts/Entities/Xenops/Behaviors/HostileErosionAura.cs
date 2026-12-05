@@ -74,6 +74,33 @@ public class HostileErosionAura : MonoBehaviour, IEntityErosionSource
 
     private void OnEnable() => TryRegister();
 
+    // ── 절대 침식 오라 — 방어구 무시, 초당 누적, 돌려주지 않음 (사용자 결정: 변이체) ──
+    private const float ABSOLUTE_TICK = 0.5f;
+    private float _absoluteTimer;
+
+    private void Update()
+    {
+        var stats = _xenops != null && _xenops.Data != null ? _xenops.Data.hostileStats : null;
+        if (stats == null || stats.absoluteErosionAuraPerSecond <= 0f || stats.aoeErosionRange <= 0f) return;
+        if (_xenops.State == XenopsState.Subdued) return;
+
+        _absoluteTimer += Time.deltaTime;
+        if (_absoluteTimer < ABSOLUTE_TICK) return;
+        float elapsed = _absoluteTimer;
+        _absoluteTimer = 0f;
+
+        if (EmployeeManager.instance == null) return;
+        Vector2 center = transform.position;
+        float amount = stats.absoluteErosionAuraPerSecond * elapsed;
+        foreach (var emp in EmployeeManager.instance.AllEmployees)
+        {
+            if (emp == null || emp.State == EmployeeState.Dead || emp.ErosionController == null) continue;
+            if (Vector2.Distance(center, emp.transform.position) > stats.aoeErosionRange) continue;
+            emp.ErosionController.MarkAuraExposure();
+            emp.ErosionController.AddErosion(amount, "absolute_" + ErosionSourceKey, $"{_xenops.DisplayName} 절대 침식 오라");
+        }
+    }
+
     private void OnDisable()
     {
         if (!_registered) return;

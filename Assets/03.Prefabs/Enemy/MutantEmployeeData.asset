@@ -45,6 +45,7 @@ MonoBehaviour:
     size: 1
     aoeErosionPerSecond: 0
     aoeErosionRange: 2.5
+    absoluteErosionAuraPerSecond: 1
     erosionCapPerEmployee: -1
     subdueDropItemId: 16
     subdueDropAmount: 1

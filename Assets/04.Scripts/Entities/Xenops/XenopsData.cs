@@ -201,6 +201,9 @@ public class HostileCombatStats
     [Tooltip("범위 침식 반경 (블럭 수)")]
     [Min(0)] public float aoeErosionRange = 3f;
 
+    [Tooltip("절대 침식 오라 — 반경(aoeErosionRange) 안의 직원에게 초당 이만큼 침식을 올린다. 방어구의 침식 무시와 개체당 상한을 무시하고, 범위를 벗어나도 돌려주지 않는다. 여러 마리면 합산. 0 = 없음 (사용자 결정: 직원이 변이한 변이체용)")]
+    [Min(0)] public float absoluteErosionAuraPerSecond = 0f;
+
     [Tooltip("이 개체 하나가 직원 한 명에게 줄 수 있는 침식 총량(오라 + 공격). 음수면 오라 기준 자동: ≤10 → 60, ≤20 → 35, 그 이상 → 20.\n" +
              "오라가 약한 적은 상한이 높아(방어구로 상쇄 유도) 여럿이 붙으면 위험하고, 강한 적은 상한이 낮다(애초에 적은 수로 온다).")]
     public float erosionCapPerEmployee = -1f;
