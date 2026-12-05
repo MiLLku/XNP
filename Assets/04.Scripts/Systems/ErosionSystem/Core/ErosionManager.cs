@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// 침식 시스템 전역 매니저.
@@ -51,6 +51,9 @@ public class ErosionManager : DestroySingleton<ErosionManager>, ISaveModule
 
     public ErosionStageConfig StageConfig => stageConfig;
     public ErosionRecoveryConfig RecoveryConfig => recoveryConfig;
+
+    /// <summary>변이한 직원이 되는 적의 XenopsData ID</summary>
+    public int CorrodedXenopsDataId => corrodedXenopsDataId;
     public WashConfig WashConfig => washConfig;
 
     /// <summary>
@@ -151,6 +154,7 @@ public class ErosionManager : DestroySingleton<ErosionManager>, ISaveModule
 
         Vector3 position = employee.transform.position;
         string name = employee.DisplayName;
+        float erosionAtMutation = employee.ErosionLevel;
 
         if (showDebugLogs)
             Debug.Log($"[ErosionManager] {name} 변이 시작. 위치: {position}");
@@ -164,6 +168,13 @@ public class ErosionManager : DestroySingleton<ErosionManager>, ISaveModule
         if (corrodedXenopsDataId > 0 && XenopsManager.instance != null)
         {
             mutated = XenopsManager.instance.SpawnXenops(corrodedXenopsDataId, position);
+            // 오라 대신 직원과 같은 방 침식 발원지 — 세기는 원래 직원의 침식 수치 (사용자 결정)
+            if (mutated != null)
+            {
+                var emitter = mutated.GetComponent<MutantErosionEmitter>();
+                if (emitter == null) emitter = mutated.gameObject.AddComponent<MutantErosionEmitter>();
+                emitter.Init(erosionAtMutation);
+            }
             if (showDebugLogs && mutated != null)
                 Debug.Log($"[ErosionManager] {name} → 침식자 변이 완료 (XenopsID: {mutated.InstanceId})");
         }

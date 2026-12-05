@@ -43,7 +43,7 @@ MonoBehaviour:
     attackDamage: 1
     attackRange: 8
     size: 1
-    aoeErosionPerSecond: 25
+    aoeErosionPerSecond: 0
     aoeErosionRange: 2.5
     erosionCapPerEmployee: -1
     subdueDropItemId: 16
