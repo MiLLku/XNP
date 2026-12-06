@@ -13,25 +13,26 @@ MonoBehaviour:
   m_Name: HuntingBowEquip
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemData: {fileID: 11400000, guid: 4b42179b4ac9b534a928df6e3d1ad15b, type: 2}
-  description: "1\uB2E8\uACC4 \uC6D0\uAC70\uB9AC \uBB34\uAE30. \uD53C\uD574 7, \uC0AC\uAC70\uB9AC
-    7. \uCE74\uC774\uD305 \uD0DC\uC138 \uC0AC\uC6A9 \uAC00\uB2A5."
+  description: "0\uB2E8\uACC4 \uAD8C\uCD1D. \uBE60\uB974\uAC8C \uC5F0\uC0AC\uD558\uC9C0\uB9CC \uC0AC\uAC70\uB9AC\uAC00 \uC9E7\uB2E4."
   slot: 2
   weaponClass: 1
-  baseDamage: 7
+  baseDamage: 3.5
   accuracy: 0.75
   penetration: 0
-  attackRange: 7
-  attackInterval: 1.1
-  aimTime: 0.5
+  attackRange: 6
+  attackInterval: 0.55
+  aimTime: 0.25
+  nearDamageMult: 1
+  farDamageMult: 1
   isDefensiveGear: 0
   coldProtectionLevel: 0
   heatTolerance: 0
   erosionTolerance: 0
+  hiddenFromXenops: 0
   maxDurability: 80
   indestructible: 0
   workWearPerSecond: 0.02
-  combatWearPerHit: 1
-  repairable: 0
+  combatWearPerHit: 0.5
   repairCost: []
   statModifier:
     maxHealthModifier: 0
@@ -54,3 +55,4 @@ MonoBehaviour:
     healthRestore: 0
     erosionReduce: 0
   abilities: []
+  metalTier: 0

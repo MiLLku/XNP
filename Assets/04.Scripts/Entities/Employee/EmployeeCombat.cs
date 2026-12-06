@@ -447,11 +447,11 @@ public class EmployeeCombat : MonoBehaviour
         // 명중 판정 — 빗나가면 데미지 0. 근접은 헛치고, 사격은 탄이 대상 옆으로 지나간다.
         float distance = Vector2.Distance(transform.position, victim.transform.position);
         bool hitSuccess = Random.value <= GetAccuracy(distance);
-        float damage = hitSuccess ? GetAttackDamage() : 0f;
+        var weapon = Weapon;
+        float damage = hitSuccess ? GetAttackDamage() * (weapon != null ? weapon.RangeDamageMultiplier(distance) : 1f) : 0f;
 
         GainCombatExp(hitSuccess);
 
-        var weapon = Weapon;
         bool ranged = weapon != null && weapon.weaponClass == WeaponClass.Ranged;
 
         // 근접: 바닥·벽 너머로는 닿지 않는다

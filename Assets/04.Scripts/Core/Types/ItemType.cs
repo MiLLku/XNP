@@ -110,15 +110,15 @@ public enum ItemType
     Sedative    = 251,
 
     // ─── 무기 (301~350) ─────────────────────────
-    IronSword   = 301,
-    HuntingBow  = 302,
-    /// <summary>1단계 근접 — 나무·돌</summary>
+    IronSword   = 301, // 야전삽
+    HuntingBow  = 302, // 사제 권총
+    /// <summary>0단계 근접 — 사제 창 (나무·돌)</summary>
     StoneSpear  = 303,
-    /// <summary>2단계 원거리 — 철·구리</summary>
+    /// <summary>2단계 원거리 — 펌프 산탄총 (청동·구리)</summary>
     Crossbow    = 304,
-    /// <summary>3단계 근접 — 철·은·금</summary>
+    /// <summary>5단계 근접 — 전술 도끼 (정련 합금)</summary>
     RefinedSword = 305,
-    /// <summary>3단계 원거리 — 철·은·금</summary>
+    /// <summary>5단계 원거리 — 저격 소총 (정련 합금)</summary>
     PrecisionCrossbow = 306,
     /// <summary>0단계 근접 — 시작 지급 전용 (제작 불가)</summary>
     Baton = 307,
@@ -127,19 +127,19 @@ public enum ItemType
     SinewWhip    = 309,
     AcidThrower  = 310,
 
-    /// <summary>금속 단계별 검·석궁 (EquipmentData.metalTier로 성능 배율) — 빈 단계만 신규</summary>
-    CopperSword = 311, // 구리 검
-    BronzeSword = 312, // 청동 검
-    SilverSword = 313, // 은 검
-    NeedleSword = 314, // 침정석 검
-    NeedleAlloySword = 315, // 침정 합금 검
-    EtherionSword = 316, // 에테리온 검
-    CopperCrossbow = 317, // 구리 석궁
-    SilverCrossbow = 318, // 은 석궁
-    IronCrossbow = 319, // 철 석궁
-    NeedleCrossbow = 320, // 침정석 석궁
-    NeedleAlloyCrossbow = 321, // 침정 합금 석궁
-    EtherionCrossbow = 322, // 에테리온 석궁
+    /// <summary>금속 단계별 근접 무기·총기 (EquipmentData.metalTier로 성능 배율) — 빈 단계만 신규</summary>
+    CopperSword = 311, // 전투 나이프
+    BronzeSword = 312, // 마체테
+    SilverSword = 313, // 소방 도끼
+    NeedleSword = 314, // 진동 나이프
+    NeedleAlloySword = 315, // 고주파 블레이드
+    EtherionSword = 316, // 에테리온 블레이드
+    CopperCrossbow = 317, // 리볼버
+    SilverCrossbow = 318, // 반자동 소총
+    IronCrossbow = 319, // 전투 산탄총
+    NeedleCrossbow = 320, // 기관 권총
+    NeedleAlloyCrossbow = 321, // 자동 산탄총
+    EtherionCrossbow = 322, // 에테리온 돌격 소총
 
     // ─── 방어구 (351~400) ───────────────────────
     IronArmor   = 351,

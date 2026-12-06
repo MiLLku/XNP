@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: SilverSword
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 313
-  itemName: "\uC740 \uAC80"
+  itemName: "\uC18C\uBC29 \uB3C4\uB07C"
   itemIcon: {fileID: 8959196377665931855, guid: e51bb43876f77d94798239ba72d0c7b3, type: 3}
-  description: "3\uB2E8\uACC4(\uC740) \uADFC\uC811 \uBB34\uAE30."
+  description: "\uC740 \uD569\uAE08 \uB0A0\uC758 \uC18C\uBC29 \uB3C4\uB07C."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

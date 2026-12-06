@@ -50,6 +50,22 @@ public class EquipmentData : ScriptableObject
     [Tooltip("조준 시간 (초, 원거리 전용) — 매 사격 전에 멈춰 서서 조준. 대상이 사거리를 벗어나거나 움직이면 처음부터")]
     [Min(0f)] public float aimTime = 0f;
 
+    [Tooltip("거리별 피해 배율 (원거리 전용, 산탄총) — 가까이(FALLOFF_NEAR 타일 이내) 배율. 둘 다 1이면 거리 무관")]
+    [Min(0f)] public float nearDamageMult = 1f;
+
+    [Tooltip("거리별 피해 배율 — 최대 사거리에서의 배율. 사이는 선형")]
+    [Min(0f)] public float farDamageMult = 1f;
+
+    public const float FALLOFF_NEAR = 2f;
+
+    /// <summary>거리에 따른 피해 배율 (산탄총: 가까울수록 세고 멀수록 약하다)</summary>
+    public float RangeDamageMultiplier(float distance)
+    {
+        if (weaponClass != WeaponClass.Ranged || (nearDamageMult == 1f && farDamageMult == 1f)) return 1f;
+        float t = Mathf.InverseLerp(FALLOFF_NEAR, Mathf.Max(FALLOFF_NEAR + 0.1f, attackRange), distance);
+        return Mathf.Lerp(nearDamageMult, farDamageMult, t);
+    }
+
     [Tooltip("방어형 장비 — 보유 시 '방어' 태세 활성 (감쇄 증폭 + 어그로)")]
     public bool isDefensiveGear = false;
 

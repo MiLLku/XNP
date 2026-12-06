@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: IronCrossbow
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 319
-  itemName: "\uCCA0 \uC11D\uAD81"
+  itemName: "\uC804\uD22C \uC0B0\uD0C4\uCD1D"
   itemIcon: {fileID: 6475796540480314494, guid: e51bb43876f77d94798239ba72d0c7b3, type: 3}
-  description: "4\uB2E8\uACC4(\uCCA0) \uC6D0\uAC70\uB9AC \uBB34\uAE30."
+  description: "\uAC15\uCCA0\uB85C \uB9CC\uB4E0 \uAD70\uC6A9 \uC0B0\uD0C4\uCD1D."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

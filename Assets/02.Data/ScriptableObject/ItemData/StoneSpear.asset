@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: StoneSpear
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 303
-  itemName: "\uB3CC \uCC3D"
+  itemName: "\uC0AC\uC81C \uCC3D"
   itemIcon: {fileID: 2735200746947470156, guid: e51bb43876f77d94798239ba72d0c7b3, type: 3}
-  description: "\uB098\uBB34 \uC790\uB8E8\uC5D0 \uB3CC \uCD09\uC744 \uB2E8 1\uB2E8\uACC4 \uADFC\uC811 \uBB34\uAE30."
+  description: "\uC1E0\uD30C\uC774\uD504 \uB05D\uC5D0 \uB0A0\uC744 \uBB36\uC740 \uCC3D."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: NeedleCrossbow
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 320
-  itemName: "\uCE68\uC815\uC11D \uC11D\uAD81"
+  itemName: "\uAE30\uAD00 \uAD8C\uCD1D"
   itemIcon: {fileID: 6578671049379556601, guid: bd182172389ba3d42ad5e917170cb7dd, type: 3}
-  description: "6\uB2E8\uACC4(\uCE68\uC815\uC11D) \uC6D0\uAC70\uB9AC \uBB34\uAE30."
+  description: "\uCE68\uC815\uC11D \uBD80\uD488\uC73C\uB85C \uB9CC\uB4E0 \uC5F0\uC0AC\uD615 \uAD8C\uCD1D."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

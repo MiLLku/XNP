@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: EtherionSword
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 316
-  itemName: "\uC5D0\uD14C\uB9AC\uC628 \uAC80"
+  itemName: "\uC5D0\uD14C\uB9AC\uC628 \uBE14\uB808\uC774\uB4DC"
   itemIcon: {fileID: -773122999530987764, guid: e51bb43876f77d94798239ba72d0c7b3, type: 3}
-  description: "8\uB2E8\uACC4(\uC5D0\uD14C\uB9AC\uC628) \uADFC\uC811 \uBB34\uAE30."
+  description: "\uC5D0\uD14C\uB9AC\uC628 \uC5D0\uB108\uC9C0\uB97C \uB450\uB978 \uCE7C\uB0A0."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

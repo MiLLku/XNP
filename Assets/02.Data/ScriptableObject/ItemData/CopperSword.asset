@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: CopperSword
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 311
-  itemName: "\uAD6C\uB9AC \uAC80"
+  itemName: "\uC804\uD22C \uB098\uC774\uD504"
   itemIcon: {fileID: 2757258018238224622, guid: e51bb43876f77d94798239ba72d0c7b3, type: 3}
-  description: "1\uB2E8\uACC4(\uAD6C\uB9AC) \uADFC\uC811 \uBB34\uAE30."
+  description: "\uAD6C\uB9AC \uC190\uC7A1\uC774\uC758 \uC804\uD22C\uC6A9 \uB098\uC774\uD504."
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

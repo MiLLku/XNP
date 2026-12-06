@@ -13,24 +13,26 @@ MonoBehaviour:
   m_Name: EtherionCrossbowEquip
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemData: {fileID: 11400000, guid: 62320a736ece4fd5940bccf92a9e6814, type: 2}
-  description: "8단계(에테리온) 원거리 무기. 성능 ×3.8"
+  description: "8\uB2E8\uACC4(\uC5D0\uD14C\uB9AC\uC628) \uC18C\uCD1D. \uC0AC\uAC70\uB9AC\uAC00 \uAE38\uC9C0\uB9CC \uC5F0\uC0AC\uAC00 \uB290\uB9AC\uB2E4. \uC131\uB2A5 \xD73.8"
   slot: 2
   weaponClass: 1
-  baseDamage: 8.5
+  baseDamage: 14.4
   accuracy: 0.8
-  penetration: 0.12
-  attackRange: 8
-  attackInterval: 1.2
-  aimTime: 0.7
+  penetration: 0.19999999
+  attackRange: 11
+  attackInterval: 2.05
+  aimTime: 1.2
+  nearDamageMult: 1
+  farDamageMult: 1
   isDefensiveGear: 0
   coldProtectionLevel: 0
   heatTolerance: 0
   erosionTolerance: 0
+  hiddenFromXenops: 0
   maxDurability: 120
   indestructible: 0
   workWearPerSecond: 0.02
-  combatWearPerHit: 1
-  repairable: 0
+  combatWearPerHit: 1.7
   repairCost: []
   statModifier:
     maxHealthModifier: 0

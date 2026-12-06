@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: EtherionSwordEquip
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemData: {fileID: 11400000, guid: 8f82033b49f24640839ee09655aa2b9a, type: 2}
-  description: "8단계(에테리온) 근접 무기. 성능 ×3.8"
+  description: "8\uB2E8\uACC4(\uC5D0\uD14C\uB9AC\uC628) \uADFC\uC811 \uBB34\uAE30. \uC131\uB2A5 \xD73.8"
   slot: 2
   weaponClass: 0
   baseDamage: 8
@@ -21,14 +21,19 @@ MonoBehaviour:
   penetration: 0.15
   attackRange: 1.5
   attackInterval: 1.2
+  aimTime: 0
+  nearDamageMult: 1
+  farDamageMult: 1
   isDefensiveGear: 0
   coldProtectionLevel: 0
   heatTolerance: 0
   erosionTolerance: 0
+  hiddenFromXenops: 0
   maxDurability: 100
   indestructible: 0
   workWearPerSecond: 0.02
   combatWearPerHit: 1
+  repairCost: []
   statModifier:
     maxHealthModifier: 0
     maxMentalModifier: 0
@@ -43,5 +48,11 @@ MonoBehaviour:
     damageReduction: 0
     bonusYieldChance: 0
     workTypeModifiers: []
+    ignoreWaterSlow: 0
+  consumable:
+    trigger: 0
+    threshold: 0
+    healthRestore: 0
+    erosionReduce: 0
   abilities: []
   metalTier: 8
