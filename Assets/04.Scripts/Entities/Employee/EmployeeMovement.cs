@@ -177,7 +177,9 @@ public class EmployeeMovement : MonoBehaviour
         {
             rb.bodyType = RigidbodyType2D.Dynamic;
             rb.gravityScale = 0f;
-            rb.freezeRotation = true;
+            // 위치는 길찾기·낙하 처리가 직접 옮긴다 — 물리가 밀지 못하게 고정. 일하는 동안 나무·떨어진 물건
+            // 충돌체에 밀려 절벽 밖으로 튕겨 나가 떨어지는 일이 있었다
+            rb.constraints = RigidbodyConstraints2D.FreezeAll;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             originalBodyType = rb.bodyType;
         }
