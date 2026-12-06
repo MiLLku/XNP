@@ -514,18 +514,11 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     private void RestoreActiveOrder(CraftingRecipe recipe, PendingSave s)
     {
         var worker = s.activeWorkerId > 0 ? RuntimeIDRegistry.instance?.ResolveComponent<Employee>(s.activeWorkerId) : null;
-        if (worker == null || worker.State == EmployeeState.Dead)
-        {
-            // shortcut: 담당이 없으면 진행도는 버린다 — 재배정 때 처음부터. 아까우면 진행도도 대기 주문에 실을 것
-            if (_pendingRecipe != null) return; // 대기 주문이 이미 있으면 그대로 (진행 중 몫은 잃는다)
-            _pendingRecipe = recipe;
-            _pendingAmount = s.activeAmount;
-            _pendingReservationId = s.activeReservationId;
-            return;
-        }
+        if (worker != null && worker.State == EmployeeState.Dead) worker = null;
+        // 담당이 없어도(사망 등) 진행도는 그대로 두고, 아래 루프가 한가한 제작 가능 직원에게 넘긴다
         _currentOrder = new CraftingOrder(recipe, s.activeAmount, this, worker, s.activeReservationId);
         _currentOrder.RestoreProgress(s.activeProgress);
-        worker.AssignCraftingWork(_currentOrder, GetDeliveryPosition());
+        if (CanResumeCrafting(worker)) worker.AssignCraftingWork(_currentOrder, GetDeliveryPosition());
         OnProductionStarted();
         ResumeCraftingLoopAsync().Forget();
     }
@@ -635,15 +628,44 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
             {
                 await UniTask.Delay(2000, DelayType.DeltaTime, GameLoop.Frame, ct);
                 var order = _currentOrder;
-                var w = order != null ? order.assignedWorker : null;
-                // 제작을 끈 직원을 다시 보내면 도착 즉시 취소되는 왕복을 끝없이 반복한다
-                if (w == null || w.State != EmployeeState.Idle || w.IsDrafted || !w.CanPerformWork(WorkType.Crafting)) continue;
-                var work = w.GetComponent<EmployeeWork>();
-                if (work == null || work.CurrentWorkTarget != null) continue;
-                w.AssignCraftingWork(order, GetDeliveryPosition());
+                if (order == null) continue;
+                var w = order.assignedWorker;
+                if (w != null && w.State != EmployeeState.Dead)
+                {
+                    var cw = w.GetComponent<EmployeeWork>();
+                    if (cw != null && ReferenceEquals(cw.CurrentWorkTarget, order)) continue; // 담당이 하는 중(가는 중 포함)
+                }
+                // 담당이 한가하면 담당이, 아니면(다른 일·휴식·사망·소집·불능) 한가한 다른 제작 가능 직원이 진행도 그대로 이어받는다
+                var next = CanResumeCrafting(w) ? w : FindCraftingTakeover(w);
+                if (next == null) continue;
+                if (next != w) Debug.Log($"[{GetBuildingName()}] {next.DisplayName}이(가) 제작을 이어받습니다 ({order.CraftingProgress:P0})");
+                order.assignedWorker = next;
+                next.AssignCraftingWork(order, GetDeliveryPosition());
             }
         }
         finally { _resumeLoopRunning = false; }
+    }
+
+    // 제작을 끈 직원을 다시 보내면 도착 즉시 취소되는 왕복을 끝없이 반복한다 → 제작 가능한 한가한 직원만
+    private static bool CanResumeCrafting(Employee e)
+    {
+        if (e == null || e.State != EmployeeState.Idle || e.IsDrafted || e.IsIncapacitated || !e.CanPerformWork(WorkType.Crafting)) return false;
+        var work = e.GetComponent<EmployeeWork>();
+        return work != null && work.CurrentWorkTarget == null;
+    }
+
+    /// <summary>담당 대신 제작을 이어받을 직원 — 한가한 제작 가능 직원 중 제작 우선순위가 가장 높은(숫자 작은) 직원</summary>
+    private static Employee FindCraftingTakeover(Employee except)
+    {
+        var em = EmployeeManager.instance;
+        if (em == null) return null;
+        Employee best = null;
+        foreach (var e in em.AllEmployees)
+        {
+            if (e == except || !CanResumeCrafting(e)) continue;
+            if (best == null || e.GetWorkPriority(WorkType.Crafting) < best.GetWorkPriority(WorkType.Crafting)) best = e;
+        }
+        return best;
     }
 
     /// <summary>
