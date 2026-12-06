@@ -16,6 +16,7 @@ using UnityEngine;
 ///   - Awake에서 Rigidbody2D + CircleCollider2D를 자동 추가 (prefab에 없어도 동작)
 ///   - Rigidbody2D는 dynamic + gravityScale=2 로 중력 적용 → 바닥에 떨어짐
 ///   - DroppedItems 레이어 — 아이템끼리·직원·적과의 충돌은 Physics2D 충돌 매트릭스에서 꺼 둠
+///   - 바닥에 멈추면 Kinematic으로 정착(물리 계산 제외), 발밑이 비면 다시 Dynamic으로 떨어짐
 /// </summary>
 public class DroppedItem : MonoBehaviour, IPoolable, IMaterialSource
 {
@@ -176,6 +177,7 @@ public void Remove()
     public void OnSpawn()
     {
         IsClaimed = false;
+        SetSettled(false); // 풀에서 꺼낸 더미는 다시 떨어지는 상태로 시작
     }
 
     /// <summary>풀로 반환되기 직전 호출. 다음 재사용 시 잔존 데이터로 인한 오작동 방지.</summary>
@@ -192,6 +194,49 @@ public void Remove()
 
     /// <summary>운반 가능한 상태인지 여부.</summary>
     public bool IsAvailable => !IsClaimed && this != null && gameObject.activeSelf;
+
+    #endregion
+
+    #region 정착 (물리 끄기)
+
+    // 바닥에 멈춘 더미도 Dynamic이면 타일맵·식물 충돌체가 바뀔 때마다 깨어나 다시 잠들지 못했다
+    // (채굴이 이어지는 기지에서 180개가 전부 깨어 있어 배속 때 프레임이 3까지 떨어짐).
+    // 멈춘 뒤에는 Kinematic으로 바꿔 물리 계산에서 빼고, 발밑이 비면 다시 Dynamic으로 떨어뜨린다.
+
+    private const float SETTLE_CHECK_INTERVAL = 0.5f;
+    private const float SETTLE_SPEED_SQR = 0.0004f; // 0.02/s
+    private static readonly Collider2D[] _groundHits = new Collider2D[4];
+    private float _nextSettleCheck;
+    private bool _settled;
+
+    void Update()
+    {
+        if (_rigidbody == null || Time.time < _nextSettleCheck) return;
+        _nextSettleCheck = Time.time + SETTLE_CHECK_INTERVAL;
+
+        if (_settled) { if (!HasGroundBelow()) SetSettled(false); }
+        else if (_rigidbody.linearVelocity.sqrMagnitude < SETTLE_SPEED_SQR && HasGroundBelow()) SetSettled(true);
+    }
+
+    private void SetSettled(bool settled)
+    {
+        _settled = settled;
+        if (_rigidbody == null) return;
+        _rigidbody.bodyType = settled ? RigidbodyType2D.Kinematic : RigidbodyType2D.Dynamic;
+        _rigidbody.linearVelocity = Vector2.zero;
+        if (!settled) _rigidbody.gravityScale = GRAVITY_SCALE;
+    }
+
+    /// <summary>충돌체 바로 아래에 받쳐 주는 지형·바닥이 있는지 (아이템·직원·적·트리거 제외).</summary>
+    private bool HasGroundBelow()
+    {
+        if (_collider == null) return false;
+        var b = _collider.bounds;
+        var filter = new ContactFilter2D { useTriggers = false, useLayerMask = true, layerMask = Physics2D.GetLayerCollisionMask(gameObject.layer) };
+        int n = Physics2D.OverlapBox(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.5f, 0.06f), 0f, filter, _groundHits);
+        for (int i = 0; i < n; i++) if (_groundHits[i] != null && _groundHits[i] != _collider) return true;
+        return false;
+    }
 
     #endregion
 
