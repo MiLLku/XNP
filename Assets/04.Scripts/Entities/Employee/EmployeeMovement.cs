@@ -184,6 +184,10 @@ public class EmployeeMovement : MonoBehaviour
             originalBodyType = rb.bodyType;
         }
 
+        // 레이어 — 떨어진 아이템(DroppedItems)과의 충돌은 Physics2D 충돌 매트릭스에서 꺼 둠
+        int empLayer = LayerMask.NameToLayer("Employee");
+        if (empLayer >= 0) gameObject.layer = empLayer;
+
         if (col == null)
         {
             Debug.LogWarning("[EmployeeMovement] Collider2D가 없습니다.");

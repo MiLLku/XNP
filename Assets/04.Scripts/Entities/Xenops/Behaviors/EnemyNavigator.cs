@@ -631,15 +631,13 @@ public class EnemyNavigator : MonoBehaviour
     private void OnDisable() => StopClimb();
 
     /// <summary>
-    /// 길찾기상 지나갈 수 있는 것(나무·식물·통과 건물·떨어진 아이템)에 몸이 걸리면 그 충돌을 끈다.
+    /// 길찾기상 지나갈 수 있는 것(나무·식물·통과 건물)에 몸이 걸리면 그 충돌을 끈다. 떨어진 아이템은 레이어 충돌 매트릭스에서 이미 꺼져 있다.
     /// 지형·바닥 타일·막는 건물·발판 건물·문·다른 몸(직원·적)은 그대로 부딪힌다.
     /// </summary>
     private void OnCollisionEnter2D(Collision2D c)
     {
         var other = c.collider;
         if (other is TilemapCollider2D || other is CompositeCollider2D) return;
-        // 떨어진 아이템도 Dynamic이라 아래 '다른 몸' 검사에 걸려 끄지 못했다 → 적이 지나가며 나무 등을 끌고 다녔다
-        if (other.GetComponent<DroppedItem>() != null) { Physics2D.IgnoreCollision(c.otherCollider, other); return; }
         if (other.attachedRigidbody != null && other.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) return;
         var floorTile = other.GetComponentInParent<FloorTile>();
         if (floorTile != null && floorTile.AllowsVerticalMovement()) { Physics2D.IgnoreCollision(c.otherCollider, other); return; } // 사다리는 타고 지나간다

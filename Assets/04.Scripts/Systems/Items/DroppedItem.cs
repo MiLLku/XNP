@@ -15,7 +15,7 @@ using UnityEngine;
 /// 물리:
 ///   - Awake에서 Rigidbody2D + CircleCollider2D를 자동 추가 (prefab에 없어도 동작)
 ///   - Rigidbody2D는 dynamic + gravityScale=2 로 중력 적용 → 바닥에 떨어짐
-///   - DroppedItem끼리는 Physics2D.IgnoreCollision으로 충돌 무시 (DroppedItemManager에서 처리)
+///   - DroppedItems 레이어 — 아이템끼리·직원·적과의 충돌은 Physics2D 충돌 매트릭스에서 꺼 둠
 /// </summary>
 public class DroppedItem : MonoBehaviour, IPoolable, IMaterialSource
 {
@@ -80,10 +80,12 @@ public class DroppedItem : MonoBehaviour, IPoolable, IMaterialSource
 
         _collider.isTrigger = false;
         _collider.radius    = COLLIDER_RADIUS;
+
+        // 전용 레이어 — 충돌 매트릭스에서 아이템끼리·직원·적과는 꺼져 있고 지형·바닥과만 부딪힌다
+        int layer = LayerMask.NameToLayer("DroppedItems");
+        if (layer >= 0) gameObject.layer = layer;
     }
 
-    /// <summary>외부에서 접근할 수 있도록 collider를 노출 (DroppedItemManager의 충돌 무시 처리용).</summary>
-    public Collider2D Collider => _collider;
 
 void Start()
     {
