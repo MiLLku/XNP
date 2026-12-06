@@ -767,6 +767,9 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
             employeeToOrderMap.Remove(worker);
             if (order.IsForcedOnly || order.IsCompleted()) RemoveWorkOrder(order, isCancellation: false);
             worker.Draft.EndForcedWork(completed: true);
+            // 즉시 소생(바닥 소생)을 마치면 '소집 해제 필요'로 세워 두지 않고 바로 해제한다 (사용자 결정)
+            //  — 습격 중 그대로 서서 맞기만 하다 쓰러지는 일이 있었다
+            if (target is RescueOrder rescue && rescue.ForceFloor) worker.Draft.SetDrafted(false);
             return;
         }
         
