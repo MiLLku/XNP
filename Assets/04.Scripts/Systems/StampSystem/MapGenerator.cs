@@ -493,6 +493,12 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
                 _gameMap.SetTile(wx, wy, AIR_ID);
         }
 
+        // ── 1-d. 출입로 — 방 문 밖에서 바깥 지형까지 한 칸 이하 높이 차로 잇는다 ──────
+        //    정리 구역 바로 밖이 3칸 넘는 낭떠러지·벽이면 시작부터 기지에 갇혀
+        //    나무 한 그루 못 베는 판이 생겼다 (시드 18개 중 5개).
+        CarveStartExit(groundHeightMap, roomLeft - 1, -1, groundY, CLEAR_MARGIN);
+        CarveStartExit(groundHeightMap, roomLeft + roomWidth, 1, groundY, CLEAR_MARGIN);
+
         // ── 2. 방 구조 배치 (벽/층구분=흙, 내부=공기) ──────────────────────────
         for (int lx = 0; lx < roomWidth; lx++)
         {
@@ -612,6 +618,48 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
 
         Debug.Log($"[PlaceStartingRoom] 스타팅 룸 배치 완료. " +
                   $"범위: ({roomLeft},{groundY}) ~ ({roomLeft + roomWidth - 1},{groundY + roomHeight - 1})");
+    }
+
+    /// <summary>
+    /// 방 문 앞(flatCols칸)은 방 바닥 높이로 고르고, 그 바깥은 한 칸씩만 오르내리도록 지형을 깎거나 메운다.
+    /// 자연 지형이 이미 이어지는 열이 몇 개 연달아 나오면 멈춘다 — 그 너머 절벽은 원래 지형 그대로 둔다.
+    /// </summary>
+    private void CarveStartExit(int[] groundHeightMap, int startX, int dir, int groundY, int flatCols)
+    {
+        const int MAX_COLS = 40;   // 이보다 멀리는 손대지 않는다
+        const int SETTLED  = 3;    // 손댈 필요 없는 열이 이만큼 이어지면 끝
+        const int HEADROOM = 3;    // 깎은 자리 위로 비워 둘 높이 (직원 키 2 + 여유)
+
+        int prev = groundY, calm = 0;
+        for (int i = 0; i < MAX_COLS; i++)
+        {
+            int x = startX + dir * i;
+            if (x < 0 || x >= GameMap.MAP_WIDTH) break;
+
+            int surface = SurfaceY(x);
+            int target = i < flatCols ? groundY : Mathf.Clamp(surface, prev - 1, prev + 1);
+            if (i >= flatCols && target == surface)
+            {
+                if (++calm >= SETTLED) break;
+            }
+            else calm = 0;
+
+            for (int y = target + 1; y <= Mathf.Max(surface, target + HEADROOM) && y < GameMap.MAP_HEIGHT; y++)
+                _gameMap.SetTile(x, y, AIR_ID);
+            for (int y = Mathf.Max(0, surface + 1); y <= target; y++)
+                _gameMap.SetTile(x, y, DIRT_ID);
+
+            groundHeightMap[x] = target;
+            prev = target;
+        }
+    }
+
+    /// <summary>하늘에서 내려와 처음 만나는 지형 칸의 y (없으면 -1)</summary>
+    private int SurfaceY(int x)
+    {
+        for (int y = GameMap.MAP_HEIGHT - 1; y >= 0; y--)
+            if (_gameMap.TileGrid[x, y] != AIR_ID) return y;
+        return -1;
     }
 
     /// <summary>
