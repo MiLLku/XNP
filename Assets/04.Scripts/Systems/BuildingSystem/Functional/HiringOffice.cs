@@ -87,6 +87,9 @@ public class HiringOffice : MonoBehaviour, IBuildingFunction
         for (int i = 0; i < CANDIDATE_COUNT; i++)
         {
             EmployeeData data = RandomEmployeeGenerator.Generate(config, WorkStatCap);
+            // 같은 날 후보끼리도 이름이 겹치지 않게
+            for (int r = 0; r < 10 && data != null && _candidates.Exists(c => c.employeeName == data.employeeName); r++)
+                data = RandomEmployeeGenerator.Generate(config, WorkStatCap);
             if (data != null)
                 _candidates.Add(data);
         }

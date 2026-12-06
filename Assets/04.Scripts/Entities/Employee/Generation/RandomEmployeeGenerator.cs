@@ -225,6 +225,14 @@ public static class RandomEmployeeGenerator
 
     private static string GenerateName(EmployeeGenerationConfig config)
     {
+        // 이미 있는 직원과 같은 이름은 다시 뽑는다 (같은 이름 둘이면 알림·기록에서 구분이 안 된다)
+        string name = RollName(config);
+        for (int i = 0; i < 20 && IsNameTaken(name); i++) name = RollName(config);
+        return name;
+    }
+
+    private static string RollName(EmployeeGenerationConfig config)
+    {
         string last  = config.lastNames.Length  > 0
             ? config.lastNames[Random.Range(0, config.lastNames.Length)]
             : "홍";
@@ -232,6 +240,16 @@ public static class RandomEmployeeGenerator
             ? config.firstNames[Random.Range(0, config.firstNames.Length)]
             : "길동";
         return last + first;
+    }
+
+    /// <summary>지금 있는 직원(사망 포함) 중 같은 이름이 있는지</summary>
+    public static bool IsNameTaken(string name)
+    {
+        var em = EmployeeManager.instance;
+        if (em == null || string.IsNullOrEmpty(name)) return false;
+        foreach (var e in em.AllEmployees)
+            if (e != null && (e.DisplayName == name || e.Data?.employeeName == name)) return true;
+        return false;
     }
 
     private static List<EmployeeTrait> GenerateTraits(EmployeeGenerationConfig config)
