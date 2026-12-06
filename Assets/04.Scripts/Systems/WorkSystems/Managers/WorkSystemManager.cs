@@ -546,6 +546,15 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return AssignForcedWork(worker, order, task, 0f);
     }
 
+    /// <summary>불러오는 중(PostRestore)에 소집 강제 작업을 다시 건다 — 불러오는 중엔 TryAssignForcedWork가 막혀서
+    /// 소집 상태로 하던 바닥 소생이 불러온 뒤 멈춰 있었다</summary>
+    internal bool ResumeForcedTask(Employee worker, WorkOrder order, WorkTask task)
+    {
+        if (order == null || task == null || worker == null || worker.Draft?.CanStartForcedWork != true ||
+            !HasWorkOrder(order)) return false;
+        return AssignForcedWork(worker, order, task, 0f);
+    }
+
     private bool AssignForcedWork(Employee worker, WorkOrder order, WorkTask task, float progress)
     {
         if (!order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||

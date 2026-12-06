@@ -86,7 +86,7 @@ public class MedicalManager : MonoBehaviour
     /// 플레이어가 고른 소생 방식으로 직접 시킨다 — floor면 그 자리 바닥(즉시 소생), 아니면 침대로 옮겨서.
     /// 소집 직원이면 강제 작업으로, 아니면 일반 배정으로.
     /// </summary>
-    internal bool OrderRescue(Employee patient, Employee rescuer, bool floor)
+    internal bool OrderRescue(Employee patient, Employee rescuer, bool floor, bool resuming = false)
     {
         var wsm = WorkSystemManager.instance;
         if (wsm == null || patient == null || rescuer == null || !patient.IsDowned) return false;
@@ -98,7 +98,8 @@ public class MedicalManager : MonoBehaviour
         if (rescuer.IsDrafted)
         {
             foreach (var task in order.taskQueue.PendingTasks)
-                if (ReferenceEquals(task.target, rescue)) return wsm.TryAssignForcedWork(rescuer, order, task);
+                if (ReferenceEquals(task.target, rescue))
+                    return resuming ? wsm.ResumeForcedTask(rescuer, order, task) : wsm.TryAssignForcedWork(rescuer, order, task);
             return false;
         }
         return wsm.AssignEmployeeToOrder(rescuer, order);
@@ -115,7 +116,7 @@ public class MedicalManager : MonoBehaviour
         rescue.ForceFloor = true;
         rescue.FloorProgress = progress;
         if (rescuer == null || rescuer == patient || rescuer.IsIncapacitated || !rescuer.CanPerformWork(WorkType.Treatment)) return;
-        OrderRescue(patient, rescuer, floor: true);
+        OrderRescue(patient, rescuer, floor: true, resuming: true);
     }
 
     internal void ResumeRescue(Employee patient, Employee carrier)
