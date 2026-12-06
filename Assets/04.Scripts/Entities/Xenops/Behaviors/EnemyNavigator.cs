@@ -638,6 +638,8 @@ public class EnemyNavigator : MonoBehaviour
     {
         var other = c.collider;
         if (other is TilemapCollider2D || other is CompositeCollider2D) return;
+        // 떨어진 아이템도 Dynamic이라 아래 '다른 몸' 검사에 걸려 끄지 못했다 → 적이 지나가며 나무 등을 끌고 다녔다
+        if (other.GetComponent<DroppedItem>() != null) { Physics2D.IgnoreCollision(c.otherCollider, other); return; }
         if (other.attachedRigidbody != null && other.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) return;
         var floorTile = other.GetComponentInParent<FloorTile>();
         if (floorTile != null && floorTile.AllowsVerticalMovement()) { Physics2D.IgnoreCollision(c.otherCollider, other); return; } // 사다리는 타고 지나간다
