@@ -23,6 +23,9 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     [Tooltip("이 건물에서 만들 수 있는 레시피 목록")]
     [SerializeField] protected List<CraftingRecipe> availableRecipes;
 
+    [Tooltip("제작 시간 배수 — 간이·하급 시설은 2처럼 크게 (같은 레시피를 더 오래 만든다)")]
+    [SerializeField] [Min(0.1f)] protected float craftTimeMultiplier = 1f;
+
     [Header("작업 위치")]
     [Tooltip("직원이 작업할 위치 (빈 값이면 건물 중앙)")]
     [SerializeField] protected Transform workPosition;
@@ -67,6 +70,9 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
 
     /// <summary>이 건물에서 제작 가능한 레시피 목록</summary>
     public List<CraftingRecipe> AvailableRecipes => availableRecipes;
+
+    /// <summary>제작 시간 배수 (간이·하급 시설은 1보다 크다)</summary>
+    public float CraftTimeMultiplier => craftTimeMultiplier;
 
     /// <summary>현재 진행 중인 제작 주문</summary>
     public CraftingOrder CurrentOrder => _currentOrder;

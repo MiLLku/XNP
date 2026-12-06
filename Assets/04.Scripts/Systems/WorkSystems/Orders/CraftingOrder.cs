@@ -69,7 +69,7 @@ public class CraftingOrder : WorkOrder, IWorkTarget
         this.isPaused = false;
 
         // 총 제작 시간 계산
-        this._totalTime = recipe.craftingTime * amount;
+        this._totalTime = recipe.craftingTime * amount * productionBuilding.CraftTimeMultiplier;
         this._workPosition = productionBuilding.WorkPosition;
 
         // WorkTask 생성 (this를 IWorkTarget으로 전달)
@@ -98,7 +98,7 @@ public class CraftingOrder : WorkOrder, IWorkTarget
         order.building = building;
         order._reservationId = craftData.reservationId;
         order._craftingProgress = craftData.craftingProgress;
-        order._totalTime = recipe.craftingTime * craftData.craftAmount;
+        order._totalTime = recipe.craftingTime * craftData.craftAmount * (building != null ? building.CraftTimeMultiplier : 1f);
         order._workPosition = building != null ? building.WorkPosition : Vector3.zero;
 
         // WorkOrder 필드 복원
