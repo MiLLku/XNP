@@ -201,6 +201,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Forge
   availableRecipes:
+  - {fileID: 11400000, guid: a4c2b819cdf09c8448ceaa5840c58a88, type: 2}
+  - {fileID: 11400000, guid: a6f73415acdfc5d4ba06a971db046e4f, type: 2}
+  - {fileID: 11400000, guid: d2c9f208e758d6c4ca126833c7a2d62d, type: 2}
   - {fileID: 11400000, guid: a5c2840932df63d40b6b2bf29a373099, type: 2}
   - {fileID: 11400000, guid: 212f5b688c1f40c40a9832ef980a4412, type: 2}
   - {fileID: 11400000, guid: 562b0958109175e4da37f262a2745d6f, type: 2}

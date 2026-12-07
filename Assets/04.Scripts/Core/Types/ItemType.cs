@@ -140,6 +140,9 @@ public enum ItemType
     NeedleCrossbow = 320, // 기관 권총
     NeedleAlloyCrossbow = 321, // 자동 산탄총
     EtherionCrossbow = 322, // 에테리온 돌격 소총
+    /// <summary>하급 대장간 전용 저급 장비 — 연구 없이 처음부터 제작 (나무·돌)</summary>
+    PipePistol = 323, // 파이프 권총
+    SpikedClub = 324, // 못 박은 몽둥이
 
     // ─── 방어구 (351~400) ───────────────────────
     IronArmor   = 351,
@@ -193,6 +196,8 @@ public enum ItemType
     ColdSuit1 = 388,
     ColdSuit2 = 389,
     ColdSuit3 = 390,
+    /// <summary>하급 대장간 전용 저급 방어구 — 연구 없이 처음부터 제작 (나무)</summary>
+    PlankArmor = 391, // 판자 갑옷
 
     // 385~387은 옛 방한 외투·모자·장갑 (방한복 I~III로 통합해 없앰 — 세이브는 SaveMigration v19가 옮긴다). 재사용 금지.
 
