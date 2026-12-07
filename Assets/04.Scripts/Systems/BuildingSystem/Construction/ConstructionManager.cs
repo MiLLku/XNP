@@ -92,6 +92,8 @@ public class ConstructionManager : DestroySingleton<ConstructionManager>, ISaveM
 
     void Update()
     {
+        FoundationSupport.Tick(); // 받침이 사라진 건물 사용 불가·복구
+
         if (isPlacementMode)
         {
             UpdatePlacementGhost();

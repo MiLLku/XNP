@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 받침(발밑 땅) 감시 — 받침이 사라진 건물은 '사용 불가', 땅이 돌아오면 복구 (사용자 결정 2026-11-24).
+///
+/// 규칙은 짓는 조건(ConstructionManager.CanPlaceAt)과 같다:
+///   requiresFloorSupport 건물만, 맨 아래 줄 모든 칸의 gridY-1이 GameMap.IsSolidGround여야 한다.
+///   차단 건물(FloorSupportGrid)이나 바닥 타일이 받쳐 줘도 된다 — 받쳐 주는 건물이 사용 불가가 돼도
+///   발판은 그대로라 연쇄로 꺼지지 않는다.
+///
+/// 언제 다시 보나:
+///   - GameMap.OnCellChanged (채굴·건설·철거·발판 점유 변화) → 그 열만
+///   - GameMap.OnBulkChanged (맵 생성·세이브 복원) · 불러오기가 끝난 직후 → 전부
+///   - 바닥 타일 등록/해제 (FloorTile 레지스트리는 칸 통지를 내지 않는다) → 그 열만
+/// 불러오는 중에는 건너뛰고, 끝난 다음 프레임에 전부 다시 계산한다.
+/// ConstructionManager.Update가 매 프레임 <see cref="Tick"/>을 부른다.
+/// </summary>
+public static class FoundationSupport
+{
+    private static GameMap _subscribed;
+    private static bool _dirtyAll = true;
+    private static bool _wasLoading;
+    private static readonly HashSet<int> _dirtyColumns = new HashSet<int>();
+    private static readonly HashSet<Building> _scratch = new HashSet<Building>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        _subscribed = null;
+        _dirtyAll = true;
+        _wasLoading = false;
+        _dirtyColumns.Clear();
+        _scratch.Clear();
+    }
+
+    /// <summary>이 열의 받침이 바뀌었을 수 있다 (바닥 타일 등록/해제 등)</summary>
+    public static void MarkColumn(int x) => _dirtyColumns.Add(x);
+
+    /// <summary>모든 건물을 다시 본다</summary>
+    public static void MarkAllDirty() => _dirtyAll = true;
+
+    public static void Tick()
+    {
+        var map = MapGenerator.instance != null ? MapGenerator.instance.GameMapInstance : null;
+        if (map == null) return;
+
+        if (_subscribed != map)
+        {
+            if (_subscribed != null)
+            {
+                _subscribed.OnCellChanged -= HandleCellChanged;
+                _subscribed.OnBulkChanged -= MarkAllDirty;
+            }
+            map.OnCellChanged += HandleCellChanged;
+            map.OnBulkChanged += MarkAllDirty;
+            _subscribed = map;
+            _dirtyAll = true;
+        }
+
+        bool loading = (SaveManager.instance != null && SaveManager.instance.IsLoading) || map.IsBulkChanging;
+        if (loading) { _wasLoading = true; return; }
+        if (_wasLoading) { _wasLoading = false; _dirtyAll = true; }
+
+        if (!_dirtyAll && _dirtyColumns.Count == 0) return;
+
+        _scratch.Clear();
+        Building.CollectAll(_scratch);
+        foreach (var b in _scratch)
+        {
+            if (b == null || !b.NeedsFloorSupport) continue;
+            if (!_dirtyAll && !TouchesDirtyColumn(b)) continue;
+
+            bool supported = b.HasFloorSupport(map);
+            if (!supported && !b.IsFoundationLost) b.OnFoundationDestroyed();
+            else if (supported && b.IsFoundationLost) b.RestoreFoundation();
+        }
+        _scratch.Clear();
+
+        _dirtyAll = false;
+        _dirtyColumns.Clear();
+    }
+
+    private static void HandleCellChanged(int x, int y) => _dirtyColumns.Add(x);
+
+    private static bool TouchesDirtyColumn(Building b)
+    {
+        int bx = Mathf.FloorToInt(b.transform.position.x);
+        int w = b.buildingData.size.x;
+        for (int x = 0; x < w; x++)
+            if (_dirtyColumns.Contains(bx + x)) return true;
+        return false;
+    }
+}

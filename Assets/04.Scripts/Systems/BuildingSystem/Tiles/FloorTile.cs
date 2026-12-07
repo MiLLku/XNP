@@ -92,6 +92,7 @@ public class FloorTile : MonoBehaviour
         {
             floorTileRegistry[gridPosition] = this;
             MapGenerator.instance?.GameMapInstance?.InvalidateNavigation();
+            FoundationSupport.MarkColumn(gridPosition.x); // 바닥 타일은 칸 통지를 내지 않으므로 받침 감시에 따로 알린다
             SetTerrainStructureCell(true);
             Debug.Log($"[FloorTile] 바닥 타일 등록: {tileType} at {gridPosition}");
         }
@@ -103,6 +104,7 @@ public class FloorTile : MonoBehaviour
         {
             floorTileRegistry.Remove(gridPosition);
             MapGenerator.instance?.GameMapInstance?.InvalidateNavigation();
+            FoundationSupport.MarkColumn(gridPosition.x);
             SetTerrainStructureCell(false);
             Debug.Log($"[FloorTile] 바닥 타일 제거: {tileType} at {gridPosition}");
         }

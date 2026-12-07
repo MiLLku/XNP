@@ -13,8 +13,8 @@ using System.Linq;
 ///
 /// 상태 흐름:
 ///   Initialize → Functional (정상)
-///                  ↓ OnFoundationDestroyed()
-///               Disabled (비활성) → RepairFoundation() → Functional
+///                  ↓ OnFoundationDestroyed() — 받침(발밑 땅)이 사라짐 (FoundationSupport가 감시)
+///               Disabled (비활성) → RestoreFoundation() → Functional
 ///                  ↓ TakeDamage() (체력 0)
 ///               DestroyBuilding() → 오브젝트 제거
 /// </summary>
@@ -299,13 +299,9 @@ public class Building : MonoBehaviour, IHeatSource
         }
         else
         {
-            _isFunctional = saveData.isFunctional;
-            if (!_isFunctional)
-            {
-                SetVisualState(false);
-                _collider.enabled = false;
-                DisableAllFunctions();
-            }
+            // 부서짐이 아닌 '사용 불가'는 받침을 잃은 경우뿐이다 — 받침 잃음으로 복원하고,
+            // 불러오기가 끝나면 FoundationSupport가 지금 지형으로 다시 계산해 받침이 있으면 되살린다
+            if (!saveData.isFunctional) OnFoundationDestroyed(silent: true);
         }
 
         RestoreRepairWork(saveData.repairWork);
@@ -337,29 +333,69 @@ public class Building : MonoBehaviour, IHeatSource
 
     #region 기반 파괴/복구
 
-    /// <summary>
-    /// 건물 기반이 파괴되었을 때 호출됩니다.
-    /// 시각적 피드백, 콜라이더 비활성화, 기능 스크립트 비활성화를 수행합니다.
-    /// </summary>
-    public void OnFoundationDestroyed()
+    /// <summary>받침(발밑 땅)이 사라져 사용 불가인 상태 — 땅이 돌아오면 <see cref="RestoreFoundation"/>로 되살아난다</summary>
+    public bool IsFoundationLost => _foundationLost;
+    private bool _foundationLost;
+
+    /// <summary>받침 검사 대상인지 — 짓는 조건(ConstructionManager.CanPlaceAt)과 같이 requiresFloorSupport 건물만</summary>
+    public bool NeedsFloorSupport => buildingData != null && buildingData.requiresFloorSupport && !buildingData.allowOverlap && !_tilesReleased;
+
+    /// <summary>발판 칸(맨 아래 줄) 바로 아래가 모두 단단한 땅인지 — ConstructionManager.CanPlaceAt과 같은 규칙</summary>
+    public bool HasFloorSupport(GameMap map)
     {
-        if (!_isFunctional) return;
-
-        _isFunctional = false;
-        Debug.Log($"[Building] {buildingData.buildingName}의 기반이 파괴되어 사용 불가능 상태가 됩니다.");
-
-        SetVisualState(false);
-        _collider.enabled = false;
-        DisableAllFunctions();
+        if (map == null || buildingData == null) return true;
+        int bx = Mathf.FloorToInt(transform.position.x), gy = Mathf.FloorToInt(transform.position.y) - 1;
+        if (gy < 0) return false;
+        for (int x = 0; x < buildingData.size.x; x++)
+            if (!map.IsSolidGround(bx + x, gy)) return false;
+        return true;
     }
 
     /// <summary>
-    /// 건물 기반을 복구합니다.
-    /// 시각적 피드백 복구, 콜라이더 활성화, 기능 스크립트 활성화를 수행합니다.
+    /// 받침(발밑 땅)이 사라졌을 때 — 부수지 않고 '사용 불가'로 둔다 (사용자 결정 2026-11-24).
+    /// 기능은 끄고 반투명으로 보이되, 클릭·해체는 되도록 콜라이더는 남긴다. 적은 사용 불가 건물을 노리지 않는다.
+    /// </summary>
+    public void OnFoundationDestroyed(bool silent = false)
+    {
+        if (_foundationLost) return;
+        _foundationLost = true;
+
+        SetVisualState(false);
+        if (_isFunctional)
+        {
+            _isFunctional = false;
+            DisableAllFunctions();
+        }
+        if (_collider != null) _collider.enabled = true;
+        // 창고는 꺼내기·보관함 창을 그 스크립트가 하므로 켜 둔다 (넣기는 IsOperational이 막는다) — 부서짐과 같은 처리
+        if (TryGetComponent(out Stockpile stockpile)) stockpile.enabled = true;
+
+        if (silent || buildingData == null) return;
+        Debug.Log($"[Building] {buildingData.buildingName}의 받침이 사라져 사용 불가 상태가 됩니다.");
+        NotificationManager.instance?.PushLetter(new Letter
+        {
+            title = $"{DisplayName} 받침이 사라져 사용 불가",
+            body = "발밑 땅이 사라져 이 건물을 쓸 수 없습니다. 아래를 다시 메우면 되살아납니다.",
+            type = LetterType.Neutral
+        });
+    }
+
+    /// <summary>받침이 돌아왔을 때 — 부서진 상태가 아니면 다시 쓸 수 있게 한다</summary>
+    public void RestoreFoundation()
+    {
+        if (!_foundationLost) return;
+        _foundationLost = false;
+        if (buildingData != null) Debug.Log($"[Building] {buildingData.buildingName}의 받침이 돌아와 다시 사용 가능합니다.");
+        RepairFoundation();
+    }
+
+    /// <summary>
+    /// 기능을 다시 켭니다 (부서짐 수리·받침 복구 공용).
+    /// 받침이 없거나 아직 부서져 있으면 켜지 않습니다.
     /// </summary>
     public void RepairFoundation()
     {
-        if (_isFunctional) return;
+        if (_isFunctional || _broken || _foundationLost) return;
 
         _isFunctional = true;
         Debug.Log($"[Building] {buildingData.buildingName}의 기반이 복구되어 다시 사용 가능합니다.");
@@ -766,6 +802,13 @@ private void ReturnPartialResources()
     #endregion
 
     // ── 위치별 건물 조회 (이동속도·수직이동 일반화) ───────────────────────
+
+    /// <summary>점유 그리드에 올라 있는 모든 건물을 모은다 (오버레이 설치물 제외)</summary>
+    public static void CollectAll(HashSet<Building> into)
+    {
+        foreach (var b in buildingRegistry.Values)
+            if (b != null) into.Add(b);
+    }
 
     /// <summary>해당 칸을 점유한 건물을 반환합니다 (없으면 null).</summary>
     public static Building GetBuildingAt(Vector2Int pos)
