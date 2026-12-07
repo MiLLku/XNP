@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 가시 함정 — 초반 소수 습격을 자원과 노동으로 넘기는 장치 (2026-11-23 사용자 결정, 수치는 자리표시값).
+/// 가시 함정 — 초반 소수 습격을 자원과 노동으로 넘기는 장치 (2026-11-23 사용자 결정).
+/// 2026-12-07 사용자 결정: 비용을 올리고 성능을 올림 — 건설 나무 6 → 나무 8·돌 4, 피해 25 → 60, 장전당 1회 → 3회, 재장전 나무 1 → 2.
 ///
 /// <list type="bullet">
-/// <item>적(적대 제놉스 — 침식된 인간 포함)이 이 칸에 들어오면 한 번 작동해 그 적 하나에게 <see cref="damage"/>만큼 피해를 준다.
+/// <item>적(적대 제놉스 — 침식된 인간 포함)이 이 칸에 들어오면 작동해 그 적 하나에게 <see cref="damage"/>만큼 피해를 준다.
+///       한 번 장전하면 <see cref="charges"/>번 작동하고, 작동 사이에는 <see cref="recharge"/>초 쉰다.
 ///       직원·위장 중인 위장체(직원 모습)는 제놉스가 아니라서 지나가도 작동하지 않는다.</item>
-/// <item>작동하면 '해제됨' — 어둡게 보이고 다시 작동하지 않는다. 직원이 건설 일로 재장전한다(나무 1, 짧은 작업).</item>
+/// <item>다 쓰면 '해제됨' — 어둡게 보이고 다시 작동하지 않는다. 직원이 건설 일로 재장전한다(나무 2, 짧은 작업).</item>
 /// <item>적은 함정을 공격 대상·막는 건물로 보지 않는다 — 건물 체력 0(부술 수 없는 건물)이면 적의 목표 후보에서 빠지고,
 ///       통행을 막지 않으므로 경로도 피하지 않는다.</item>
 /// </list>
@@ -17,13 +19,19 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
 {
     #region 인스펙터
 
-    [Tooltip("한 번 작동할 때 주는 피해 (방어력 적용 전). 자리표시값 25: 3~4일차 침식 사수(체력 약 40~45)가 두 번에 죽는다.\n" +
+    [Tooltip("한 번 작동할 때 주는 피해 (방어력 적용 전). 60: 초반 침식 사수(체력 약 40~45)는 한 번에 죽는다.\n" +
              "고정값이라 날이 갈수록·깊이 위협으로 적 체력이 오르면 상대적으로 약해진다.")]
-    [Min(0f)] [SerializeField] private float damage = 25f;
+    [Min(0f)] [SerializeField] private float damage = 60f;
 
-    [Tooltip("재장전에 드는 재료 (자리표시값: 나무 1)")]
+    [Tooltip("한 번 장전으로 작동하는 횟수")]
+    [Min(1)] [SerializeField] private int charges = 3;
+
+    [Tooltip("작동 사이 쉬는 시간(초) — 같은 적이 한순간에 여러 번 맞지 않게")]
+    [Min(0f)] [SerializeField] private float recharge = 1f;
+
+    [Tooltip("재장전에 드는 재료 (나무 2)")]
     [SerializeField] private ItemData rearmItem;
-    [Min(0)] [SerializeField] private int rearmAmount = 1;
+    [Min(0)] [SerializeField] private int rearmAmount = 2;
 
     [Tooltip("재장전 작업량 (자리표시값)")]
     [Min(0.1f)] [SerializeField] private float rearmWork = 3f;
@@ -41,6 +49,7 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
     private SpriteRenderer _renderer;
     private Color _armedColor = Color.white;
     private bool _armed = true;
+    private int _chargesLeft = -1; // -1 = 가득
     private float _scanTimer;
     private WorkOrder _rearmWorkOrder;
     internal float RearmWorkDone { get; private set; }
@@ -63,6 +72,9 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
     public float RearmWork => rearmWork;
 
     public bool IsOperating => _armed;
+
+    /// <summary>재장전 전까지 남은 작동 횟수</summary>
+    public int ChargesLeft => !_armed ? 0 : (_chargesLeft < 0 ? charges : _chargesLeft);
 
     #endregion
 
@@ -139,9 +151,16 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
 
     private void Trigger(Xenops victim)
     {
-        _armed = false;
+        _chargesLeft = ChargesLeft - 1;
         var h = victim.GetComponent<XenopsHealth>();
         if (h != null) h.TakeDamage(damage);
+        if (_chargesLeft > 0)
+        {
+            _scanTimer = recharge;
+            Debug.Log($"[SpikeTrap] {name} 작동 — {victim.DisplayName}에게 {damage} 피해, 남은 {_chargesLeft}회");
+            return;
+        }
+        _armed = false;
         ApplyVisual();
         EnsureRearmOrder();
         Debug.Log($"[SpikeTrap] {name} 작동 — {victim.DisplayName}에게 {damage} 피해, 해제됨");
@@ -151,6 +170,7 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
     public void Rearm()
     {
         _armed = true;
+        _chargesLeft = charges;
         RearmWorkDone = 0f;
         _rearmWorkOrder = null;
         ApplyVisual();
@@ -202,9 +222,10 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
     {
         public bool armed = true;
         public float rearmWorkDone;
+        public int chargesLeft = -1; // 옛 세이브엔 없음 → 가득
     }
 
-    public string SerializeExtra() => JsonUtility.ToJson(new SaveState { armed = _armed, rearmWorkDone = RearmWorkDone });
+    public string SerializeExtra() => JsonUtility.ToJson(new SaveState { armed = _armed, rearmWorkDone = RearmWorkDone, chargesLeft = _chargesLeft });
 
     public void DeserializeExtra(string json)
     {
@@ -212,6 +233,7 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
         var s = JsonUtility.FromJson<SaveState>(json);
         if (s == null) return;
         _armed = s.armed;
+        _chargesLeft = (s.chargesLeft <= 0 || !_armed) ? -1 : Mathf.Min(s.chargesLeft, charges);
         RearmWorkDone = _armed ? 0f : Mathf.Clamp(s.rearmWorkDone, 0f, RearmWork);
         ApplyVisual();
     }
@@ -220,7 +242,7 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
 }
 
 /// <summary>
-/// 가시 함정 재장전 — 건설 일. 재료(나무 1)가 창고에 있을 때만 할 수 있고, 끝나면 창고에서 빼고 함정을 다시 장전한다.
+/// 가시 함정 재장전 — 건설 일. 재료(나무 2)가 창고에 있을 때만 할 수 있고, 끝나면 창고에서 빼고 함정을 다시 장전한다.
 /// 누적 작업량은 함정에 저장한다.
 /// </summary>
 public class TrapRearmOrder : IWorkTarget, IProgressiveWork, IExpiringWorkTarget

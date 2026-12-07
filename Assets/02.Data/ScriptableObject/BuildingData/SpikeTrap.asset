@@ -16,14 +16,16 @@ MonoBehaviour:
   buildingName: "\uAC00\uC2DC \uD568\uC815"
   icon: {fileID: 21300000, guid: aaf3fd60431ad5a49854c572d6a17f5b, type: 3}
   category: 3
-  description: "\uC801\uC774 \uBC1F\uC73C\uBA74 \uD55C \uBC88 \uCC14\uB7EC \uD53C\uD574 25\uB97C \uC90D\uB2C8\uB2E4. \uC9C1\uC6D0\uC740 \uC9C0\uB098\uAC00\uB3C4 \uC791\uB3D9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC791\uB3D9\uD558\uBA74 \uC5B4\uB450\uC6CC\uC9C0\uACE0, \uC9C1\uC6D0\uC774 \uB098\uBB34 1\uAC1C\uB85C \uB2E4\uC2DC \uC7A5\uC804\uD569\uB2C8\uB2E4. \uC801\uC740 \uD568\uC815\uC744 \uB178\uB9AC\uC9C0\uB3C4, \uD53C\uD558\uC9C0\uB3C4 \uC54A\uC2B5\uB2C8\uB2E4."
+  description: "\uC801\uC774 \uBC1F\uC73C\uBA74 \uCC14\uB7EC \uD53C\uD574 60\uC744 \uC90D\uB2C8\uB2E4. \uD55C \uBC88 \uC7A5\uC804\uD558\uBA74 \uC138 \uBC88\uAE4C\uC9C0 \uC791\uB3D9\uD569\uB2C8\uB2E4. \uC9C1\uC6D0\uC740 \uC9C0\uB098\uAC00\uB3C4 \uC791\uB3D9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB2E4 \uC4F0\uBA74 \uC5B4\uB450\uC6CC\uC9C0\uACE0, \uC9C1\uC6D0\uC774 \uB098\uBB34 2\uAC1C\uB85C \uB2E4\uC2DC \uC7A5\uC804\uD569\uB2C8\uB2E4. \uC801\uC740 \uD568\uC815\uC744 \uB178\uB9AC\uC9C0\uB3C4, \uD53C\uD558\uC9C0\uB3C4 \uC54A\uC2B5\uB2C8\uB2E4."
   buildingPrefab: {fileID: 1000, guid: 8a6012805f2fe44439e191336b496f30, type: 3}
   size: {x: 1, y: 1}
   pivot: {x: 0, y: 0}
   workAmount: 5
   requiredResources:
   - item: {fileID: 11400000, guid: a4e86eeb43ed45ba903087769457e0c9, type: 2}
-    amount: 6
+    amount: 8
+  - item: {fileID: 11400000, guid: 91dd7c46742902d4eb0008789168e73a, type: 2}
+    amount: 4
   maxHealth: 0
   blocksMovement: 0
   requiresFloorSupport: 1

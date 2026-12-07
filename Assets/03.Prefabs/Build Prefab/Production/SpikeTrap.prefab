@@ -168,8 +168,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6af436d5736b9734baa28f1fe0146396, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpikeTrap
-  damage: 25
+  damage: 60
+  charges: 3
+  recharge: 1
   rearmItem: {fileID: 11400000, guid: a4e86eeb43ed45ba903087769457e0c9, type: 2}
-  rearmAmount: 1
+  rearmAmount: 2
   rearmWork: 3
   disarmedTint: {r: 0.4, g: 0.4, b: 0.4, a: 1}
