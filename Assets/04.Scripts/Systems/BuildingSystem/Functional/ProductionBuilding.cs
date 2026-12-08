@@ -524,7 +524,8 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
         // 담당이 없어도(사망 등) 진행도는 그대로 두고, 아래 루프가 한가한 제작 가능 직원에게 넘긴다
         _currentOrder = new CraftingOrder(recipe, s.activeAmount, this, worker, s.activeReservationId);
         _currentOrder.RestoreProgress(s.activeProgress);
-        if (CanResumeCrafting(worker)) worker.AssignCraftingWork(_currentOrder, GetDeliveryPosition());
+        var craftingPosition = GetDeliveryPosition();
+        if (CanResumeCrafting(worker, craftingPosition)) worker.AssignCraftingWork(_currentOrder, craftingPosition);
         OnProductionStarted();
         ResumeCraftingLoopAsync().Forget();
     }
@@ -642,33 +643,38 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
                     if (cw != null && ReferenceEquals(cw.CurrentWorkTarget, order)) continue; // 담당이 하는 중(가는 중 포함)
                 }
                 // 담당이 한가하면 담당이, 아니면(다른 일·휴식·사망·소집·불능) 한가한 다른 제작 가능 직원이 진행도 그대로 이어받는다
-                var next = CanResumeCrafting(w) ? w : FindCraftingTakeover(w);
+                var craftingPosition = GetDeliveryPosition();
+                var next = CanResumeCrafting(w, craftingPosition) ? w : FindCraftingTakeover(w, craftingPosition);
                 if (next == null) continue;
                 if (next != w) Debug.Log($"[{GetBuildingName()}] {next.DisplayName}이(가) 제작을 이어받습니다 ({order.CraftingProgress:P0})");
                 order.assignedWorker = next;
-                next.AssignCraftingWork(order, GetDeliveryPosition());
+                next.AssignCraftingWork(order, craftingPosition);
             }
         }
         finally { _resumeLoopRunning = false; }
     }
 
     // 제작을 끈 직원을 다시 보내면 도착 즉시 취소되는 왕복을 끝없이 반복한다 → 제작 가능한 한가한 직원만
-    private static bool CanResumeCrafting(Employee e)
+    private bool CanResumeCrafting(Employee e, Vector3 craftingPosition)
     {
         if (e == null || e.State != EmployeeState.Idle || e.IsDrafted || e.IsIncapacitated || !e.CanPerformWork(WorkType.Crafting)) return false;
+        if (e.ZoneAssignment?.Allows(WorkPosition) == false) return false;
+
         var work = e.GetComponent<EmployeeWork>();
-        return work != null && work.CurrentWorkTarget == null;
+        var movement = e.GetComponent<EmployeeMovement>();
+        return work != null && work.CurrentWorkTarget == null &&
+               movement != null && movement.CanReachExactTile(Vector2Int.FloorToInt(craftingPosition));
     }
 
-    /// <summary>담당 대신 제작을 이어받을 직원 — 한가한 제작 가능 직원 중 제작 우선순위가 가장 높은(숫자 작은) 직원</summary>
-    private static Employee FindCraftingTakeover(Employee except)
+    /// <summary>작업대에 도달할 수 있는 직원 중 제작 우선순위가 가장 높은 직원을 고른다.</summary>
+    private Employee FindCraftingTakeover(Employee except, Vector3 craftingPosition)
     {
         var em = EmployeeManager.instance;
         if (em == null) return null;
         Employee best = null;
         foreach (var e in em.AllEmployees)
         {
-            if (e == except || !CanResumeCrafting(e)) continue;
+            if (e == except || !CanResumeCrafting(e, craftingPosition)) continue;
             if (best == null || e.GetWorkPriority(WorkType.Crafting) < best.GetWorkPriority(WorkType.Crafting)) best = e;
         }
         return best;

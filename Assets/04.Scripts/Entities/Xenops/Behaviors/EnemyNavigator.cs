@@ -536,15 +536,6 @@ public class EnemyNavigator : MonoBehaviour
         var foot = Foot;
         float dx = wp.x + 0.5f - transform.position.x;
 
-        // 바로 위인데 사다리가 없다 = 올라설 턱 밑으로 들어와 버렸다 → 옆 칸으로 빠져나와 다시 뛴다
-        if (wp.x == foot.x && wp.y > foot.y && !IsClimbable(foot) && !IsClimbable(foot + Vector2Int.up))
-        {
-            StopClimb();
-            float away = transform.position.x < wp.x + 0.5f ? -1f : 1f;
-            _rb.linearVelocity = new Vector2(away * moveSpeed, _rb.linearVelocity.y);
-            return true;
-        }
-
         // 사다리 칸에 있거나 사다리로 오르내림 — 중력을 끄고 경유점 쪽으로 타고 간다 (사다리 콜라이더는 OnCollisionEnter2D에서 무시)
         // 같은 높이로 사다리를 벗어날 때도 이 방식이어야 사다리 꼭대기 옆 바닥 모서리에 걸리지 않는다
         // 발 칸은 몸 중심 기준이라 실제 발보다 한 칸 위로 잡힐 수 있다 — 바로 아래 사다리 꼭대기도 본다
@@ -568,6 +559,14 @@ public class EnemyNavigator : MonoBehaviour
             return true;
         }
         StopClimb();
+
+        // 사다리 진입에 해당하지 않는 위쪽 경유점 아래에서는 옆 칸으로 물러나 도약한다.
+        if (wp.x == foot.x && wp.y > foot.y)
+        {
+            float away = dx > 0f ? -1f : 1f;
+            _rb.linearVelocity = new Vector2(away * moveSpeed, _rb.linearVelocity.y);
+            return true;
+        }
 
         float dir = Mathf.Abs(dx) > 0.05f ? Mathf.Sign(dx) : 0f;
         float vy = _rb.linearVelocity.y;

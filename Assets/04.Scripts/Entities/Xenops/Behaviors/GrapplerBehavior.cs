@@ -28,9 +28,6 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
     private EnemyNavigator _nav;
     private bool      _isActive;
 
-    /// <summary>같은 높이로 볼 세로 차이 — 이보다 위아래로 떨어진 직원은 바닥 너머로 때리지 않는다</summary>
-    private const float SAME_LEVEL_DY = 1.2f;
-
     // 스탯 (Start에서 XenopsData로부터 읽음)
     private float _moveSpeed;
     private float _attackDamage;
@@ -166,16 +163,8 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         }
     }
 
-    private bool CanHitEmployee(Employee employee)
-    {
-        if (HorizontalDist(employee) > _attackRange ||
-            Mathf.Abs(employee.transform.position.y - transform.position.y) > SAME_LEVEL_DY)
-            return false;
-
-        Vector2 contactHeight = Vector2.up * 0.3f;
-        return !RangedShot.IsBlocked((Vector2)transform.position + contactHeight,
-            (Vector2)employee.transform.position + contactHeight, out _);
-    }
+    private bool CanHitEmployee(Employee employee) =>
+        CombatTargeting.CanReachInMelee(transform.position, employee.transform.position, _attackRange);
 
     private void Attack()
     {
@@ -220,9 +209,6 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         // 방어 태세 직원 어그로 가중 (CombatTargeting 공통 헬퍼)
         return CombatTargeting.PickEmployeeTarget(transform.position);
     }
-
-    private float HorizontalDist(Employee emp)
-        => Mathf.Abs(emp.transform.position.x - transform.position.x);
 
     #endregion
 

@@ -1312,23 +1312,17 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
                 if (!allEmployees.Contains(emp))
                     allEmployees.Add(emp);
 
-                // 작업물에 직원 배정 + 작업 할당
-                order.assignedWorkers.Add(emp);
+                if (emp.IsDrafted || emp.IsIncapacitated || emp.State == EmployeeState.MentalBreak ||
+                    employeeToOrderMap.ContainsKey(emp) || !order.AssignWorker(emp))
+                    continue;
+
                 employeeToOrderMap[emp] = order;
 
-                // 큐에서 작업 할당 시도
-                WorkTask task = order.AssignNextTaskToWorker(emp);
-                if (task != null)
-                {
-                    employeeToTaskMap[emp] = task;
-                    task.Start();
-                    emp.AssignWork(order, task.target);
+                if (AssignNextTaskFromQueue(emp, order)) continue;
 
-                    if (showDebugInfo)
-                    {
-                        Debug.Log($"[WorkSystemManager] PostRestore: {emp.Data.employeeName} → {order.orderName} 재할당");
-                    }
-                }
+                // 복원된 주문에 지금 맡을 수 있는 작업이 없으면 새 작업을 받을 수 있게 배정을 해제한다.
+                order.UnassignWorker(emp);
+                employeeToOrderMap.Remove(emp);
             }
 
             // BuildOrder ↔ ConstructionSite 연결

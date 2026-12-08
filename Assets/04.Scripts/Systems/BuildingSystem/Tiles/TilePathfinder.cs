@@ -421,6 +421,7 @@ public class TilePathfinder
 
         TryAdd(neighbors, pos, pos + new Vector2Int(0,  1));
         TryAdd(neighbors, pos, pos + new Vector2Int(0, -1));
+        if (RequirePhysicalClearance) TryAdd(neighbors, pos, pos + new Vector2Int(0, 2));
 
         return neighbors;
     }
@@ -446,6 +447,11 @@ public class TilePathfinder
 
         if (horizontalDiff == 0 && Mathf.Abs(heightDiff) == 1)
             return heightDiff > 0 ? CanClimbUp(to) : CanClimbDown(from, to);
+
+        // 물리로 움직이는 적은 빈 칸 하나를 사이에 둔 사다리에 바로 올라탈 수 있다.
+        if (RequirePhysicalClearance && horizontalDiff == 0 && heightDiff == 2)
+            return !IsLadder(from + Vector2Int.up) &&
+                IsSpaceClear(from.x, from.y + 1, allowDestruction: false) && CanClimbUp(to);
 
         return false;
     }
@@ -507,18 +513,20 @@ public class TilePathfinder
 
     private bool IsSpaceClear(int x, int y, bool allowDestruction = true)
     {
-        if (!IsInBounds(new Vector2Int(x, y))) return false;
-        if (allowDestruction && BreachMode && IsBreachable(new Vector2Int(x, y))) return true;
-        if (allowDestruction && DigMode && IsDiggable(new Vector2Int(x, y))) return true;
+        var tile = new Vector2Int(x, y);
+        if (!IsInBounds(tile)) return false;
+        if (allowDestruction && BreachMode && IsBreachable(tile)) return true;
+        if (allowDestruction && DigMode && IsDiggable(tile)) return true;
 
-        int tileId = removedTerrain == new Vector2Int(x, y) ? 0 : gameMap.TileGrid[x, y];
+        int tileId = removedTerrain == tile ? 0 : gameMap.TileGrid[x, y];
         if (tileId == 0)
         {
             if (gameMap.DoesTileBlockMovement(x, y)) return false;
-            return true;
+            // 다리·캣워크 같은 설치 타일은 지형 그리드에서 공기여도 몸이 통과할 수 없다.
+            return !HasBlockingFloorTile(tile);
         }
 
-        FloorTile floorTile = FloorTile.GetFloorTileAt(new Vector2Int(x, y));
+        FloorTile floorTile = FloorTile.GetFloorTileAt(tile);
         if (floorTile != null && floorTile.IsPassable()) return true;
         return gameMap.IsLadder(x, y);
     }
@@ -572,8 +580,7 @@ public class TilePathfinder
             {
                 if (gameMap.IsFloorSupport(tile.x, tile.y) && gameMap.DoesTileBlockMovement(tile.x, tile.y))
                     return false;
-                var floor = FloorTile.GetFloorTileAt(tile);
-                if (floor != null && !floor.IsPassable()) return false;
+                if (HasBlockingFloorTile(tile)) return false;
             }
             else if (!gameMap.IsLadder(tile.x, tile.y) && FloorTile.GetFloorTileAt(tile)?.IsPassable() != true)
             {
@@ -582,6 +589,9 @@ public class TilePathfinder
         }
         return true;
     }
+
+    private static bool HasBlockingFloorTile(Vector2Int tile) =>
+        FloorTile.GetFloorTileAt(tile)?.IsPassable() == false;
 
     public bool IsValidPosition(Vector2Int pos) => CanStandAt(pos.x, pos.y);
 

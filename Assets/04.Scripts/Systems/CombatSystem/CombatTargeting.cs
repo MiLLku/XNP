@@ -1,13 +1,23 @@
 using UnityEngine;
 
 /// <summary>
-/// 적 행동(Behavior)들의 직원 타겟 선정 공통 헬퍼.
+/// 전투 사거리 판정과 적의 직원 타겟 선정 공통 헬퍼.
 ///
 /// 새 적 행동을 추가할 때 직원 타겟이 필요하면 FindNearestEmployee 직접 구현 대신
 /// PickEmployeeTarget을 사용할 것.
 /// </summary>
 public static class CombatTargeting
 {
+    private const float MeleeMaxHeightDifference = 1.2f;
+    private static readonly Vector2 MeleeContactOffset = Vector2.up * 0.3f;
+
+    public static bool CanReachInMelee(Vector2 from, Vector2 to, float range)
+    {
+        return Mathf.Abs(to.x - from.x) <= range
+            && Mathf.Abs(to.y - from.y) <= MeleeMaxHeightDifference
+            && !RangedShot.IsBlocked(from + MeleeContactOffset, to + MeleeContactOffset, out _);
+    }
+
     public static float EffectiveDistance(Vector2 from, Employee emp) =>
         Vector2.Distance(from, emp.transform.position);
 
