@@ -398,7 +398,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             if (obj != null) spawnedEntities.Add(obj);
         }
 
-        // 닫힌 거점·스포너 습격이 남긴 것 — 경비는 가장 가까운 남은 구조물을 다시 지킨다
+        // 종료된 습격의 잔류 개체 — 경비는 가장 가까운 남은 구조물을 다시 지킨다
         lingering.Clear();
         lingeringStage = data.raidSystem.lingeringStage;
         if (data.raidSystem.lingeringIds != null && RuntimeIDRegistry.instance != null)
@@ -1155,6 +1155,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         foreach (var x in lingering)
         {
             if (x.GetComponent<OutpostStructure>() != null || x.GetComponent<SpawnerStructure>() != null) continue;
+            if (x.TryGetComponent<ErodedHuman>(out var human) && human.IsDowned) continue;
             var nav = x.GetComponent<EnemyNavigator>();
             Xenops nearest = null; float best = float.MaxValue;
             foreach (var p in posts) { float d = Vector2.Distance(p.transform.position, x.transform.position); if (d < best) { best = d; nearest = p; } }
@@ -1181,7 +1182,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
     private async UniTask MonitorRaidCompletionAsync(CancellationToken ct)
     {
-        // 모든 스폰 개체가 제거될 때까지 대기
         while (true)
         {
             // 불러오는 중에는 판정하지 않는다 — 불러오기는 여러 프레임에 걸쳐 옛 적을 먼저 지우고 이 감시는
@@ -1193,6 +1193,13 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             }
             spawnedEntities.RemoveAll(x => x == null);
             if (spawnedEntities.Count == 0) break;
+            if (activeRaidType == RaidType.ErodedHumans
+                && spawnedEntities.TrueForAll(x => x.TryGetComponent<ErodedHuman>(out var human) && human.IsDowned))
+            {
+                // 정화 기회와 사망 시 습격 전리품 판정을 유지한다.
+                lingering.AddRange(spawnedEntities);
+                break;
+            }
             if (ShouldRetreat()) { Retreat(); break; }
             if (ShouldLinger()) { Linger(); return; }
             await UniTask.Delay(TimeSpan.FromSeconds(1f), cancellationToken: ct);
