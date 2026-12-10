@@ -35,10 +35,12 @@ public class EmployeeCombat : MonoBehaviour
     private float attackTimer;
     private Xenops target;
     private bool movingToTarget;
+    private readonly HashSet<Xenops> moveChaseCandidates = new();
 
     /// <summary>접근 경로를 못 찾았을 때 다시 시도할 시각 — 닿지 않는 적에게 매 프레임 경로를 구하며 경고를 쏟던 것을 막는다</summary>
     private float approachRetryAt;
     private const float APPROACH_RETRY_DELAY = 2f;
+    private const float MELEE_CHASE_RANGE = 3f;
 
     // 사격 조준 — 매 사격 전에 aimTime 동안 멈춰 서서 조준한다
     private Xenops aimTarget;
@@ -124,6 +126,7 @@ public class EmployeeCombat : MonoBehaviour
         aimTarget = null;
         aimTimer = 0f;
         scanTimer = 0f;
+        moveChaseCandidates.Clear();
         approachRetryAt = 0f;
     }
 
@@ -183,7 +186,8 @@ public class EmployeeCombat : MonoBehaviour
                 return;
             }
 
-            var enemy = FindTarget(room, out bool hasHostiles);
+            var enemy = FindTarget(room, out bool hasHostiles, movingToTarget);
+            if (movingToTarget && enemy == null) return;
             if (!hasHostiles)
             {
                 draft.SetDrafted(false);
@@ -223,12 +227,14 @@ public class EmployeeCombat : MonoBehaviour
         }
     }
 
-    private bool CanHit(Xenops enemy) =>
-        IsRangedWeapon
-            ? Vector2.Distance(transform.position, enemy.transform.position) <= GetAttackRange() && HasClearLine(enemy)
-            : CombatTargeting.CanReachInMelee(transform.position, enemy.transform.position, GetAttackRange());
+    private bool CanHit(Xenops enemy) => CanHitTarget(enemy.transform);
 
-    private Xenops FindTarget(Room room, out bool hasHostiles)
+    internal bool CanHitTarget(Transform target) =>
+        IsRangedWeapon
+            ? Vector2.Distance(transform.position, target.position) <= GetAttackRange() && HasClearLine(target)
+            : CombatTargeting.CanReachInMelee(transform.position, target.position, GetAttackRange());
+
+    private Xenops FindTarget(Room room, out bool hasHostiles, bool whileApproaching = false)
     {
         hasHostiles = false;
         var hostiles = XenopsManager.instance?.GetXenopsByType(XenopsType.Hostile);
@@ -236,6 +242,18 @@ public class EmployeeCombat : MonoBehaviour
 
         Xenops attackable = null, approachable = null;
         float attackDistance = float.PositiveInfinity, approachDistance = float.PositiveInfinity;
+        bool canSwitchToChase = whileApproaching && !IsRangedWeapon;
+        if (canSwitchToChase)
+        {
+            moveChaseCandidates.RemoveWhere(enemy => !IsHostile(enemy) ||
+                Vector2.Distance(transform.position, enemy.transform.position) > MELEE_CHASE_RANGE);
+            if (IsHostile(target) &&
+                Vector2.Distance(transform.position, target.transform.position) <= MELEE_CHASE_RANGE)
+                moveChaseCandidates.Add(target);
+        }
+        else if (!whileApproaching)
+            moveChaseCandidates.Clear();
+
         foreach (var enemy in hostiles)
         {
             if (!IsHostile(enemy)) continue;
@@ -250,12 +268,20 @@ public class EmployeeCombat : MonoBehaviour
                 attackDistance = distance;
             }
             else if (attackable == null && room != null && distance < approachDistance &&
-                     (enemy == target && movingToTarget ||
-                      movement.CanReachExactTile(cell, new PathOptions { allowedRoomId = room.Id })))
+                     (whileApproaching
+                         ? canSwitchToChase && enemy != target && distance <= MELEE_CHASE_RANGE &&
+                           !moveChaseCandidates.Contains(enemy)
+                         : movement.CanReachExactTile(cell, new PathOptions { allowedRoomId = room.Id })))
             {
                 approachable = enemy;
                 approachDistance = distance;
             }
+        }
+        if (whileApproaching && attackable == null && approachable != null)
+        {
+            moveChaseCandidates.Add(approachable);
+            var cell = Vector2Int.FloorToInt(approachable.transform.position);
+            if (!movement.CanReachExactTile(cell, new PathOptions { allowedRoomId = room.Id })) return null;
         }
         return attackable ?? approachable;
     }
@@ -435,7 +461,7 @@ public class EmployeeCombat : MonoBehaviour
         var victim = aimTarget;
         aimTarget = null;
         aimTimer = 0f;
-        if (!HasClearLine(victim)) return;
+        if (!HasClearLine(victim.transform)) return;
         PerformAttack(victim);
     }
 
@@ -492,18 +518,15 @@ public class EmployeeCombat : MonoBehaviour
     }
 
     /// <summary>몸 높이에서 대상 몸 가운데까지 지형·건설물(바닥·벽·천장·닫힌 문)이 가로막지 않는지</summary>
-    private bool HasClearLine(Xenops x)
-    {
-        if (x == null) return false;
-        return !RangedShot.IsBlocked(EyePoint(), AimPointOf(x), out _);
-    }
+    private bool HasClearLine(Transform target) =>
+        !RangedShot.IsBlocked(EyePoint(), AimPointOf(target), out _);
 
     private Vector2 EyePoint() => transform.position + new Vector3(0f, 0.3f, 0f);
 
-    private static Vector2 AimPointOf(Xenops x)
+    private static Vector2 AimPointOf(Transform target)
     {
-        var col = x.GetComponent<Collider2D>();
-        return col != null ? (Vector2)col.bounds.center : (Vector2)x.transform.position;
+        var col = target.GetComponent<Collider2D>();
+        return col != null ? (Vector2)col.bounds.center : (Vector2)target.position;
     }
 
     /// <summary>
@@ -514,7 +537,7 @@ public class EmployeeCombat : MonoBehaviour
     {
         // 발밑 타일 칸이 아니라 몸 높이에서 쏜다
         Vector2 origin = EyePoint();
-        Vector2 aim = AimPointOf(victim);
+        Vector2 aim = AimPointOf(victim.transform);
         var color = new Color(1f, 0.92f, 0.6f, 0.9f);
 
         if (RangedShot.IsBlocked(origin, aim, out var blockPoint))

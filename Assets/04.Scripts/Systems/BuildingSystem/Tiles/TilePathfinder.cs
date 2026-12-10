@@ -78,7 +78,7 @@ public class TilePathfinder
     public static bool IsBreachable(Vector2Int pos)
     {
         var b = Building.GetBuildingAt(pos);
-        return b != null && b.buildingData != null && b.buildingData.maxHealth > 0 && b.IsFunctional;
+        return b != null && b.CanTakeDamage;
     }
 
     // ── 최소 힙 ─────────────────────────────────────────────────────────
@@ -220,7 +220,7 @@ public class TilePathfinder
     /// options가 null이면 제한 없는 전역 탐색을 수행합니다.
     /// </summary>
     public List<Vector2Int> FindPath(Vector2Int start, Vector2Int goal, PathOptions options,
-        bool allowGoalFallback = true, bool logFailure = true)
+        bool allowGoalFallback = true, bool logFailure = true, System.Predicate<Vector2Int> canUseStep = null)
     {
         if (options?.Allows(goal) == false) return null;
         if (!IsValidPosition(goal))
@@ -278,7 +278,7 @@ public class TilePathfinder
 
             foreach (Vector2Int neighbor in GetNeighbors(current.position))
             {
-                if (closedSet.Contains(neighbor)) continue;
+                if (closedSet.Contains(neighbor) || canUseStep?.Invoke(neighbor) == false) continue;
 
                 float moveCost = GetMovementCost(current.position, neighbor, options);
                 if (moveCost >= float.MaxValue) continue; // 완전 차단 타일 건너뜀
@@ -603,6 +603,13 @@ public class TilePathfinder
     /// 이동 규칙을 바꿀 때는 반드시 GetNeighbors 하나만 고치세요.
     /// </summary>
     public List<Vector2Int> GetMovementNeighbors(Vector2Int pos) => GetNeighbors(pos);
+
+    internal bool CanTraverseStep(Vector2Int from, Vector2Int to)
+    {
+        if (from == to) return IsValidPosition(to);
+        if (BuildMode && from.y - to.y > 2) return GetNeighbors(from).Contains(to);
+        return CanMoveTo(from, to);
+    }
 
     private float GetMovementCost(Vector2Int from, Vector2Int to, PathOptions options = null)
     {

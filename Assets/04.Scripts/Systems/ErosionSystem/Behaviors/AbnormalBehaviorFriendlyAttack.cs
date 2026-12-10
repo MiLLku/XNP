@@ -106,12 +106,8 @@ public class AbnormalBehaviorFriendlyAttack : AbnormalBehaviorBase
             state.hadTarget = true;
         }
 
-        GetAttackProfile(employee, out float damage, out float interval, out float range);
-
-        Vector3 targetPos = state.target.transform.position;
-        float dist = Vector2.Distance(employee.transform.position, targetPos);
-
-        if (dist > range)
+        var combat = employee.Combat;
+        if (!combat.CanHitTarget(state.target.transform))
         {
             // 대상이 계속 움직이므로 주기적으로 경로를 다시 잡는다
             state.repathTimer -= deltaTime;
@@ -119,6 +115,7 @@ public class AbnormalBehaviorFriendlyAttack : AbnormalBehaviorBase
             {
                 state.repathTimer = REPATH_INTERVAL;
                 state.approaching = true;
+                Vector3 targetPos = state.target.transform.position;
                 if (randomTarget && movement != null)
                 {
                     // 광란 대상에게 갈 길이 없으면(경로 실패) 다른 사람으로 갈아타지 않고 광란이 끝난다
@@ -139,9 +136,9 @@ public class AbnormalBehaviorFriendlyAttack : AbnormalBehaviorBase
 
         state.attackTimer -= deltaTime;
         if (state.attackTimer > 0f) return;
-        state.attackTimer = interval;
+        state.attackTimer = combat.GetAttackInterval();
 
-        state.target.TakeDamage(damage);
+        state.target.TakeDamage(combat.GetAttackDamage());
     }
 
     public override void OnEnd(Employee employee)

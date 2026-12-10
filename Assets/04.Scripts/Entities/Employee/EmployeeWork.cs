@@ -2017,14 +2017,19 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
         if (!valid()) { CancelWork(); return; }
 
-        // 바닥 소생 — '즉시 소생 진행'을 골랐거나 누일 침대가 없다 (옮기지 않고 그 자리에서, 3배 시간)
-        Vector3 bedPos = default; MedicalBed medical = null; SleepingBed ordinary = null;
-        if (order.ForceFloor || !RescueOrder.FindBed(patient, out bedPos, out medical, out ordinary, employee))
+        if (!order.ForceFloor && !alreadyCarrying &&
+            !IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
+            !await WalkToAsync(patient.transform.position, valid, ct))
+        { CancelWork(); return; }
+
+        // 환자를 들기 전에 실제로 도착한 칸에서 침대까지 갈 수 있는지 확인한다.
+        if (order.ForceFloor ||
+            !RescueOrder.FindBed(patient, employee, out var bedPos, out var medical, out var ordinary, movement.GetFootTile()) ||
+            (medical != null && !medical.TryReserve(patient)))
         {
             await FloorReviveAsync(order, patient, downed, alreadyCarrying, valid, ct);
             return;
         }
-        if (medical != null && !medical.TryReserve(patient)) { CancelWork(); return; }
         reservedMedicalBed = medical;
         carriedPatient = downed;
 
@@ -2032,15 +2037,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
             ? medical.IsOperating && medical.Occupant == patient
             : ordinary != null && ordinary.IsFunctional && ordinary.Owner == patient);
 
-        if (!alreadyCarrying)
-        {
-            if (!IsPositionInWorkRange(Vector3Int.FloorToInt(patient.transform.position)) &&
-                !await WalkToAsync(patient.transform.position, CanContinue, ct))
-            { CancelWork(); return; }
-            downed.PickUp(employee);
-        }
+        if (!alreadyCarrying) downed.PickUp(employee);
 
-        var carryOptions = new PathOptions { requiredPatientZoneId = patient.ZoneAssignment?.AssignedZone?.zoneId };
+        var carryOptions = RescueOrder.GetCarryOptions(patient);
         if (!await WalkToAsync(bedPos, () => CanContinue() && downed.Carrier == employee, ct,
                 exactTile: true, options: carryOptions)) { CancelWork(); return; }
         downed.PutDown(bedPos);

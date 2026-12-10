@@ -82,13 +82,23 @@ public class ErosionFloorField : DestroySingleton<ErosionFloorField>, IEntityEro
         if (map.TileGrid[cell.x, cell.y] != 0 || map.IsTileOccupied(cell.x, cell.y) || Building.GetBuildingAt(cell) != null) return false;
 
         // 직원·적 몸 안에 타일을 박지 않는다
-        foreach (var c in Physics2D.OverlapBoxAll(new Vector2(cell.x + 0.5f, cell.y + 0.5f), new Vector2(0.9f, 0.9f), 0f))
-            if (c.attachedRigidbody != null && c.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) return false;
+        if (HasBodyAt(cell)) return false;
 
         map.SetTile(cell.x, cell.y, (int)TileType.ErosionFloor);
         renderer.UpdateTileVisual(cell.x, cell.y);
         cells.Add(cell);
         return true;
+    }
+
+    internal static bool HasBodyAt(Vector2Int cell, Rigidbody2D body = null)
+    {
+        foreach (var collider in Physics2D.OverlapBoxAll(cell + new Vector2(0.5f, 0.5f), new Vector2(0.9f, 0.9f), 0f))
+        {
+            var other = collider.attachedRigidbody;
+            if (other != null && other.bodyType == RigidbodyType2D.Dynamic && (body == null || other == body))
+                return true;
+        }
+        return false;
     }
 
     #region IEntityErosionSource

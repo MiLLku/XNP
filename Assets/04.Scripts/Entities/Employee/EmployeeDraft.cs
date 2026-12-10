@@ -125,7 +125,7 @@ public class EmployeeDraft : MonoBehaviour
                 if (isDrafted)
                     employee.SetState(EmployeeState.Drafted);
             };
-            movement.MoveTo(worldPosition, onComplete: playerMoveCompletion,
+            movement.MoveToExactTile(worldPosition, onComplete: playerMoveCompletion,
                 onFailed: () =>
                 {
                     if (isDrafted)

@@ -204,7 +204,7 @@ public partial class InteractionManager
 
     /// <summary>
     /// 쓰러진 직원 소생 — '즉시 소생 진행'(그 자리 바닥, 3배 시간)과 '이송해 소생 진행'(침대로 옮겨서).
-    /// 누일 침대가 없으면 즉시 소생만 보인다.
+    /// 이송할 수 있는 침대가 없으면 즉시 소생과 안내를 표시한다.
     /// </summary>
     private void AddRescueActions(List<(string label, Action execute)> actions, HashSet<string> labels,
         Employee employee, Employee patient)
@@ -213,8 +213,13 @@ public partial class InteractionManager
         if (medical == null || patient == null) return;
         if (labels.Add("즉시 소생 진행"))
             actions.Add(("즉시 소생 진행", () => medical.OrderRescue(patient, employee, floor: true)));
-        if (RescueOrder.FindBed(patient, out _, out _, out _, employee) && labels.Add("이송해 소생 진행"))
-            actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
+        if (RescueOrder.FindBed(patient, employee, out _, out _, out _))
+        {
+            if (labels.Add("이송해 소생 진행"))
+                actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
+        }
+        else if (labels.Add("사용 가능한 침대 없음"))
+            actions.Add(("사용 가능한 침대 없음", null));
     }
 
     private void AddCacheActions(List<(string label, Action execute)> actions, Employee employee, ExplorationCache cache)

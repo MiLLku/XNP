@@ -61,7 +61,6 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
     private EnemyNavigator _nav;
 
     /// <summary>방해 습격 소속 — 장치 우선 조준을 하지 않는다</summary>
-    private bool IsSaboteur => _nav != null && _nav.PreferBuildings;
     private Rigidbody2D        _rb;
     private Animator           _animator;
     private SpriteRenderer     _sr;
@@ -140,6 +139,8 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         _xenops   = GetComponent<Xenops>();
         _rb       = GetComponent<Rigidbody2D>();
         _nav      = GetComponent<EnemyNavigator>() ?? gameObject.AddComponent<EnemyNavigator>();
+        _nav.CanRaidAttackFrom = CanRaidAttackFrom;
+        _nav.UsesRangedAttacks = true;
         _animator = GetComponent<Animator>();
         _sr       = GetComponent<SpriteRenderer>();
         _collider = GetComponent<CircleCollider2D>();
@@ -276,6 +277,12 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             return;
         }
 
+        if (_nav.UsesLocalRaidTactics || _nav.HasPath)
+        {
+            UpdateLocalRaid(dt);
+            return;
+        }
+
         // ── 1. 타겟 선정 — 가장 가까운 공격 대상 (주기적 재평가) ──
         _retargetTimer -= dt;
         if (_lockedTarget == null || !IsTargetAlive(_lockedTarget) || _retargetTimer <= 0f)
@@ -388,6 +395,28 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             _sr.flipX = _lockedTarget.transform.position.x < transform.position.x;
     }
 
+    private void UpdateLocalRaid(float dt)
+    {
+        var target = (Component)_nav.TargetEmployee ?? _nav.TargetBuilding;
+        if (_lockedTarget != target) _aimTimer = 0f;
+        _lockedTarget = target;
+        if (!IsTargetAlive(target) || !CanRaidAttackFrom(transform.position, target))
+        {
+            _aimTimer = 0f;
+            if (!_nav.Steer(_moveSpeed)) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+            return;
+        }
+
+        _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+        var aim = RaidAimPoint(transform.position, target);
+        if (_sr != null) _sr.flipX = aim.x < transform.position.x;
+        if (_cooldownTimer > 0f) return;
+        _aimTimer += dt;
+        if (_aimTimer < _data.rangedAimTime) return;
+        _aimTimer = 0f;
+        FireProjectile(aim, _data.RollRangedHit(), target as Building);
+    }
+
     /// <summary>
     /// 가장 가까운 공격 대상을 선정합니다.
     /// '도달 불가' 목록은 우선 제외하되, 모두 제외되면 그중 최근접을 사용해 계속 전진합니다.
@@ -422,7 +451,6 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             {
                 if (!CombatTargeting.IsTargetable(emp)) continue;
                 if (excludeBlacklisted && IsBlacklisted(emp)) continue;
-                if (IsSaboteur && !CanEngage(emp)) continue;
                 float d = CombatTargeting.EffectiveDistance(myPos, emp);
                 if (d < bestDist) { bestDist = d; nearest = emp; }
             }
@@ -433,25 +461,15 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             foreach (var b in buildings)
             {
                 // 부술 수 없는 건물(맵에 찍힌 바닥 등 데이터 없음·체력 0)을 노리면 영영 쏘며 습격이 끝나지 않는다 — EnemyNavigator와 같은 기준
-                if (b == null || b.buildingData == null || !b.IsFunctional || b.buildingData.maxHealth <= 0) continue;
+                if (b == null || !b.CanTakeDamage) continue;
                 if (excludeBlacklisted && IsBlacklisted(b)) continue;
-                // 정화 가동 중인 장치는 가깝게 여겨 우선 노린다 — 단 방해 습격(다른 층 시설을 노림)은 제외
-                float scale = IsSaboteur ? 1f : PurificationThreat.TargetDistanceScale(b);
+                // 정화 가동 중인 장치는 가깝게 여겨 우선 노린다.
+                float scale = PurificationThreat.TargetDistanceScale(b);
                 float d = Vector2.Distance((Vector2)b.transform.position, myPos) * scale;
                 if (d < bestDist) { bestDist = d; nearest = b; }
             }
         }
-        // 시설을 노리는데 추적 대상이 직원뿐이면 길찾기가 고른 건물로
-        if (nearest == null && IsSaboteur) nearest = _nav.TargetBuilding;
         return nearest;
-    }
-
-    /// <summary>시설을 노리는 중에 상대할 직원인지 — 길찾기가 고른(가깝고 걸어서 닿는) 직원이거나, 지금 자리에서 쏠 수 있는 직원</summary>
-    private bool CanEngage(Employee emp)
-    {
-        if (_nav.TargetEmployee == emp) return true;
-        Vector2 d = emp.transform.position - transform.position;
-        return Mathf.Abs(d.x) <= attackRangeX && Mathf.Abs(d.y) <= attackRangeY && HasLineOfSight(emp);
     }
 
     /// <summary>대상이 '도달 불가'로 일시 제외 중인지 확인합니다 (만료 시 자동 정리).</summary>
@@ -471,6 +489,7 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
     {
         if (target == null) return false;
         if (target is Employee emp) return !emp.IsIncapacitated;
+        if (target is Building building) return building.CanTakeDamage;
         return true;
     }
 
@@ -478,7 +497,7 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
     /// 지정 위치를 향해 침식 사격 (타겟·벽 공통) — 발사 순간 즉시 판정, 투사체 없음 (RangedShot).
     /// hit=false면 옆으로 비껴 쏜다. 사선 위 처음 닿는 직원·건물·지형이 맞는다.
     /// </summary>
-    private void FireProjectile(Vector2 targetPos, bool hit = true)
+    private void FireProjectile(Vector2 targetPos, bool hit = true, Building intendedBuilding = null)
     {
         // 공격 애니메이션 트리거 (이동→공격, 종료 후 자동 복귀)
         if (_animator != null)
@@ -490,7 +509,8 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         float mult = _xenops != null ? _xenops.StatMultiplier : 1f; // 위협 단계 배율 — 체력 피해에만
         float reach = Mathf.Max(attackRangeX, _projectileSpeed * _projectileLifetime);
         Vector2 end = RangedShot.FireErosionShot(_xenops, origin, direction, reach,
-            _erosionOnHit, _healthDamageOnHit * mult, _erosionOnHit + _healthDamageOnHit * mult);
+            _erosionOnHit, _healthDamageOnHit * mult, _erosionOnHit + _healthDamageOnHit * mult,
+            hit ? intendedBuilding : null);
         RangedShot.DrawTracer(origin, end, new Color(0.75f, 0.35f, 1f, 0.9f));
 
         _cooldownTimer = _attackInterval;
@@ -632,16 +652,29 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
     /// solid 콜라이더(건물, 타일맵 등)가 먼저 감지되면 false.
     /// </summary>
     private bool HasLineOfSight(Component target)
+        => HasLineOfSight(transform.position, AimPoint(target), target);
+
+    private bool CanRaidAttackFrom(Vector2 origin, Component target)
     {
-        Vector2 origin = transform.position;
-        Vector2 targetPos = AimPoint(target);
+        var aim = RaidAimPoint(origin, target);
+        var delta = aim - origin;
+        return Mathf.Abs(delta.x) <= attackRangeX && Mathf.Abs(delta.y) <= attackRangeY &&
+            EnemyNavigator.HasTileLineOfSight(origin, aim) && HasLineOfSight(origin, aim, target);
+    }
+
+    private static Vector2 RaidAimPoint(Vector2 origin, Component target) =>
+        target is Building building ? EnemyNavigator.BuildingSurface(origin, building, 0.05f) : AimPoint(target);
+
+    private bool HasLineOfSight(Vector2 origin, Vector2 targetPos, Component target)
+    {
         Vector2 dir = targetPos - origin;
         float   dist = dir.magnitude;
 
         // 자신 콜라이더를 무시하기 위해 약간 앞에서 시작
-        Vector2 start = origin + dir.normalized * 0.6f;
+        float offset = Mathf.Min(0.6f, dist * 0.5f);
+        Vector2 start = origin + dir.normalized * offset;
 
-        RaycastHit2D[] hits = Physics2D.RaycastAll(start, dir.normalized, dist);
+        RaycastHit2D[] hits = Physics2D.RaycastAll(start, dir.normalized, dist - offset);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         foreach (var hit in hits)

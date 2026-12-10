@@ -961,22 +961,16 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     }
 
     /// <summary>
-    /// 습격 종류에 따른 개체 설정 — 일반·브리칭·분산·침식된 인간 습격은 시설을 부수러 온다(직원은 staffEngageRadius 안에서만 상대),
-    /// 땅굴 적은 직원만 노린다(건물만 있으면 부수러 가지 않음),
-    /// 거점 경비는 구조물이 서 있는 동안 그 자리를 지킨다.
+    /// 진격하는 적은 가까운 건설물로 접근한다. 거점 경비는 구조물이 서 있는 동안 그 자리를 지킨다.
     /// </summary>
     private void ApplyRaidTypeTo(Xenops xenops)
     {
         if (xenops == null || xenops.GetComponent<OutpostStructure>() != null || xenops.GetComponent<SpawnerStructure>() != null) return;
-        bool tunnel = activeRaidType == RaidType.Tunnel;
+        if (activeRaidType == RaidType.Disguise) return;
         bool guard = activeRaidType == RaidType.Outpost && !outpostGuardReleased && activeOutpostSite.HasValue;
-        bool baseFirst = activeDisruption || activeRaidType == RaidType.Normal || activeRaidType == RaidType.Breach
-                         || activeRaidType == RaidType.Split || activeRaidType == RaidType.ErodedHumans;
-        if (!tunnel && !guard && !baseFirst) return;
         var nav = xenops.GetComponent<EnemyNavigator>() ?? xenops.gameObject.AddComponent<EnemyNavigator>();
-        if (baseFirst) nav.PreferBuildings = true;
-        if (baseFirst && !activeDisruption) nav.EngageRadius = staffEngageRadius;
-        if (tunnel) nav.StaffOnly = true;
+        nav.PreferBuildings = true;
+        if (!activeDisruption) nav.EngageRadius = staffEngageRadius;
         if (guard) { nav.GuardAnchor = activeOutpostSite.Value; nav.GuardRadius = outpostGuardRadius; }
     }
 
@@ -1165,6 +1159,11 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                 nav.GuardAnchor = nearest.transform.position; nav.GuardRadius = outpostGuardRadius;
             }
             else if (nav != null) nav.GuardAnchor = null;
+            if (nav != null)
+            {
+                nav.PreferBuildings = true;
+                nav.EngageRadius = staffEngageRadius;
+            }
         }
     }
 

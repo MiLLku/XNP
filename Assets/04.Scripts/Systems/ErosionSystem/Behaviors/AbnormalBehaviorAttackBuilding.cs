@@ -83,7 +83,7 @@ public class AbnormalBehaviorAttackBuilding : AbnormalBehaviorBase
         var movement = employee.GetComponent<EmployeeMovement>();
 
         // 대상이 없거나 이미 부서졌으면 새로 고른다
-        if (state.target == null)
+        if (state.target == null || !state.target.CanTakeDamage)
         {
             if (singleTarget && state.picked)
             {
@@ -196,10 +196,8 @@ public class AbnormalBehaviorAttackBuilding : AbnormalBehaviorBase
                 var tile = new Vector2Int(origin.x + dx, origin.y + dy);
 
                 var building = Building.GetBuildingAt(tile);
-                if (building == null || building.buildingData == null) continue;
+                if (building == null || !building.CanTakeDamage) continue;
                 if (building.buildingData.category == BuildingCategory.Infrastructure) continue;
-                if (building.buildingData.maxHealth <= 0) continue;
-                if (!building.IsFunctional) continue;
 
                 float dist = Vector2.Distance(myPos, building.transform.position);
                 if (dist >= nearestDist) continue;

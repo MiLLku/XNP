@@ -50,6 +50,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         _xenops = GetComponent<Xenops>();
         _rb     = GetComponent<Rigidbody2D>();
         _nav    = GetComponent<EnemyNavigator>() ?? gameObject.AddComponent<EnemyNavigator>();
+        _nav.CanRaidAttackFrom = CanRaidAttackFrom;
     }
 
     private void Start()
@@ -130,14 +131,14 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
     {
         // 길을 막은 건물(닫힌 문·벽) — 닿으면 부순다
         var wall = _nav.TargetBuilding;
-        if (wall != null && EnemyNavigator.DistanceToBuilding(transform.position, wall) <= _attackRange + 0.6f)
+        if (wall != null && CanHitBuilding(transform.position, wall))
         {
             _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             _state = State.Attacking;
             return;
         }
 
-        _target = _nav.TargetEmployee ?? FindNearestEmployee();
+        _target = _nav.TargetEmployee ?? (_nav.HasPath ? null : FindNearestEmployee());
 
         if (_target == null && wall == null)
         {
@@ -154,9 +155,10 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         }
         else
         {
-            if (!_nav.Steer(_moveSpeed) && _target != null)
+            if (!_nav.Steer(_moveSpeed))
             {
-                float dir = Mathf.Sign(_target.transform.position.x - transform.position.x);
+                float dir = _target != null && !_nav.UsesLocalRaidTactics
+                    ? Mathf.Sign(_target.transform.position.x - transform.position.x) : 0f;
                 _rb.linearVelocity = new Vector2(dir * _moveSpeed, _rb.linearVelocity.y);
             }
             _state       = State.Chasing;
@@ -166,10 +168,22 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
     private bool CanHitEmployee(Employee employee) =>
         CombatTargeting.CanReachInMelee(transform.position, employee.transform.position, _attackRange);
 
+    private bool CanRaidAttackFrom(Vector2 from, Component target) =>
+        target is Building building ? CanHitBuilding(from, building) :
+        CombatTargeting.CanReachInMelee(from, target.transform.position, _attackRange);
+
+    private bool CanHitBuilding(Vector2 from, Building building)
+    {
+        Vector2 contact = from + Vector2.up * 0.3f;
+        Vector2 surface = EnemyNavigator.BuildingSurface(contact, building, 0.05f);
+        return EnemyNavigator.DistanceToBuilding(from, building) <= _attackRange + 0.6f &&
+            Mathf.Abs(surface.y - contact.y) <= 1.2f && EnemyNavigator.HasTileLineOfSight(contact, surface);
+    }
+
     private void Attack()
     {
         var wall = _nav.TargetBuilding;
-        if (wall != null && EnemyNavigator.DistanceToBuilding(transform.position, wall) <= _attackRange + 0.6f)
+        if (wall != null && CanHitBuilding(transform.position, wall))
         {
             wall.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(Damage)));
             _cooldownTimer = _attackInterval;

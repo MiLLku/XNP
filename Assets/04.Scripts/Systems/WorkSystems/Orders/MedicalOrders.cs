@@ -22,9 +22,6 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     /// <summary>지금 바닥 소생 중인 직원 (저장용)</summary>
     public Employee FloorRescuer { get; set; }
 
-    /// <summary>이번 소생이 바닥에서 이뤄지는지 — 즉시 소생을 골랐거나 누일 침대가 없음</summary>
-    public bool RevivesOnFloor => ForceFloor || !FindBed(patient, out _, out _, out _);
-
     public readonly Employee patient;
     private bool completed;
 
@@ -42,33 +39,45 @@ public class RescueOrder : IWorkTarget, IExpiringWorkTarget
     public void CompleteWork(Employee worker) { completed = true; }
     public void CancelWork(Employee worker) { }
 
-    /// <summary>
-    /// 환자를 누일 침대 — 가장 가까운 사용 가능한 의료 침대, 없으면 환자에게 배정된 일반 침대.
-    /// </summary>
-    public static bool FindBed(Employee patient, out Vector3 position, out MedicalBed medical, out SleepingBed ordinary,
-        Employee rescuer = null)
+    internal static PathOptions GetCarryOptions(Employee patient) =>
+        new PathOptions { requiredPatientZoneId = patient.ZoneAssignment?.AssignedZone?.zoneId };
+
+    /// <summary>이송할 수 있는 가장 가까운 의료 침대, 없으면 환자에게 배정된 일반 침대.</summary>
+    internal static bool FindBed(Employee patient, Employee rescuer, out Vector3 position, out MedicalBed medical,
+        out SleepingBed ordinary, Vector2Int? pickupTile = null)
     {
         position = default;
         medical = null;
         ordinary = null;
-        if (patient == null) return false;
+        if (patient == null || rescuer == null || !rescuer.TryGetComponent<EmployeeMovement>(out var movement))
+            return false;
 
-        bool Allowed(Vector3 position) => patient.ZoneAssignment?.Allows(position) != false &&
-            rescuer?.ZoneAssignment?.Allows(position) != false;
+        Vector2Int start = pickupTile ?? movement.GetFootTile();
+        if (!pickupTile.HasValue)
+        {
+            var patientTile = Vector3Int.FloorToInt(patient.transform.position);
+            if (!rescuer.GetComponent<EmployeeWork>().IsPositionInWorkRange(patientTile) &&
+                !movement.TryGetApproachTile((Vector2Int)patientTile, out start))
+                return false;
+        }
+
+        var carryOptions = GetCarryOptions(patient);
+        bool CanCarryTo(Vector3 destination) =>
+            movement.CanReachExactTileFrom(start, Vector2Int.FloorToInt(destination), carryOptions);
 
         float best = float.MaxValue;
         foreach (var bed in MedicalBed.All)
         {
-            if (bed == null || !bed.IsOperating || !Allowed(bed.LiePosition)) continue;
+            if (bed == null || !bed.IsOperating) continue;
             var occ = bed.Occupant;
             if (occ != null && occ != patient) continue;
             float d = Vector2.Distance(bed.LiePosition, patient.transform.position);
-            if (d < best) { best = d; medical = bed; position = bed.LiePosition; }
+            if (d < best && CanCarryTo(bed.LiePosition)) { best = d; medical = bed; position = bed.LiePosition; }
         }
         if (medical != null) return true;
 
         var own = SleepingBed.FindOwnedBy(patient);
-        if (own == null || !own.IsFunctional || !Allowed(own.SleepPosition)) return false;
+        if (own == null || !own.IsFunctional || !CanCarryTo(own.SleepPosition)) return false;
         ordinary = own;
         position = own.SleepPosition;
         return true;

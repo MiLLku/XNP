@@ -37,6 +37,7 @@ public class BomberBehavior : MonoBehaviour, IXenopsBehavior
         _xenops = GetComponent<Xenops>();
         _rb = GetComponent<Rigidbody2D>();
         _nav = GetComponent<EnemyNavigator>() ?? gameObject.AddComponent<EnemyNavigator>();
+        _nav.CanRaidAttackFrom = CanRaidAttackFrom;
     }
 
     private void Start()
@@ -60,15 +61,17 @@ public class BomberBehavior : MonoBehaviour, IXenopsBehavior
         if (!_isActive || _exploded) return;
 
         var wall = _nav.TargetBuilding;
-        if (wall != null && EnemyNavigator.DistanceToBuilding(transform.position, wall) <= TRIGGER_DISTANCE)
+        if (wall != null && CanRaidAttackFrom(transform.position, wall))
         {
             Explode();
             return;
         }
 
         // 노릴 건물이 없으면 직원에게 (미끼에 끌리는 중엔 아무도)
-        var target = wall == null && !_nav.IsLured ? (_nav.TargetEmployee ?? CombatTargeting.PickEmployeeTarget(transform.position)) : null;
-        if (target != null && Vector2.Distance(target.transform.position, transform.position) <= TRIGGER_DISTANCE)
+        var target = wall == null && !_nav.IsLured
+            ? (_nav.TargetEmployee ?? (_nav.UsesLocalRaidTactics || _nav.HasPath
+                ? null : CombatTargeting.PickEmployeeTarget(transform.position))) : null;
+        if (target != null && CanRaidAttackFrom(transform.position, target))
         {
             Explode();
             return;
@@ -77,9 +80,17 @@ public class BomberBehavior : MonoBehaviour, IXenopsBehavior
         if (!_nav.Steer(_moveSpeed))
         {
             Vector3? goal = wall != null ? wall.transform.position : target != null ? target.transform.position : (Vector3?)null;
-            float dir = goal.HasValue ? Mathf.Sign(goal.Value.x - transform.position.x) : 0f;
+            float dir = goal.HasValue && !_nav.UsesLocalRaidTactics
+                ? Mathf.Sign(goal.Value.x - transform.position.x) : 0f;
             _rb.linearVelocity = new Vector2(dir * _moveSpeed, _rb.linearVelocity.y);
         }
+    }
+
+    private static bool CanRaidAttackFrom(Vector2 from, Component target)
+    {
+        Vector2 aim = target is Building building
+            ? EnemyNavigator.BuildingSurface(from, building, 0.05f) : (Vector2)target.transform.position;
+        return Vector2.Distance(from, aim) <= TRIGGER_DISTANCE && EnemyNavigator.HasTileLineOfSight(from, aim);
     }
 
     /// <summary>터진다 — 반경 안 건물은 크게, 직원은 작게. 자기는 사라진다</summary>

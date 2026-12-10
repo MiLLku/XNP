@@ -106,6 +106,10 @@ public class Building : MonoBehaviour, IHeatSource
     /// <summary>현재 체력</summary>
     public int CurrentHealth => _currentHealth;
 
+    /// <summary>받침을 잃어도 체력이 남은 파괴 가능한 건물은 피해를 받는다.</summary>
+    public bool CanTakeDamage => !_tilesReleased && _currentHealth > 0 &&
+        buildingData != null && buildingData.maxHealth > 0;
+
     /// <summary>체력 비율 (0~1)</summary>
     public float HealthPercentage => (buildingData != null && buildingData.maxHealth > 0)
         ? (float)_currentHealth / buildingData.maxHealth
@@ -353,7 +357,7 @@ public class Building : MonoBehaviour, IHeatSource
 
     /// <summary>
     /// 받침(발밑 땅)이 사라졌을 때 — 부수지 않고 '사용 불가'로 둔다 (사용자 결정 2026-11-24).
-    /// 기능은 끄고 반투명으로 보이되, 클릭·해체는 되도록 콜라이더는 남긴다. 적은 사용 불가 건물을 노리지 않는다.
+    /// 기능은 끄고 반투명으로 보이되, 클릭·해체·공격이 가능하도록 콜라이더를 남긴다.
     /// </summary>
     public void OnFoundationDestroyed(bool silent = false)
     {
@@ -416,12 +420,10 @@ public class Building : MonoBehaviour, IHeatSource
     /// <param name="amount">피해량</param>
     public void TakeDamage(int amount)
     {
-        if (!_isFunctional || amount <= 0) return;
+        if (amount <= 0 || !CanTakeDamage) return;
 
         // 디버그: 무적
         if (DebugManager.IsBlocked(DebugFlag.Damage)) return;
-        if (buildingData == null) return; // 초기화 전 또는 데이터 미연결 시 피해 무시
-        if (buildingData.maxHealth <= 0) return; // 부술 수 없는 건물(가시 함정 등 — 적의 목표 후보에서도 빠진다)
 
         _currentHealth -= amount;
         Debug.Log($"[Building] {buildingData.buildingName}이(가) {amount}의 피해를 받았습니다. (남은 체력: {_currentHealth}/{buildingData.maxHealth})");

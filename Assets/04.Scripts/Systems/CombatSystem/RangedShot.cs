@@ -100,7 +100,8 @@ public static class RangedShot
     /// 다른 적과 트리거는 지나간다. 돌려주는 값은 사선이 끝난 지점(탄도선용).
     /// </summary>
     public static Vector2 FireErosionShot(Xenops owner, Vector2 origin, Vector2 dir, float maxDistance,
-                                          float erosion, float healthDamage, float structureDamage)
+                                          float erosion, float healthDamage, float structureDamage,
+                                          Building intendedBuilding = null)
     {
         dir = dir.normalized;
         var hits = Physics2D.RaycastAll(origin, dir, maxDistance);
@@ -125,7 +126,8 @@ public static class RangedShot
             var building = col.GetComponentInParent<Building>();
             if (building != null)
             {
-                if (col.isTrigger && building.GetComponent<Door>() == null) continue;
+                // 사다리 같은 통과형 건물도 직접 노린 탄은 맞힐 수 있다.
+                if (col.isTrigger && building != intendedBuilding && building.GetComponent<Door>() == null) continue;
                 HitBuilding(building, structureDamage);
                 return hit.point;
             }

@@ -302,12 +302,38 @@ public class EmployeeMovement : MonoBehaviour
 
     internal bool CanReachExactTile(Vector2Int goal, PathOptions options = null)
     {
+        return !isFalling && CanReachExactTileFrom(GetFootTile(), goal, options);
+    }
+
+    internal bool CanReachExactTileFrom(Vector2Int from, Vector2Int goal, PathOptions options)
+    {
         options = ApplyAssignedZone(options);
-        if (pathfinder == null || isFalling || !pathfinder.IsValidPosition(goal) || !options.Allows(goal)) return false;
-        Vector2Int from = GetFootTile();
+        if (pathfinder == null || !pathfinder.IsValidPosition(goal) || !options.Allows(goal)) return false;
         return from == goal ||
             (ReachabilityMap.Current?.IsReachable(from, goal, options) != false &&
              pathfinder.FindPath(from, goal, options, allowGoalFallback: false, logFailure: false) != null);
+    }
+
+    internal bool TryGetApproachTile(Vector2Int goal, out Vector2Int destination)
+    {
+        destination = default;
+        if (pathfinder == null || isFalling) return false;
+
+        var from = GetFootTile();
+        var options = ApplyAssignedZone(null);
+        if (!options.Allows(goal) || ReachabilityMap.Current?.IsReachable(from, goal, options) == false)
+            return false;
+        if (from == goal)
+        {
+            destination = goal;
+            return CanRestAt(goal);
+        }
+
+        var path = pathfinder.FindPath(from, goal, options,
+            allowGoalFallback: !pathfinder.IsLadder(goal), logFailure: false);
+        if (path == null || path.Count == 0) return false;
+        destination = path[path.Count - 1];
+        return true;
     }
 
     #endregion
@@ -675,7 +701,7 @@ public class EmployeeMovement : MonoBehaviour
 
     /// <summary>
     /// 경로를 따라 이동합니다.
-    /// 타일 진입 전마다 GameMap.NavVersion을 확인해 지형 변화 시 즉시 재탐색합니다.
+    /// 지형이 바뀌면 남은 경유점과 경유점 사이의 연결을 확인합니다.
     /// </summary>
     private async UniTaskVoid FollowPathAsync(CancellationToken ct)
     {
@@ -692,10 +718,14 @@ public class EmployeeMovement : MonoBehaviour
             {
                 lastNavVersion = gameMap.NavVersion;
 
-                // 다음 칸만 보면 더 앞쪽이 막힌 변화는 여기서 소비되고, 나중에 그 칸에 와서는 검사 없이 벽을 통과한다
+                var from = currentPathIndex > 0 ? currentPath[currentPathIndex - 1] : GetFootTile();
                 bool blockedAhead = false;
                 for (int i = currentPathIndex; i < currentPath.Count && !blockedAhead; i++)
-                    blockedAhead = !pathfinder.IsValidPosition(currentPath[i]);
+                {
+                    var to = currentPath[i];
+                    blockedAhead = !pathfinder.CanTraverseStep(from, to);
+                    from = to;
+                }
 
                 if (blockedAhead)
                 {
@@ -776,7 +806,8 @@ public class EmployeeMovement : MonoBehaviour
                         return;
                     }
                 }
-                await MoveToTileAsync(nextTile, heightDiff, ct);
+                if (!await MoveToTileAsync(prevTile, nextTile, heightDiff, ct))
+                    continue;
             }
             finally
             {
@@ -810,7 +841,7 @@ public class EmployeeMovement : MonoBehaviour
     /// <param name="targetTile">목표 타일</param>
     /// <param name="heightDiff">높이차</param>
     /// <param name="ct">이동 취소 토큰</param>
-    private async UniTask MoveToTileAsync(Vector2Int targetTile, int heightDiff, CancellationToken ct)
+    private async UniTask<bool> MoveToTileAsync(Vector2Int from, Vector2Int targetTile, int heightDiff, CancellationToken ct)
     {
         Vector3 startPos = transform.position;
         stepStartPos = startPos;
@@ -846,23 +877,34 @@ public class EmployeeMovement : MonoBehaviour
         float traitMoveModifier   = statsController   != null ? statsController.CachedMoveSpeedMult : 1f;
         float equipMoveModifier   = equipment != null ? Mathf.Max(0.1f, 1f + equipment.GetTotalMoveSpeedModifier() / 100f) : 1f;
         float actualSpeed = tileTransitionSpeed * tileSpeedMult / speedModifier * erosionMoveModifier * traitMoveModifier * equipMoveModifier;
+        int checkedNavVersion = lastNavVersion;
 
-        while (Vector3.Distance(transform.position, endPos) > stoppingDistance)
+        while (true)
         {
-            if (!isMoving) return;
+            if (!isMoving) return false;
+            if (gameMap != null && checkedNavVersion != gameMap.NavVersion)
+            {
+                checkedNavVersion = gameMap.NavVersion;
+                if (!pathfinder.CanTraverseStep(from, targetTile))
+                {
+                    isClimbing = false;
+                    return false;
+                }
+            }
+            if (Vector3.Distance(transform.position, endPos) <= stoppingDistance) break;
 
             float distCovered = (Time.time - startTime) * actualSpeed;
             float fractionOfJourney = distCovered / journeyLength;
 
             Vector3 newPos = Vector3.Lerp(startPos, endPos, fractionOfJourney);
-            if (!CanContinueRestrictedMove(newPos, startPos)) return;
+            if (!CanContinueRestrictedMove(newPos, startPos)) return false;
             transform.position = newPos;
             UpdateSpriteDirection(endPos.x - startPos.x);
 
             await UniTask.Yield(GameLoop.Frame, ct);
         }
 
-        if (!CanContinueRestrictedMove(endPos, startPos)) return;
+        if (!CanContinueRestrictedMove(endPos, startPos)) return false;
         transform.position = endPos;
         isClimbing = false; // 타일 이동 완료 → 낙하 판정 복원
 
@@ -883,6 +925,7 @@ public class EmployeeMovement : MonoBehaviour
         {
             Debug.Log($"[EmployeeMovement] Lerp 이동 완료: 최종위치={transform.position}");
         }
+        return true;
     }
 
     /// <summary>

@@ -58,6 +58,8 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
         _xenops = GetComponent<Xenops>();
         _rb     = GetComponent<Rigidbody2D>();
         _nav    = GetComponent<EnemyNavigator>() ?? gameObject.AddComponent<EnemyNavigator>();
+        _nav.CanRaidAttackFrom = CanRaidAttackFrom;
+        _nav.UsesRangedAttacks = true;
     }
 
     private EnemyNavigator _nav;
@@ -131,17 +133,27 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
 
     private void UpdatePositioning()
     {
-        // 시설을 노리는 중이라도 사거리 안에 보이는 직원은 그 자리에서 쏜다
-        if (_nav.PreferBuildings && !_nav.IsGuarding && !_nav.IsLured)
+        // 진격 중에는 이동과 표적 선택을 같은 근거리 계획에서 가져온다.
+        if (_nav.UsesLocalRaidTactics || _nav.HasPath)
         {
-            var seen = FindVisibleEmployeeInRange();
-            if (seen != null)
+            var target = (Component)_nav.TargetEmployee ?? _nav.TargetBuilding;
+            if (target != null && CanRaidAttackFrom(transform.position, target))
             {
-                _target = seen;
                 _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
-                _state = State.Firing;
-                return;
+                if (target is Employee employee)
+                {
+                    _target = employee;
+                    _state = State.Firing;
+                }
+                else if (_cooldownTimer <= 0f)
+                {
+                    ((Building)target).TakeDamage(Mathf.Max(1, Mathf.RoundToInt(Damage)));
+                    _cooldownTimer = _attackInterval;
+                    _state = State.Cooldown;
+                }
             }
+            else if (!_nav.Steer(_moveSpeed)) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+            return;
         }
 
         // 길을 막은 건물 — 사거리 안에서 표면이 보일 때 산을 뱉는다
@@ -271,48 +283,28 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
         return CombatTargeting.PickEmployeeTarget(transform.position);
     }
 
-    /// <summary>지금 자리에서 쏠 수 있는(사거리·같은 층·시야) 가장 가까운 직원. 없으면 null</summary>
-    private Employee FindVisibleEmployeeInRange()
+    private bool CanRaidAttackFrom(Vector2 from, Component target)
     {
-        if (EmployeeManager.instance == null) return null;
-        Employee best = null;
-        float bestScore = float.MaxValue;
-        foreach (var e in EmployeeManager.instance.AllEmployees)
-        {
-            if (!CombatTargeting.IsTargetable(e)) continue;
-            float d = HorizontalDist(e);
-            if (d < _minRange || d > _attackRange) continue;
-            float score = CombatTargeting.EffectiveDistance(transform.position, e);
-            if (score >= bestScore || !HasFiringAngle(e)) continue;
-            best = e;
-            bestScore = score;
-        }
-        return best;
+        if (target is Building building)
+            return EnemyNavigator.DistanceToBuilding(from, building) <= _attackRange && HasBuildingFiringAngle(from, building);
+        Vector2 to = target.transform.position;
+        float distance = Mathf.Abs(to.x - from.x);
+        return distance >= _minRange && distance <= _attackRange && HasFiringAngle(from, to);
     }
 
     private float HorizontalDist(Employee emp)
         => Mathf.Abs(emp.transform.position.x - transform.position.x);
 
-    private bool HasFiringAngle(Employee employee)
-    {
-        Vector2 from = transform.position;
-        Vector2 to = employee.transform.position;
-        return Mathf.Abs(to.y - from.y) <= SAME_LEVEL_DY &&
-               EnemyNavigator.HasTileLineOfSight(from + Vector2.up, to + Vector2.up);
-    }
+    private bool HasFiringAngle(Employee employee) => HasFiringAngle(transform.position, employee.transform.position);
 
-    private bool HasBuildingFiringAngle(Building building)
-    {
-        Vector2 eye = (Vector2)transform.position + Vector2.up;
-        Vector2 position = building.transform.position;
-        Vector2 size = building.buildingData != null ? (Vector2)building.buildingData.size : Vector2.one;
-        // 가장 가까운 표면 바로 안쪽을 겨냥해, 목표 건물 칸에서 시야 검사를 끝낸다.
-        const float inset = 0.05f;
-        Vector2 target = new Vector2(
-            Mathf.Clamp(eye.x, position.x + inset, position.x + size.x - inset),
-            Mathf.Clamp(eye.y, position.y + inset, position.y + size.y - inset));
-        return EnemyNavigator.HasTileLineOfSight(eye, target);
-    }
+    private static bool HasFiringAngle(Vector2 from, Vector2 to) =>
+        Mathf.Abs(to.y - from.y) <= SAME_LEVEL_DY &&
+        EnemyNavigator.HasTileLineOfSight(from + Vector2.up, to + Vector2.up);
+
+    private bool HasBuildingFiringAngle(Building building) => HasBuildingFiringAngle(transform.position, building);
+
+    private static bool HasBuildingFiringAngle(Vector2 from, Building building) =>
+        EnemyNavigator.HasTileLineOfSight(from + Vector2.up, EnemyNavigator.BuildingSurface(from + Vector2.up, building, 0.05f));
 
     #endregion
 

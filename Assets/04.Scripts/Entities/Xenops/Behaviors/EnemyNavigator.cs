@@ -6,29 +6,21 @@ using UnityEngine.Tilemaps;
 /// 적 길찾기 — 직원과 같은 타일 이동 규칙(옆 걸음 ±2칸, 사다리)으로 목표까지 경로를 잡고,
 /// 물리로 움직이는 적 행동(그래플러·스피터·침식 사수)에 "지금 어느 쪽으로 가라"를 알려준다.
 ///
-/// 목표 고르는 순서:
-///   1. 걸어서 닿는 가장 가까운 직원
-///   2. (건물 공격 가능 개체) 닿는 직원이 없으면 — 건물을 부숴서라도 직원에게 가는 길(돌파 경로)을 잡고,
-///      그 길에 처음 놓인 건물을 부술 대상으로 삼는다
-///   3. 그것도 없으면 걸어서 닿는 가장 가까운 플레이어 건물
-/// 닫힌 문도 그 길 위에 있으면 부술 대상이다 (적은 문을 열 수 없다).
+/// 진격 중인 습격 적은 가까운 건물 쪽으로 가며 주변에서 공격하거나 돌파한다.
+/// 경비와 야생 개체는 각자의 추적 경로를 사용한다.
 ///
-/// 발판 깔기(canBuildFloor): 2의 길은 "발밑이 빈 칸에 침식 발판을 깔고 지나가기"도 섞어 고른다 —
-/// 넘지 못하는 낭떠러지엔 다리를, 뛰어넘지 못하는 벽 앞엔 계단을 쌓는다. 벽을 부수는 것과 비용을 견줘 싼 쪽.
-/// 깔아야 할 칸 앞에 오면 멈춰 BUILD_TIME 동안 깐 뒤 지나간다. 습격당 개수 제한은 ErosionFloorField.
-///
-/// 굴착(canDigTerrain): 위 어느 것도 없으면(막힌 굴) 자연 지형을 파며 직원 쪽으로 간다 — 칸마다 DIG_TIME, 자원 없음.
-///
-/// 성능: 경로는 REPATH_INTERVAL마다(개체마다 시점을 흩뜨려) 다시 계산하고, 그 사이에는 저장된 경로를 따른다.
+/// 이동 중에는 교전에 들어가거나 남은 경로가 끊길 때 기존 경로를 바꾼다.
 /// </summary>
-public class EnemyNavigator : MonoBehaviour
+public partial class EnemyNavigator : MonoBehaviour
 {
     private const float REPATH_INTERVAL = 1.5f;
+    private const float ENGAGEMENT_SCAN_INTERVAL = 0.35f;
     private const float WAYPOINT_REACH_X = 0.2f;
     private const float CLIMB_SPEED = 2.5f;
     private const float BUILD_TIME = 2f;   // shortcut: 임시 수치 — 발판 한 칸 까는 시간
     private const float BUILD_REACH = 2.5f;
     private const float REPATH_RETRY = 0.3f;
+    private const float BLOCKED_FLOOR_RETRY = 5f;
     private const int MAX_BREACH_TARGETS = 3;
     private const float DIG_TIME = 1.5f;   // shortcut: 임시 수치 — 지형 한 칸 파는 시간
     private const float DIG_REACH = 4f;    // 뛰어오를 칸의 머리 높이까지 닿게
@@ -46,9 +38,21 @@ public class EnemyNavigator : MonoBehaviour
     private float _digTimer;
     private bool _digPath; // 지금 경로가 굴착 경로인지 (걷는 길에서는 파지 않는다)
     private readonly List<Vector2Int> _path = new List<Vector2Int>();
+    private TilePathfinder _routeFinder;
+    private Vector2Int _lastPathCell;
+    private int _pathNavVersion;
+    private float _engagementScanTimer;
+    private readonly HashSet<Employee> _chaseCandidates = new();
+    private Employee _targetEmployee, _rangedEngagement;
+    private readonly List<(Vector2Int cell, float until)> _blockedFloors = new();
+    private Vector2Int? _floorToBackAwayFrom;
 
     /// <summary>노리는 직원 (걸어서 닿거나, 돌파해서 가려는 대상)</summary>
-    public Employee TargetEmployee { get; private set; }
+    public Employee TargetEmployee
+    {
+        get => _rangedEngagement != null ? _rangedEngagement : _targetEmployee;
+        private set => _targetEmployee = value;
+    }
 
     /// <summary>지금 부술 건물 (길을 막은 건물, 또는 직원이 없을 때 노리는 건물). 없으면 null</summary>
     public Building TargetBuilding { get; private set; }
@@ -56,13 +60,10 @@ public class EnemyNavigator : MonoBehaviour
     /// <summary>따라갈 경로가 있는지</summary>
     public bool HasPath => _path.Count > 0;
 
-    /// <summary>직원만 노린다 (땅굴 습격) — 닿는 직원이 없어도 건물을 부수러 가지 않는다</summary>
-    public bool StaffOnly { get; set; }
-
-    /// <summary>방해 습격 — 직원보다 시설(기반시설 제외)을 먼저 부순다. 이 반경 안에서 막아서는 직원만 상대한다</summary>
+    /// <summary>적이 기지를 향해 진격하는 습격에 참가한다.</summary>
     public bool PreferBuildings { get; set; }
 
-    /// <summary>시설을 노리는 중(PreferBuildings)에 상대하는 직원까지의 거리 — 걸어갈 길도 있어야 한다</summary>
+    /// <summary>진격 중에 주변 적과 진입로를 찾는 가로·세로 범위 (타일).</summary>
     public float EngageRadius { get; set; } = SABOTAGE_ENGAGE_RADIUS;
     private const float SABOTAGE_ENGAGE_RADIUS = 3f;
 
@@ -87,6 +88,8 @@ public class EnemyNavigator : MonoBehaviour
         _lurePoint = point;
         GuardAnchor = point;
         GuardRadius = 0f;
+        _path.Clear();
+        _rangedEngagement = null;
         _lureTimer = seconds;
         _repathTimer = 0f;
     }
@@ -144,40 +147,58 @@ public class EnemyNavigator : MonoBehaviour
         return true;
     }
 
-    /// <summary>매 프레임 호출 — 주기적으로 목표·경로를 갱신하고 지나간 경유점을 지운다</summary>
+    /// <summary>지나간 경유점을 지우고, 이동 중에는 교전과 경로 무효화만 확인한다.</summary>
     public void Tick(float dt)
     {
+        if (dt <= 0f) return;
+
         if (IsLured && (_lureTimer -= dt) <= 0f)
         {
             // 그사이 지키기가 풀렸으면(거점 구조물 파괴) 되살리지 않는다
             if (GuardAnchor.HasValue && GuardAnchor.Value == _lurePoint) { GuardAnchor = _lureSavedAnchor; GuardRadius = _lureSavedRadius; }
+            _path.Clear();
             _repathTimer = 0f;
         }
         _repathTimer -= dt;
-        // 노리던 직원이 죽었거나 건물이 부서졌으면 바로 다시 (목표를 못 찾은 상태에선 매 프레임 다시 돌리지 않는다)
-        bool targetGone = (TargetEmployee != null && TargetEmployee.IsIncapacitated)
-                       || (!ReferenceEquals(TargetBuilding, null) && TargetBuilding == null);
-        // 굴착 경로는 끝까지 판다 — 직원이 움직일 때마다 다시 짜면 굴이 이리저리 갈팡질팡한다
-        bool keepDigging = _digPath && _path.Count > 0 && !OffPath();
-        if (_path.Count == 0) _repathTimer = Mathf.Min(_repathTimer, REPATH_INTERVAL);
-        if ((_repathTimer <= 0f && !keepDigging) || targetGone)
-        {
-            _repathTimer = REPATH_INTERVAL;
-            _searchedFar = false;
-            Replan();
-            // 돌파·발판 탐색은 한 번에 수십 ms — 배속에서도 실제 시간으로 1.5초에 한 번만 다시 짠다
-            if (_searchedFar) _repathTimer = REPATH_INTERVAL * Mathf.Max(1f, Time.timeScale);
-        }
-
-        // 지나간 경유점 제거
         var foot = Foot;
         while (_path.Count > 0)
         {
             var wp = _path[0];
             bool reachedX = Mathf.Abs(wp.x + 0.5f - transform.position.x) <= WAYPOINT_REACH_X;
-            if (wp == foot || (reachedX && wp.y <= foot.y)) _path.RemoveAt(0);
-            else break;
+            if (wp != foot && (!reachedX || wp.y > foot.y)) break;
+            _lastPathCell = wp;
+            _path.RemoveAt(0);
         }
+
+        if (_path.Count > 0 && (HasInvalidRoute() || OffPath()))
+        {
+            _path.Clear();
+            _repathTimer = 0f;
+        }
+        if (_path.Count > 0)
+        {
+            _engagementScanTimer -= dt;
+            if (_engagementScanTimer <= 0f)
+            {
+                _engagementScanTimer = ENGAGEMENT_SCAN_INTERVAL;
+                CheckMovingEngagement();
+            }
+        }
+        else
+        {
+            _rangedEngagement = null;
+            bool targetGone = (!ReferenceEquals(_targetEmployee, null) && (_targetEmployee == null || _targetEmployee.IsIncapacitated)) ||
+                (!ReferenceEquals(TargetBuilding, null) && (TargetBuilding == null || !TargetBuilding.CanTakeDamage));
+            if (_repathTimer <= 0f || targetGone)
+            {
+                _repathTimer = REPATH_INTERVAL;
+                _searchedFar = false;
+                Replan();
+                if (_searchedFar) _repathTimer = REPATH_INTERVAL * Mathf.Max(1f, Time.timeScale);
+            }
+        }
+
+        if (_rangedEngagement != null) return;
 
         // 앞을 막은 지형은 파낸다
         var dig = PendingDig;
@@ -202,10 +223,35 @@ public class EnemyNavigator : MonoBehaviour
             {
                 _buildTimer = 0f;
                 var field = ErosionFloorField.instance;
-                if (field == null || !field.TryPlace(floor.Value)) _repathTimer = 0f; // 못 깔았으면 길을 다시
+                if (field == null || !field.TryPlace(floor.Value))
+                {
+                    _blockedFloors.RemoveAll(entry => entry.cell == floor.Value);
+                    _blockedFloors.Add((floor.Value, Time.time + BLOCKED_FLOOR_RETRY));
+                    if (_rb != null && ErosionFloorField.HasBodyAt(floor.Value, _rb))
+                        _floorToBackAwayFrom = floor;
+                    _path.Clear();
+                    _repathTimer = 0f;
+                }
             }
         }
         else _buildTimer = 0f;
+    }
+
+    private bool HasInvalidRoute()
+    {
+        if (UsesLocalRaidTactics && !_digPath &&
+            (IsClosedDoor(_path[0]) || IsClosedDoor(_path[0] + Vector2Int.up))) return true;
+        if (_finderMap == null || _pathNavVersion == _finderMap.NavVersion) return false;
+        _pathNavVersion = _finderMap.NavVersion;
+        var from = _lastPathCell;
+        foreach (var to in _path)
+        {
+            if (!_routeFinder.CanTraverseStep(from, to) ||
+                (UsesLocalRaidTactics && !_digPath && (IsClosedDoor(to) || IsClosedDoor(to + Vector2Int.up))))
+                return true;
+            from = to;
+        }
+        return false;
     }
 
     /// <summary>
@@ -236,6 +282,10 @@ public class EnemyNavigator : MonoBehaviour
     /// <summary>돌파·발판 경로 탐색 — 조금 전 가까이에서 실패한 목표는 바로 null</summary>
     private List<Vector2Int> FindForcedPath(TilePathfinder finder, Vector2Int from, Vector2Int goal)
     {
+        if (finder.BuildMode && _blockedFloors.Count > 0)
+            return finder.FindPath(from, goal, null, logFailure: false,
+                canUseStep: tile => CanUseFloorStep(finder, tile));
+
         FailedGoals.RemoveAll(f => Time.unscaledTime >= f.until
             && (f.nav != _finderMap.NavVersion || Time.unscaledTime >= f.until + FAILED_GOAL_SECONDS_STATIC - FAILED_GOAL_SECONDS));
         foreach (var f in FailedGoals)
@@ -260,13 +310,23 @@ public class EnemyNavigator : MonoBehaviour
         var foot = stand.Value;
 
         _path.Clear();
+        _lastPathCell = foot;
+        _routeFinder = _walkFinder;
+        _pathNavVersion = _finderMap.NavVersion;
         _digPath = false;
+        _blockedFloors.RemoveAll(entry => entry.until <= Time.time);
         TargetEmployee = null;
         TargetBuilding = null;
         var reach = ReachabilityMap.Current;
         bool canBreach = _xenops == null || _xenops.Data == null || _xenops.Data.canBreachBuildings;
         bool canBuild = (_xenops == null || _xenops.Data == null || _xenops.Data.canBuildFloor)
                         && ErosionFloorField.instance != null;
+
+        if (UsesLocalRaidTactics)
+        {
+            PlanLocalRaid(foot, canBuild);
+            return;
+        }
 
         // 직원을 가까운 순으로 (지키는 중이면 지키는 반경 안의 직원만)
         var staff = new List<Employee>();
@@ -278,9 +338,10 @@ public class EnemyNavigator : MonoBehaviour
             // 들어온 직원이 없으면 자리로 — 2칸 넘게 벗어났을 때만
             if (Vector2.Distance(transform.position, GuardAnchor.Value) > 2f)
             {
-                var p = _walkFinder.FindPath(foot, FootOf(GuardAnchor.Value), null, logFailure: false);
+                var p = FindWalkPath(foot, FootOf(GuardAnchor.Value));
                 if (p != null) _path.AddRange(p);
             }
+            if (_path.Count == 0) TryBackAwayFromFloor(foot);
             return;
         }
         staff.Sort((a, b) => Vector2.Distance(transform.position, a.transform.position)
@@ -289,29 +350,12 @@ public class EnemyNavigator : MonoBehaviour
         // 0. 브리칭형(자폭체) — 직원보다 벽을 먼저: 가장 가까운 막는 건물(벽·문)을, 없으면 가장 가까운 건물을 노린다
         if (_xenops != null && _xenops.Data != null && _xenops.Data.prefersBreaching && PlanBreachTarget(foot, canBuild)) return;
 
-        // 0-1. 방해 습격 — 시설(생산·전력·연구·창고 등)을 먼저 부순다. 바로 곁에서 막아서는 직원만 상대한다
-        if (PreferBuildings && !IsGuarding)
-        {
-            foreach (var e in staff)
-            {
-                if (Vector2.Distance(transform.position, e.transform.position) > EngageRadius) break; // 가까운 순
-                var ef = FootOf(e.transform.position);
-                if (reach != null && !reach.IsReachable(foot, ef)) continue;
-                var p = _walkFinder.FindPath(foot, ef, null, logFailure: false);
-                if (p == null) continue;
-                TargetEmployee = e;
-                _path.AddRange(p);
-                return;
-            }
-            if (PlanSabotageTarget(foot, canBreach, canBuild)) return;
-        }
-
         // 1. 걸어서 닿는 직원
         foreach (var e in staff)
         {
             var ef = FootOf(e.transform.position);
             if (reach != null && !reach.IsReachable(foot, ef)) continue;
-            var p = _walkFinder.FindPath(foot, ef, null, logFailure: false);
+            var p = FindWalkPath(foot, ef);
             if (p == null) continue;
             TargetEmployee = e;
             _path.AddRange(p);
@@ -326,6 +370,7 @@ public class EnemyNavigator : MonoBehaviour
             var e = staff[i];
             var p = FindForcedPath(finder, foot, FootOf(e.transform.position));
             if (p == null) continue;
+            _routeFinder = finder;
             TargetEmployee = e;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath();
@@ -337,19 +382,19 @@ public class EnemyNavigator : MonoBehaviour
         Building best = null; float bestD = float.MaxValue; List<Vector2Int> bestPath = null;
         foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
         {
-            if (b == null || b.buildingData == null || !b.IsFunctional || b.buildingData.maxHealth <= 0) continue;
+            if (b == null || !b.CanTakeDamage) continue;
             float d = Vector2.Distance(transform.position, b.transform.position);
             if (d >= bestD) continue;
             var bf = FootOf(b.transform.position);
             if (reach != null && !reach.IsReachable(foot, bf) && !reach.IsReachable(foot, bf + Vector2Int.up)) continue;
-            var p = _walkFinder.FindPath(foot, bf, null, logFailure: false);
+            var p = FindWalkPath(foot, bf);
             if (p == null) continue;
             best = b; bestD = d; bestPath = p;
         }
-        if (best != null && !StaffOnly && !IsGuarding) { TargetBuilding = best; _path.AddRange(bestPath); return; }
+        if (best != null && !IsGuarding) { TargetBuilding = best; _path.AddRange(bestPath); return; }
 
         // 3-1. 막힌 기지 — 벽·문을 부숴서라도 시설로 (습격은 기지를 부수러 온다 — 굴에 숨은 직원을 파러 가는 것은 그다음)
-        if (!StaffOnly && !IsGuarding && PlanSabotageTarget(foot, canBreach, canBuild)) return;
+        if (!IsGuarding && PlanSabotageTarget(foot, canBreach, canBuild)) return;
 
         // 4. 막힌 굴 — 자연 지형을 파며 가장 가까운 직원 쪽으로 (길 위의 건물은 부순다)
         bool canDig = _xenops == null || _xenops.Data == null || _xenops.Data.canDigTerrain;
@@ -358,12 +403,15 @@ public class EnemyNavigator : MonoBehaviour
             var p = _digFinder.FindPath(foot, FootOf(staff[i].transform.position), null, logFailure: false);
             if (p == null) continue;
             TargetEmployee = staff[i];
+            _routeFinder = _digFinder;
             _path.AddRange(p);
             _digPath = true;
             TargetBuilding = FirstBlockingBuildingOnPath();
             if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
             return;
         }
+
+        TryBackAwayFromFloor(foot);
     }
 
     /// <summary>두 지점 사이에 시야를 막는 칸(지형·벽)이 없는지 — 양 끝 칸은 보지 않는다</summary>
@@ -380,6 +428,7 @@ public class EnemyNavigator : MonoBehaviour
             if (c.x < 0 || c.x >= GameMap.MAP_WIDTH || c.y < 0 || c.y >= GameMap.MAP_HEIGHT) return false;
             if (map.TileGrid[c.x, c.y] != 0 && !map.IsLadder(c.x, c.y)) return false;
             if (map.DoesTileBlockMovement(c.x, c.y)) return false;
+            if (FloorTile.GetFloorTileAt(c)?.IsPassable() == false) return false;
             var building = Building.GetBuildingAt(c);
             if (building != null && building.TryGetComponent(out Door door) && !door.IsPassable) return false;
         }
@@ -405,7 +454,7 @@ public class EnemyNavigator : MonoBehaviour
     {
         var cands = new List<Building>();
         foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
-            if (b != null && b.buildingData != null && b.IsFunctional && b.buildingData.maxHealth > 0) cands.Add(b);
+            if (b != null && b.CanTakeDamage) cands.Add(b);
         cands.Sort((a, b) =>
         {
             int wa = IsBlockingBuilding(a) ? 0 : 1, wb = IsBlockingBuilding(b) ? 0 : 1;
@@ -418,6 +467,7 @@ public class EnemyNavigator : MonoBehaviour
         {
             var p = FindForcedPath(finder, foot, FootOf(cands[i].transform.position));
             if (p == null) continue;
+            _routeFinder = finder;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
             TrimPathBefore(TargetBuilding);
@@ -434,7 +484,7 @@ public class EnemyNavigator : MonoBehaviour
     {
         var cands = new List<Building>();
         foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
-            if (b != null && b.buildingData != null && b.IsFunctional && b.buildingData.maxHealth > 0
+            if (b != null && b.CanTakeDamage
                 && b.buildingData.category != BuildingCategory.Infrastructure) cands.Add(b);
         cands.Sort((a, b) => Vector2.Distance(transform.position, a.transform.position)
                                    .CompareTo(Vector2.Distance(transform.position, b.transform.position)));
@@ -446,11 +496,12 @@ public class EnemyNavigator : MonoBehaviour
             var bf = FootOf(cands[i].transform.position);
             List<Vector2Int> p = null;
             if (reach == null || reach.IsReachable(foot, bf) || reach.IsReachable(foot, bf + Vector2Int.up))
-                p = _walkFinder.FindPath(foot, bf, null, logFailure: false);
+                p = FindWalkPath(foot, bf);
             if (p != null) { TargetBuilding = cands[i]; _path.AddRange(p); return true; }
             if (breach == null) continue;
             p = FindForcedPath(breach, foot, bf);
             if (p == null) continue;
+            _routeFinder = breach;
             _path.AddRange(p);
             TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
             TrimPathBefore(TargetBuilding);
@@ -458,6 +509,10 @@ public class EnemyNavigator : MonoBehaviour
         }
         return false;
     }
+
+    private List<Vector2Int> FindWalkPath(Vector2Int from, Vector2Int goal) =>
+        _walkFinder.FindPath(from, goal, null, logFailure: false,
+            canUseStep: _blockedFloors.Count == 0 ? null : tile => CanUseFloorStep(_walkFinder, tile));
 
     private bool IsBlockingBuilding(Building b)
     {
@@ -470,7 +525,7 @@ public class EnemyNavigator : MonoBehaviour
         foreach (var c in _path)
         {
             var b = Building.GetBuildingAt(c);
-            if (b == null) continue;
+            if (b == null || !b.CanTakeDamage) continue;
             var door = b.GetComponent<Door>();
             if (door != null && !door.IsPassable) return b;
         }
@@ -597,7 +652,8 @@ public class EnemyNavigator : MonoBehaviour
     /// <summary>땅에 선 채로 다음 경유점이 한 걸음(옆 1칸·위 2칸)보다 멀다 — 떨어지거나 밀려 길에서 벗어났다</summary>
     private bool OffPath()
     {
-        if (_path.Count == 0 || _rb == null || Mathf.Abs(_rb.linearVelocity.y) > 0.05f) return false;
+        if (_path.Count == 0 || _rb == null || Mathf.Abs(_rb.linearVelocity.y) > 0.05f ||
+            Foot == _lastPathCell || !_walkFinder.IsValidPosition(Foot)) return false;
         var wp = _path[0];
         var foot = Foot;
         return Mathf.Abs(wp.x - foot.x) > 1 || wp.y - foot.y > 2;
