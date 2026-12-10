@@ -73,8 +73,9 @@ public class BuildingOutputRegistry : DestroySingleton<BuildingOutputRegistry>
         if (!source.AutoHaulEnabled) return;   // 자동 운반 꺼짐 — 직원을 보내지 않는다
 
         // 이미 유효한 태스크가 걸려 있으면 더 만들지 않는다
+        // (작업 묶음이 정리됐거나 태스크가 큐에서 빠졌으면 끊긴 것 — 새로 만든다)
         if (_pendingTasks.TryGetValue(source, out var existing) &&
-            existing != null && !existing.completed)
+            existing != null && !existing.completed && IsQueued(existing))
             return;
 
         CreateHaulTask(source);
@@ -123,6 +124,10 @@ public class BuildingOutputRegistry : DestroySingleton<BuildingOutputRegistry>
 
         return _haulOrder;
     }
+
+    private bool IsQueued(BuildingHaulOrder task)
+        => _haulOrder != null && _haulOrder.isActive &&
+           _haulOrder.taskQueue.HasTaskForTarget(t => ReferenceEquals(t, task));
 
     private void CreateHaulTask(IBuildingOutput source)
     {
