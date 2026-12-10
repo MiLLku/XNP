@@ -72,6 +72,9 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
              "땅굴로 기지 바닥 밑에 들어간 적처럼 서로 닿지 못하는 적 때문에 습격이 영영 '진행 중'으로 남아 다음 습격이 오지 않던 문제를 막는다. 거점·스포너·위장체는 제외")]
     [Min(0f)] [SerializeField] private float raidRetreatAfterDays = 1f;
 
+    [Tooltip("거점 습격이 닫힌 뒤(구조물이 남은 채) 이 게임일 동안은 다음 습격을 미룬다 — 거점이 부서지면 바로 재개 (0이면 끔)")]
+    [Min(0f)] [SerializeField] private float outpostRaidHoldDays = 2f;
+
     [Tooltip("초반 습격 마리 수 상한 — x일차까지 최대 y마리 (일차 오름차순). 마지막 x 이후는 위협 계산 그대로. 위협 점수·스탯 배율은 그대로 (임시 수치)")]
     [SerializeField] private Vector2Int[] earlyEnemyCaps = { new Vector2Int(5, 2), new Vector2Int(8, 3), new Vector2Int(11, 4) };
     [Min(1f)] [SerializeField] private float tunnelPointsPerEnemy = 12f;
@@ -246,6 +249,9 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     private int lingeringStage;
     private bool lingeringGuardsHeld;
 
+    /// <summary>남은 거점이 서 있는 동안 이 게임일까지 다음 습격을 미룬다 (-1 = 없음, 세이브됨)</summary>
+    private float outpostHoldUntil = -1f;
+
     /// <summary>진행 중인 레이드 비동기 작업의 취소원 (한 번에 하나만)</summary>
     private CancellationTokenSource raidCts;
 
@@ -325,6 +331,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         }
         foreach (var xenops in lingering) if (xenops != null) save.lingeringIds.Add(xenops.InstanceId);
         save.lingeringStage = lingeringStage;
+        save.outpostHoldUntilDay = outpostHoldUntil;
 
         // 아직 나오지 않은 웨이브의 스폰 계획 (진행 중 웨이브는 이미 나온 마리까지 포함 — 불러올 때 건너뛴다)
         if (save.wavesSpawned >= 0)
@@ -401,6 +408,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         // 종료된 습격의 잔류 개체 — 경비는 가장 가까운 남은 구조물을 다시 지킨다
         lingering.Clear();
         lingeringStage = data.raidSystem.lingeringStage;
+        outpostHoldUntil = data.raidSystem.outpostHoldUntilDay;
         if (data.raidSystem.lingeringIds != null && RuntimeIDRegistry.instance != null)
             foreach (var id in data.raidSystem.lingeringIds)
             {
@@ -1129,15 +1137,33 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         foreach (var x in spawnedEntities) if (x != null && !lingering.Contains(x)) lingering.Add(x);
         lingeringStage = activeThreatStage;
         bool outpost = activeRaidType == RaidType.Outpost;
+        bool hold = outpost && outpostRaidHoldDays > 0f && LingeringOutpostStands();
+        if (hold) outpostHoldUntil = GameDayNow + outpostRaidHoldDays;
         Debug.Log($"[RaidManager] {TypeLabel(activeRaidType)}이(가) {raidRetreatAfterDays}일을 넘겨 닫힘 — 남은 {lingering.Count}개체는 부술 때까지 남는다");
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = outpost ? "거점이 남아 있습니다" : "스포너가 남아 있습니다",
-            body = outpost ? "적이 물러나지 않고 구조물을 지킵니다. 부수기 전까지 효과가 계속됩니다." : "부수기 전까지 적을 계속 내보냅니다.",
+            body = outpost
+                ? "적이 물러나지 않고 구조물을 지킵니다. 부수기 전까지 효과가 계속됩니다." +
+                  (hold ? $"\n거점이 서 있는 동안 {outpostRaidHoldDays:0.#}일은 다음 습격이 오지 않습니다." : "")
+                : "부수기 전까지 적을 계속 내보냅니다.",
             type = LetterType.Threat
         });
         ResetRaidState();
         AnchorLingeringGuards();
+    }
+
+    /// <summary>닫힌 거점 습격이 남긴 구조물이 아직 서 있는지</summary>
+    private bool LingeringOutpostStands()
+        => lingering.Exists(x => x != null && x.GetComponent<OutpostStructure>() != null);
+
+    /// <summary>남은 거점이 서 있고 미룸 기간 안이면 다음 습격을 시작하지 않는다 (거점이 부서지면 바로 재개)</summary>
+    private bool OutpostHoldsRaids()
+    {
+        if (outpostHoldUntil < 0f) return false;
+        if (GameDayNow < outpostHoldUntil && LingeringOutpostStands()) return true;
+        outpostHoldUntil = -1f;
+        return false;
     }
 
     /// <summary>남은 경비를 가장 가까운 남은 거점 구조물에 묶는다 (구조물이 없으면 풀어 일반 적처럼)</summary>
@@ -1374,6 +1400,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         if (!autoSchedule || IsRaidActive || DayCycle.instance == null) return;
         if (nextRaidGameDay < 0f) { ScheduleNextRaid(); return; }
         if (GameDayNow < nextRaidGameDay) return;
+        if (OutpostHoldsRaids()) return; // 남은 거점이 있는 동안 잠시 미룸
 
         bool purifying = PurificationManager.instance != null && PurificationManager.instance.IsPurifying;
         if (!(purifying && UnityEngine.Random.value < purificationDisruptionShare && TryStartDisruptionRaid()))

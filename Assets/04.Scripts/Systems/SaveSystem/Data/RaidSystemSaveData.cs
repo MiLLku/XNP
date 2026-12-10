@@ -52,6 +52,9 @@ public class RaidSystemSaveData
     public List<int> lingeringIds = new List<int>();
     public int lingeringStage;
 
+    /// <summary>남은 거점이 서 있는 동안 다음 습격을 미루는 기한 (게임일, -1 = 없음 — 구 세이브도 -1)</summary>
+    public float outpostHoldUntilDay = -1f;
+
     /// <summary>이번 레이드의 스폰 수량 배수 (시작 시점 계산값 보존)</summary>
     public float activeMultiplier = 1f;
 
