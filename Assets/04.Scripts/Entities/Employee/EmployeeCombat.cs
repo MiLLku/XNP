@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 직원 전투 태세 서브 컴포넌트. 소집(Draft) 중에만 동작한다.
+/// 직원 전투 태세 서브 컴포넌트. 태세·직접 공격은 소집(Draft) 중에만 동작한다.
+/// 소집되지 않은 직원은 설정한 대응(<see cref="ThreatResponse"/>: 반격/회피)에 따라
+/// 가까이 온 적대 개체(침식체·침식된 인간·동료를 공격하는 직원)에 스스로 대응한다.
 ///
 /// 점령은 방을 정리하고, 경계는 제자리에서 사거리 내 적에게 대응한다.
 ///
@@ -54,6 +56,41 @@ public class EmployeeCombat : MonoBehaviour
 
     /// <summary>현재 태세</summary>
     public CombatStance Stance => stance;
+
+    // ─── 자율 대응 (소집 아닐 때) ───
+    private ThreatResponse threatResponse = ThreatResponse.Counter;
+    private bool respondingToThreat;
+    private float threatScanTimer;
+    private Xenops threatXenops;
+    private Employee threatEmployee;
+    private bool evading;
+    private float evadeRetryAt;
+
+    /// <summary>대응을 시작하는 최소 감지 반경 — 무기 사거리가 더 길면 사거리</summary>
+    private const float THREAT_RADIUS_MIN = 6f;
+    /// <summary>대응 중에는 이만큼 더 멀어져야 끝낸다 (경계에서 들락날락 방지)</summary>
+    private const float THREAT_RELEASE_MARGIN = 2f;
+    /// <summary>회피할 때 위협에서 떨어지려는 거리</summary>
+    private const float EVADE_DISTANCE = 10f;
+
+    /// <summary>적이 가까이 왔을 때의 대응 설정. 비폭력주의는 항상 회피.</summary>
+    public ThreatResponse ThreatResponse
+    {
+        get => NonViolent ? ThreatResponse.Evade : threatResponse;
+        set => threatResponse = value;
+    }
+
+    /// <summary>설정값 그대로 (비폭력주의 강제 전) — 저장용</summary>
+    public ThreatResponse ThreatResponseSetting => threatResponse;
+
+    /// <summary>비폭력주의라 회피로 고정됐는지 (UI 표시용)</summary>
+    public bool IsThreatResponseForced => NonViolent;
+
+    /// <summary>지금 적에게 반격·회피하느라 일을 멈춘 상태인지 — 자율 행동(EmployeeAI)이 새 일을 잡지 않는다</summary>
+    public bool IsRespondingToThreat => respondingToThreat;
+
+    /// <summary>위협 감지 반경 = max(6, 무기 사거리)</summary>
+    public float ThreatRadius => Mathf.Max(THREAT_RADIUS_MIN, GetAttackRange());
 
     private static CombatConfig Cfg => EmployeeManager.instance != null ? EmployeeManager.instance.CombatConfig : null;
 
@@ -118,6 +155,10 @@ public class EmployeeCombat : MonoBehaviour
 
     internal void ClearOrders()
     {
+        respondingToThreat = false;
+        threatXenops = null;
+        threatEmployee = null;
+        evading = false;
         StopApproach();
         stance = CombatStance.None;
         orderedTarget = null;
@@ -148,8 +189,16 @@ public class EmployeeCombat : MonoBehaviour
 
     private void Update()
     {
-        if (Time.deltaTime <= 0f || SaveManager.instance?.IsLoading == true ||
-            draft == null || !draft.IsDrafted || draft.BlocksAutonomousCombat ||
+        if (Time.deltaTime <= 0f || SaveManager.instance?.IsLoading == true || draft == null) return;
+
+        // 소집 중엔 자율 대응을 하지 않는다 (소집 시 ClearOrders가 정리)
+        if (!draft.IsDrafted)
+        {
+            TickThreatResponse(Time.deltaTime);
+            return;
+        }
+
+        if (draft.BlocksAutonomousCombat ||
             employee.IsIncapacitated || NonViolent || draft.PlayerMove != null) return;
 
         if (restoredTargetId != 0)
@@ -233,6 +282,197 @@ public class EmployeeCombat : MonoBehaviour
         IsRangedWeapon
             ? Vector2.Distance(transform.position, target.position) <= GetAttackRange() && HasClearLine(target)
             : CombatTargeting.CanReachInMelee(transform.position, target.position, GetAttackRange());
+
+    #region 자율 대응 — 반격 / 회피
+
+    private void TickThreatResponse(float dt)
+    {
+        if (!CanRespondToThreat())
+        {
+            if (respondingToThreat) EndThreatResponse();
+            return;
+        }
+
+        attackTimer -= dt;
+        threatScanTimer -= dt;
+        if (threatScanTimer <= 0f)
+        {
+            threatScanTimer = Cfg != null ? Cfg.targetScanInterval : 0.5f;
+            EvaluateThreat();
+        }
+        if (respondingToThreat && threatXenops != null) UpdateAim(dt);
+    }
+
+    /// <summary>스스로 대응할 수 있는 상태인지 — 쓰러짐·정신 이상·소생(동료를 옮기는 중)은 제외</summary>
+    private bool CanRespondToThreat()
+    {
+        if (employee.IsIncapacitated || TryGetComponent<DisguisedEmployee>(out _)) return false; // 위장체는 스스로 대응하지 않는다
+        var state = employee.State;
+        if (state == EmployeeState.MentalBreak || state == EmployeeState.Drafted) return false;
+        var work = employee.GetComponent<EmployeeWork>();
+        // 동료를 살리는 중이면 끝까지 한다 (내려놓으면 동료가 죽는다)
+        if (work != null && work.HasAssignedWork && work.CurrentWork == WorkType.Treatment) return false;
+        return true;
+    }
+
+    private void EvaluateThreat()
+    {
+        float radius = ThreatRadius + (respondingToThreat ? THREAT_RELEASE_MARGIN : 0f);
+        if (!FindThreat(radius, out var xen, out var emp))
+        {
+            if (respondingToThreat) EndThreatResponse();
+            return;
+        }
+
+        if (!respondingToThreat) BeginThreatResponse();
+        if (threatXenops != xen || threatEmployee != emp)
+        {
+            StopApproach();
+            approachRetryAt = 0f;
+        }
+        threatXenops = xen;
+        threatEmployee = emp;
+        Transform threat = xen != null ? xen.transform : emp.transform;
+
+        if (ThreatResponse == ThreatResponse.Evade) Evade(threat.position);
+        else if (xen != null) Engage(xen);
+        else CounterEmployee(emp);
+    }
+
+    /// <summary>
+    /// 반경 안에서 보이는(지형·닫힌 문에 가리지 않은) 가장 가까운 위협.
+    /// 적대 침식체(침식된 인간 포함)와, 동료 공격·광란 중인 직원.
+    /// </summary>
+    private bool FindThreat(float radius, out Xenops xen, out Employee emp)
+    {
+        xen = null;
+        emp = null;
+        float best = radius;
+
+        var hostiles = XenopsManager.instance?.GetXenopsByType(XenopsType.Hostile);
+        if (hostiles != null)
+            foreach (var enemy in hostiles)
+            {
+                if (!IsHostile(enemy)) continue;
+                float d = Vector2.Distance(transform.position, enemy.transform.position);
+                if (d > best || !HasClearLine(enemy.transform)) continue;
+                best = d;
+                xen = enemy;
+            }
+
+        var all = EmployeeManager.instance?.AllEmployees;
+        if (all != null)
+            foreach (var other in all)
+            {
+                if (!IsHostileEmployee(other)) continue;
+                float d = Vector2.Distance(transform.position, other.transform.position);
+                if (d > best || !HasClearLine(other.transform)) continue;
+                best = d;
+                emp = other;
+                xen = null;
+            }
+
+        return xen != null || emp != null;
+    }
+
+    private bool IsHostileEmployee(Employee other) =>
+        other != null && other != employee && !other.IsIncapacitated &&
+        other.State == EmployeeState.MentalBreak &&
+        other.GetComponent<EmployeeMental>()?.IsAttackingColleagues == true;
+
+    private void BeginThreatResponse()
+    {
+        respondingToThreat = true;
+        evading = false;
+        evadeRetryAt = 0f;
+        approachRetryAt = 0f;
+        // 하던 일·휴식·식사를 내려놓는다 (자다가도 깬다)
+        var ai = employee.GetComponent<EmployeeAI>();
+        if (ai != null) ai.InterruptForThreat();
+        else employee.CancelWork();
+        movement?.StopMoving();
+        if (employee.State != EmployeeState.Idle) employee.SetState(EmployeeState.Idle);
+        Debug.Log($"[Combat] {employee.DisplayName}: 적 접근 — {(ThreatResponse == ThreatResponse.Evade ? "회피" : "반격")}");
+    }
+
+    /// <summary>위협이 사라졌다 — 하던 일(스케줄)로 돌아간다</summary>
+    private void EndThreatResponse()
+    {
+        respondingToThreat = false;
+        threatXenops = null;
+        threatEmployee = null;
+        target = null;
+        aimTarget = null;
+        aimTimer = 0f;
+        StopApproach();
+        if (evading) movement?.StopMoving();
+        evading = false;
+        if (employee.IsIncapacitated || employee.State == EmployeeState.MentalBreak ||
+            employee.State == EmployeeState.Drafted) return;
+        if (employee.State == EmployeeState.Moving) employee.SetState(EmployeeState.Idle);
+        employee.GetComponent<EmployeeAI>()?.ForceReevaluate();
+    }
+
+    /// <summary>동료를 공격하는 직원에게 반격 — 쓰러지면(제압) 더 때리지 않는다. 이후는 일반 소생 흐름.</summary>
+    private void CounterEmployee(Employee enemy)
+    {
+        SetTarget(null);
+        if (!CanHitTarget(enemy.transform))
+        {
+            Approach(enemy.transform.position, null);
+            return;
+        }
+        StopApproach();
+        if (attackTimer > 0f) return;
+        attackTimer = GetAttackInterval();
+
+        float distance = Vector2.Distance(transform.position, enemy.transform.position);
+        bool hit = Random.value <= GetAccuracy(distance);
+        GainCombatExp(hit);
+        if (IsRangedWeapon && !FireRangedShot(enemy.transform, hit)) hit = false;
+        equipment?.NotifyAttackPerformed();
+        if (!hit) return;
+
+        var weapon = Weapon;
+        enemy.TakeDamage(GetAttackDamage() * (weapon != null ? weapon.RangeDamageMultiplier(distance) : 1f));
+    }
+
+    /// <summary>위협 반대쪽으로 EVADE_DISTANCE 이상 떨어진, 설 수 있고 갈 수 있는 칸으로 피한다</summary>
+    private void Evade(Vector3 threatPos)
+    {
+        if (movement == null) return;
+        float current = Vector2.Distance(transform.position, threatPos);
+        if (evading && movement.IsMoving) return;
+        if (current >= EVADE_DISTANCE || Time.time < evadeRetryAt) return;
+
+        var pf = movement.Pathfinder;
+        Vector2Int foot = movement.GetFootTile();
+        int dir = transform.position.x >= threatPos.x ? 1 : -1;
+        if (Mathf.Approximately(transform.position.x, threatPos.x)) dir = Random.value < 0.5f ? 1 : -1;
+
+        foreach (int sign in new[] { dir, -dir })
+            for (int dx = Mathf.CeilToInt(EVADE_DISTANCE); dx >= 3; dx -= 2)
+                for (int dy = 0; dy <= 8; dy++)
+                    foreach (int sy in new[] { 1, -1 })
+                    {
+                        var cell = new Vector2Int(foot.x + sign * dx, foot.y + sy * dy);
+                        if (pf == null || !pf.IsValidPosition(cell)) continue;
+                        Vector3 dest = new Vector3(cell.x + 0.5f, cell.y, 0f);
+                        if (Vector2.Distance(dest, threatPos) <= current + 2f) continue;
+                        if (!movement.CanReachExactTile(cell)) continue;
+
+                        evading = true;
+                        employee.SetState(EmployeeState.Moving);
+                        movement.MoveTo(dest,
+                            onComplete: () => { evading = false; if (employee.State == EmployeeState.Moving) employee.SetState(EmployeeState.Idle); },
+                            onFailed: () => { evading = false; evadeRetryAt = Time.time + APPROACH_RETRY_DELAY; if (employee.State == EmployeeState.Moving) employee.SetState(EmployeeState.Idle); });
+                        return;
+                    }
+
+        evadeRetryAt = Time.time + APPROACH_RETRY_DELAY; // 피할 곳이 없다 — 잠시 뒤 다시
+    }
+
+    #endregion
 
     private Xenops FindTarget(Room room, out bool hasHostiles, bool whileApproaching = false)
     {
@@ -533,11 +773,13 @@ public class EmployeeCombat : MonoBehaviour
     /// 원거리 사격 — 탄도선을 그리고, 대상까지 사선이 열려 있으면 true.
     /// 빗나간 사격은 대상 옆으로 비껴 간 선을 그린다 (피해 없음).
     /// </summary>
-    private bool FireRangedShot(Xenops victim, bool hitSuccess)
+    private bool FireRangedShot(Xenops victim, bool hitSuccess) => FireRangedShot(victim.transform, hitSuccess);
+
+    private bool FireRangedShot(Transform victim, bool hitSuccess)
     {
         // 발밑 타일 칸이 아니라 몸 높이에서 쏜다
         Vector2 origin = EyePoint();
-        Vector2 aim = AimPointOf(victim.transform);
+        Vector2 aim = AimPointOf(victim);
         var color = new Color(1f, 0.92f, 0.6f, 0.9f);
 
         if (RangedShot.IsBlocked(origin, aim, out var blockPoint))
@@ -586,6 +828,7 @@ public class EmployeeCombat : MonoBehaviour
         data.combatRoomX = occupiedRoomCell.x;
         data.combatRoomY = occupiedRoomCell.y;
         data.combatTargetId = orderedTarget != null ? orderedTarget.InstanceId : restoredTargetId;
+        data.threatResponse = (int)threatResponse;
     }
 
     public void RestoreFromSaveData(EmployeeSaveData data)
@@ -594,6 +837,7 @@ public class EmployeeCombat : MonoBehaviour
             data.combatStance == (int)CombatStance.Guard ? CombatStance.Guard : CombatStance.None;
         occupiedRoomCell = new Vector2Int(data.combatRoomX, data.combatRoomY);
         restoredTargetId = data.combatTargetId;
+        threatResponse = data.threatResponse == (int)ThreatResponse.Evade ? ThreatResponse.Evade : ThreatResponse.Counter;
     }
 
     #endregion

@@ -217,6 +217,9 @@ public class EmployeeSaveData
     public int combatRoomY;
     public int combatTargetId;
 
+    /// <summary>소집되지 않았을 때 적 접근 대응 (ThreatResponse: 0 반격, 1 회피) — 옛 저장은 0 = 반격</summary>
+    public int threatResponse;
+
     #endregion
 
     #region 작업 적성 · 스킬 포인트

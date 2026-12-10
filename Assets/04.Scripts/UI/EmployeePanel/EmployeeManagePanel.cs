@@ -52,6 +52,10 @@ public class EmployeeManagePanel : BasePanel
     [SerializeField] private Button drugPlusButton;
     [SerializeField] private TMP_Text drugCountText;
 
+    [Header("적 접근 대응 (소집 아닐 때)")]
+    [Tooltip("누를 때마다 반격 ↔ 회피. 비워 두면 '음식 기준' 버튼을 복제해 그 아래에 만든다")]
+    [SerializeField] private Button threatResponseButton;
+
     [Header("침식 유지 수치")]
     [SerializeField] private Button erosionMinusButton;
     [SerializeField] private Button erosionPlusButton;
@@ -159,6 +163,44 @@ public class EmployeeManagePanel : BasePanel
 
         erosionMinusButton?.onClick.AddListener(() => AdjustErosionTarget(-EROSION_TARGET_STEP));
         erosionPlusButton?.onClick.AddListener(() => AdjustErosionTarget(+EROSION_TARGET_STEP));
+
+        if (threatResponseButton == null) threatResponseButton = CreateThreatResponseButton();
+        if (threatResponseButton != null) threatResponseButton.onClick.AddListener(CycleThreatResponse);
+    }
+
+    /// <summary>씬에 대응 버튼이 없으면 '음식 기준' 버튼을 복제해 바로 아래에 둔다</summary>
+    private Button CreateThreatResponseButton()
+    {
+        if (foodPolicyButton == null) return null;
+        var src = foodPolicyButton.transform as RectTransform;
+        var copy = Instantiate(foodPolicyButton, src.parent);
+        copy.name = "ThreatResponseButton";
+        copy.onClick.RemoveAllListeners();
+        var rt = copy.transform as RectTransform;
+        if (src.parent != null && src.parent.GetComponent<LayoutGroup>() != null)
+            rt.SetSiblingIndex(src.GetSiblingIndex() + 1);
+        else
+            rt.anchoredPosition = src.anchoredPosition - new Vector2(0f, src.rect.height + 4f);
+        return copy;
+    }
+
+    private void RefreshThreatResponseLabel()
+    {
+        if (threatResponseButton == null) return;
+        var label = threatResponseButton.GetComponentInChildren<TMP_Text>();
+        if (label == null) return;
+        var combat = selected != null ? selected.Combat : null;
+        label.text = combat == null ? "적 접근: -"
+                   : combat.IsThreatResponseForced ? "적 접근: 회피 (비폭력)"
+                   : combat.ThreatResponse == ThreatResponse.Evade ? "적 접근: 회피" : "적 접근: 반격";
+    }
+
+    private void CycleThreatResponse()
+    {
+        var combat = selected != null ? selected.Combat : null;
+        if (combat == null || combat.IsThreatResponseForced) return;
+        combat.ThreatResponse = combat.ThreatResponse == ThreatResponse.Evade ? ThreatResponse.Counter : ThreatResponse.Evade;
+        RefreshThreatResponseLabel();
     }
 
     public override void OnOpen()
@@ -364,6 +406,7 @@ public class EmployeeManagePanel : BasePanel
 
         RefreshSlotLabels();
         RefreshCarryLabels();
+        RefreshThreatResponseLabel();
         RefreshErosionTargetLabel();
         RefreshEquipmentGrid();
     }

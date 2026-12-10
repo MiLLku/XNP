@@ -318,6 +318,7 @@ public class EmployeeAI : MonoBehaviour
             InterruptForcedWorkForRest();
             return;
         }
+        if (IsRespondingToThreat) return; // 적에게 반격·회피 중 — 새 일을 잡지 않는다
 
         if (recoveringFromDraftExhaustion &&
             (!isSleeping && employee.State != EmployeeState.Moving ||
@@ -414,6 +415,7 @@ public class EmployeeAI : MonoBehaviour
         if (employee.IsIncapacitated)          return;
         if (employee.State == EmployeeState.MentalBreak)   return;
         if (draft != null && draft.IsDrafted)              return;
+        if (IsRespondingToThreat)                          return;
 
         MakeDecision();
     }
@@ -439,7 +441,7 @@ public class EmployeeAI : MonoBehaviour
 
     private void MakeDecision()
     {
-        if (recoveringFromDraftExhaustion || draft?.IsDrafted == true) return;
+        if (recoveringFromDraftExhaustion || draft?.IsDrafted == true || IsRespondingToThreat) return;
         if (finishEquipmentMove != null && movement.IsMovingFor(finishEquipmentMove)) return;
 
         // 스케줄 활동 결정
@@ -1636,6 +1638,16 @@ public class EmployeeAI : MonoBehaviour
     #endregion
 
     #region 유틸리티
+
+    /// <summary>적에게 반격·회피하는 중인지 (EmployeeCombat 자율 대응)</summary>
+    private bool IsRespondingToThreat => employee != null && employee.Combat != null && employee.Combat.IsRespondingToThreat;
+
+    /// <summary>적이 가까이 왔다 — 하던 일·휴식을 내려놓는다 (자다가도 깬다)</summary>
+    internal void InterruptForThreat()
+    {
+        recoveringFromDraftExhaustion = false;
+        CancelCurrentAction();
+    }
 
     internal void InterruptForDraft()
     {
