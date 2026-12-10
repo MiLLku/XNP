@@ -65,11 +65,13 @@ public class EmployeeCombat : MonoBehaviour
     private Employee threatEmployee;
     private bool evading;
     private float evadeRetryAt;
+    private float threatLostTime;   // 위협이 안 보인 누적 시간 — 잠깐 가려졌다고 바로 일로 돌아가지 않게
 
     /// <summary>대응을 시작하는 최소 감지 반경 — 무기 사거리가 더 길면 사거리</summary>
     private const float THREAT_RADIUS_MIN = 6f;
     /// <summary>대응 중에는 이만큼 더 멀어져야 끝낸다 (경계에서 들락날락 방지)</summary>
     private const float THREAT_RELEASE_MARGIN = 2f;
+    private const float THREAT_LOST_GRACE = 3f;   // 이만큼 위협이 안 보여야 대응을 끝낸다
     /// <summary>회피할 때 위협에서 떨어지려는 거리</summary>
     private const float EVADE_DISTANCE = 10f;
 
@@ -320,9 +322,14 @@ public class EmployeeCombat : MonoBehaviour
         float radius = ThreatRadius + (respondingToThreat ? THREAT_RELEASE_MARGIN : 0f);
         if (!FindThreat(radius, out var xen, out var emp))
         {
-            if (respondingToThreat) EndThreatResponse();
+            if (!respondingToThreat) return;
+            // 엄폐물 뒤로 잠깐 숨거나 반경 가장자리를 오가는 적 때문에 일↔대응을 반복하지 않게:
+            // 일정 시간 안 보이고, 피하는 이동도 끝났을 때만 하던 일로 돌아간다
+            threatLostTime += Cfg != null ? Cfg.targetScanInterval : 0.5f;
+            if (threatLostTime >= THREAT_LOST_GRACE && !evading) EndThreatResponse();
             return;
         }
+        threatLostTime = 0f;
 
         if (!respondingToThreat) BeginThreatResponse();
         if (threatXenops != xen || threatEmployee != emp)
@@ -383,6 +390,7 @@ public class EmployeeCombat : MonoBehaviour
     private void BeginThreatResponse()
     {
         respondingToThreat = true;
+        threatLostTime = 0f;
         evading = false;
         evadeRetryAt = 0f;
         approachRetryAt = 0f;
