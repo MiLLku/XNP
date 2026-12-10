@@ -179,6 +179,10 @@ public class EmployeeMental : MonoBehaviour
     /// <summary>활성 정신 이상 수</summary>
     public int ActiveEventCount => activeMentalEvents.Count;
 
+    /// <summary>동료를 공격하는 이상 행동(동료 공격·광란) 중인지 — 주변 직원이 적대 대상으로 본다</summary>
+    public bool IsAttackingColleagues =>
+        activeMentalEvents.Any(e => IsColleagueAttackKind(e.abnormalType) && e.remainingTime > 0f);
+
     /// <summary>기준값 SO (미할당이면 null → 코드 기본값 사용)</summary>
     private static MentalBreakConfig Cfg
         => EmployeeManager.instance != null ? EmployeeManager.instance.MentalBreakConfig : null;
@@ -194,7 +198,36 @@ public class EmployeeMental : MonoBehaviour
         movement = GetComponent<EmployeeMovement>();
 
         checkTimer = CheckInterval;
+        if (employee != null) employee.OnStateChanged += OnEmployeeStateChanged;
     }
+
+    void OnDestroy()
+    {
+        if (employee != null) employee.OnStateChanged -= OnEmployeeStateChanged;
+    }
+
+    /// <summary>
+    /// 동료를 공격하던 직원이 쓰러지면 그 이상 행동은 제압된 것으로 끝낸다 —
+    /// 소생된 뒤 다시 동료를 때리지 않는다 (광란 제압 = 공격해 쓰러뜨린 뒤 소생, 사용자 결정).
+    /// </summary>
+    private void OnEmployeeStateChanged(EmployeeState newState)
+    {
+        if (newState != EmployeeState.Downed) return;
+
+        bool ended = false;
+        for (int i = activeMentalEvents.Count - 1; i >= 0; i--)
+        {
+            var evt = activeMentalEvents[i];
+            if (!IsColleagueAttackKind(evt.abnormalType)) continue;
+            activeMentalEvents.RemoveAt(i);
+            RemoveMentalEventEffect(evt);
+            ended = true;
+        }
+        if (ended && activeMentalEvents.Count == 0) graceTimer = BreakGrace;
+    }
+
+    private static bool IsColleagueAttackKind(AbnormalBehaviorType type)
+        => type == AbnormalBehaviorType.FriendlyAttack || type == AbnormalBehaviorType.Berserk;
 
     #endregion
 
