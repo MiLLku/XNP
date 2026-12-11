@@ -224,6 +224,33 @@ public class EmployeeMental : MonoBehaviour
             ended = true;
         }
         if (ended && activeMentalEvents.Count == 0) graceTimer = BreakGrace;
+        if (ended) ApplySubduedCalm();
+    }
+
+    /// <summary>제압된 뒤 정신력 목표 비율 — 정신 이상 문턱(40%)보다 한참 위</summary>
+    private const float SUBDUED_CALM_TARGET = 0.9f;
+
+    /// <summary>
+    /// 광란 제압 직후 1게임일 동안 '진정' 기분 보너스를 겁니다 (사용자 결정).
+    /// 보너스 값은 지금 정신력을 최대치의 90%까지 올리는 만큼이라, 정신력이 문턱 위에 머물러
+    /// 그동안은 새 정신 이상이 자연히 일어나지 않는다 — 그사이 플레이어가 소생·회복·세척을 시키는 구간.
+    /// 정신차림은 다시 계산되지 않도록 지우고 진정 하나로 대신한다 (정신차림이 먼저 끝나 수치가 꺼지지 않게).
+    /// </summary>
+    private void ApplySubduedCalm()
+    {
+        if (employee == null || statsController == null) return;
+        statsController.RemoveMentalModifier(MentalReason.COMPOSURE);
+        statsController.RemoveMentalModifier(MentalReason.SUBDUED_CALM);
+
+        var stats = statsController.Stats;
+        float bonus = stats.maxMental * SUBDUED_CALM_TARGET - stats.mental;
+        if (bonus > 0f)
+            statsController.ModifyMental(bonus, MentalReason.SUBDUED_CALM, "진정 (제압된 뒤 진정되었다)", DayLengthSeconds);
+
+        PushBreakLetter("진정",
+                        $"{employee.DisplayName}이(가) 제압된 뒤 진정되었습니다. 하루 동안 정신력이 거의 가득 유지됩니다 — 그사이 소생·회복과 세척을 시키세요.",
+                        LetterType.Positive, false);
+        Debug.Log($"[Mental] {employee.DisplayName}: 진정 +{bonus:F0} ({DayLengthSeconds:F0}초)");
     }
 
     private static bool IsColleagueAttackKind(AbnormalBehaviorType type)

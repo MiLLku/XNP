@@ -90,6 +90,12 @@ public static class MentalReason
     /// </summary>
     public const string COMPOSURE = "composure";
 
+    /// <summary>
+    /// 진정 (시간형, 1게임일) — 동료를 공격하던 광란 직원이 쓰러져 제압되면 붙는다.
+    /// 정신력을 거의 가득(90%)까지 끌어올려, 그동안 플레이어가 회복·세척을 시킬 수 있게 한다 (사용자 결정).
+    /// </summary>
+    public const string SUBDUED_CALM = "subdued_calm";
+
     /// <summary>타고난 기질 — 우울함·긍정적·낙천적 등 특성이 늘 거는 무드 (상태형)</summary>
     public const string TRAIT = "trait";
 
