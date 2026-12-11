@@ -343,11 +343,8 @@ public class EmployeeStatsController : MonoBehaviour
         if (employee == null || employee.State == EmployeeState.Dead || ResolveDepletedHealth()) return;
 
         UpdateNeeds(Time.deltaTime);
-        if (employee.State != EmployeeState.Dead && currentStats.mental <= 0f &&
-            !TryGetComponent<DisguisedEmployee>(out _))
-        {
-            employee.SetState(EmployeeState.MentalBreak);
-        }
+        // 정신력 0이어도 여기서 상태만 '정신 이상'으로 바꾸지 않는다 — 진행 중인 이상 없이 AI가 멈춰
+        // 먹지도 자지도 못해 정신력이 회복되지 않고 굶어 쓰러졌다. 정신력 0은 EmployeeMental이 바로 이상을 일으킨다.
     }
 
     /// <summary>

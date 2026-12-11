@@ -319,7 +319,8 @@ public class EmployeeMental : MonoBehaviour
         if (mentalRatio >= threshold) return;
 
         // 2) 발생 확률 — MTB(평균 발생 간격)를 확률로 환산
-        if (!RollMentalBreak(mentalRatio, threshold, interval)) return;
+        // 정신력이 바닥이면 굴리지 않고 바로 일어난다 (끝나면 유예 동안 먹고 잘 틈이 생긴다)
+        if (stats.mental > 0f && !RollMentalBreak(mentalRatio, threshold, interval)) return;
 
         // 3) 계열 결정 — 침식 수치가 높을수록 침식 계열이 뽑힌다
         TriggerMentalBreak();
