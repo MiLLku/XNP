@@ -706,4 +706,24 @@ public partial class EnemyNavigator : MonoBehaviour
         }
         Physics2D.IgnoreCollision(c.otherCollider, other);
     }
+
+    /// <summary>
+    /// 적끼리 마주 보고 서로의 칸으로 가려 하면 몸을 통과시킨다.
+    /// 적 몸은 평소엔 부딪히지만, 폭 2칸 굴에서 두 마리가 자리를 바꿔야 할 때 서로 밀기만 하며
+    /// 습격 내내 멈춰 있었다(판29 땅굴 습격, 사수 2마리 110초 이상). 엇갈리는 순간에만 그 둘의 충돌을 끈다.
+    /// </summary>
+    private void OnCollisionStay2D(Collision2D c)
+    {
+        if (_path.Count == 0) return;
+        var other = c.collider.GetComponentInParent<EnemyNavigator>();
+        if (other == null || other == this || other._path.Count == 0) return;
+
+        float gap = other.transform.position.x - transform.position.x;
+        float myDx = _path[0].x + 0.5f - transform.position.x;
+        float otherDx = other._path[0].x + 0.5f - other.transform.position.x;
+        if (Mathf.Abs(myDx) <= WAYPOINT_REACH_X || Mathf.Abs(otherDx) <= WAYPOINT_REACH_X) return;
+        // 내가 상대 쪽으로, 상대는 내 쪽으로 가려는 경우만
+        if (Mathf.Sign(myDx) == Mathf.Sign(gap) && Mathf.Sign(otherDx) == -Mathf.Sign(gap))
+            Physics2D.IgnoreCollision(c.otherCollider, c.collider);
+    }
 }
