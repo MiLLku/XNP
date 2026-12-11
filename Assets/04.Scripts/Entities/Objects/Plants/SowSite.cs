@@ -88,6 +88,8 @@ public class SowSite : MonoBehaviour, IMaterialReceiver
     public static SowSite CreateForOwner(ItemData seed, ISowOwner owner)
     {
         if (seed == null || !seed.IsSowable || owner == null || InventoryManager.instance == null) return null;
+        // 재배 칸이 매 틱 다시 부르므로 재고가 없으면 예약을 시도하지 않는다 (실패 경고가 하루 1000번 넘게 찍혔다)
+        if (!HasStock(seed)) return null;
 
         int reservation = InventoryManager.instance.TryReserve(
             new List<ResourceCost> { new ResourceCost { item = seed, amount = 1 } });
