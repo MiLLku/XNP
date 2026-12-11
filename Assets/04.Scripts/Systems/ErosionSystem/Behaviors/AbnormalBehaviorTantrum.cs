@@ -74,7 +74,7 @@ public class AbnormalBehaviorTantrum : AbnormalBehaviorBase
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = $"화풀이 — {employee.DisplayName}",
-            body = $"{employee.DisplayName}이(가) 창고의 {pick.Key.itemName} {amount}개를 부숴 버렸습니다.",
+            body = $"{Josa.I(employee.DisplayName)} 창고의 {pick.Key.itemName} {amount}개를 부숴 버렸습니다.",
             type = LetterType.Threat
         });
     }

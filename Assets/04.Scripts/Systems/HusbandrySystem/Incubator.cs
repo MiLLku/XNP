@@ -53,7 +53,7 @@ public class Incubator : MonoBehaviour, IBuildingExtraSerializable, IBuildingFun
 
         HusbandryManager.instance?.Discover(species);
         DroppedItemManager.instance?.SpawnItem(species.hatchlingItem, 1, transform.position + new Vector3(0.5f, 0.2f, 0f));
-        NotificationManager.instance?.PushLetter(new Letter { title = "부화", body = $"부화기에서 {species.displayName}이(가) 깨어났습니다. 둥지 방의 먹이통으로 옮겨집니다.", type = LetterType.Positive });
+        NotificationManager.instance?.PushLetter(new Letter { title = "부화", body = $"부화기에서 {Josa.I(species.displayName)} 깨어났습니다. 둥지 방의 먹이통으로 옮겨집니다.", type = LetterType.Positive });
         species = null;
         progress = 0f;
     }

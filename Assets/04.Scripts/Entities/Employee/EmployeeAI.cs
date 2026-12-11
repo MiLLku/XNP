@@ -1587,7 +1587,7 @@ public class EmployeeAI : MonoBehaviour
         {
             string key = "food_" + food.itemID;
             float dayLength = DayCycle.instance != null ? DayCycle.instance.DayLengthInSeconds : 1000f;
-            string label = string.IsNullOrEmpty(food.moodOnEatLabel) ? $"{food.itemName}을(를) 먹음" : food.moodOnEatLabel;
+            string label = string.IsNullOrEmpty(food.moodOnEatLabel) ? $"{Josa.Eul(food.itemName)} 먹음" : food.moodOnEatLabel;
             stats.RemoveMentalModifier(key);
             stats.ModifyMental(food.moodOnEat, key, label, food.moodOnEatHours * dayLength / 24f);
         }

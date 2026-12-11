@@ -57,7 +57,7 @@ public class EmployeeStatsController : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = $"굶주림 — {employee.DisplayName}",
-            body = $"{employee.DisplayName}이(가) 굶주리고 있습니다. 약 반나절 안에 먹지 못하면 체력이 줄기 시작합니다. (소집 중에는 먹지 않습니다)",
+            body = $"{Josa.I(employee.DisplayName)} 굶주리고 있습니다. 약 반나절 안에 먹지 못하면 체력이 줄기 시작합니다. (소집 중에는 먹지 않습니다)",
             type = LetterType.Threat,
             pauseUntilRead = true
         });

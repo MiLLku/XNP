@@ -248,7 +248,7 @@ public class EmployeeMental : MonoBehaviour
             statsController.ModifyMental(bonus, MentalReason.SUBDUED_CALM, "진정 (제압된 뒤 진정되었다)", DayLengthSeconds);
 
         PushBreakLetter("진정",
-                        $"{employee.DisplayName}이(가) 제압된 뒤 진정되었습니다. 하루 동안 정신력이 거의 가득 유지됩니다 — 그사이 소생·회복과 세척을 시키세요.",
+                        $"{Josa.I(employee.DisplayName)} 제압된 뒤 진정되었습니다. 하루 동안 정신력이 거의 가득 유지됩니다 — 그사이 소생·회복과 세척을 시키세요.",
                         LetterType.Positive, false);
         Debug.Log($"[Mental] {employee.DisplayName}: 진정 +{bonus:F0} ({DayLengthSeconds:F0}초)");
     }
@@ -527,7 +527,7 @@ public class EmployeeMental : MonoBehaviour
         statsController.ModifyMental(bonus, MentalReason.COMPOSURE, "정신을 차림", ComposureDuration);
 
         PushBreakLetter("정신차림",
-                        $"{employee.DisplayName}이(가) 정신을 차렸습니다. 약 {ComposureDuration:F0}초 동안은 다시 무너지지 않습니다 — 침식 위험 작업을 몰아넣기 좋은 구간입니다.",
+                        $"{Josa.I(employee.DisplayName)} 정신을 차렸습니다. 약 {ComposureDuration:F0}초 동안은 다시 무너지지 않습니다 — 침식 위험 작업을 몰아넣기 좋은 구간입니다.",
                         LetterType.Positive, false);
 
         Debug.Log($"[Mental] {employee.DisplayName}: 정신차림 +{bonus:F0} ({ComposureDuration:F0}초)");
@@ -729,22 +729,22 @@ public class EmployeeMental : MonoBehaviour
     private string NormalBreakBody(MentalEventType type, float duration) => type switch
     {
         MentalEventType.WorkSlowdown      => $"{employee.DisplayName}의 작업 속도가 절반으로 떨어졌습니다. ({duration:F0}초)",
-        MentalEventType.RefuseWork        => $"{employee.DisplayName}이(가) 일을 놓고 새 작업도 받지 않습니다. ({duration:F0}초)",
-        MentalEventType.Wander            => $"{employee.DisplayName}이(가) 일을 멈추고 정처 없이 돌아다닙니다. ({duration:F0}초)",
-        MentalEventType.EmotionalOutburst => $"{employee.DisplayName}이(가) 감정을 터뜨려 주변 동료의 정신력이 깎였습니다.",
+        MentalEventType.RefuseWork        => $"{Josa.I(employee.DisplayName)} 일을 놓고 새 작업도 받지 않습니다. ({duration:F0}초)",
+        MentalEventType.Wander            => $"{Josa.I(employee.DisplayName)} 일을 멈추고 정처 없이 돌아다닙니다. ({duration:F0}초)",
+        MentalEventType.EmotionalOutburst => $"{Josa.I(employee.DisplayName)} 감정을 터뜨려 주변 동료의 정신력이 깎였습니다.",
         _                                 => $"{employee.DisplayName}의 정신이 흔들리고 있습니다. ({duration:F0}초)",
     };
 
     private string ErosionBreakBody(AbnormalBehaviorType type, float duration) => type switch
     {
-        AbnormalBehaviorType.ErosionOutburst => $"{employee.DisplayName}이(가) 그 자리에 멈춰 주변에 침식을 흩뿌립니다. 소집도 되지 않습니다 — 동료를 물리세요. ({duration:F0}초)",
-        AbnormalBehaviorType.AttackBuilding  => $"{employee.DisplayName}이(가) 주변 건물을 부수기 시작했습니다. ({duration:F0}초)",
-        AbnormalBehaviorType.FriendlyAttack  => $"{employee.DisplayName}이(가) 동료를 공격합니다. ({duration:F0}초)",
-        AbnormalBehaviorType.Tantrum         => $"{employee.DisplayName}이(가) 화풀이를 합니다 — 근처 건물을 부수거나 창고 물건을 부숴 버립니다.",
-        AbnormalBehaviorType.Berserk         => $"{employee.DisplayName}이(가) 광란에 빠져 주변 동료를 아무나 공격합니다. ({duration:F0}초)",
-        AbnormalBehaviorType.WorkStop        => $"{employee.DisplayName}이(가) 하던 작업을 망가뜨리고 손을 놓았습니다 — 진행도가 깎였습니다. ({duration:F0}초)",
-        AbnormalBehaviorType.IgnoreCommand   => $"{employee.DisplayName}이(가) 명령을 듣지 않습니다. ({duration:F0}초)",
-        AbnormalBehaviorType.RandomMove      => $"{employee.DisplayName}이(가) 제멋대로 움직입니다. ({duration:F0}초)",
+        AbnormalBehaviorType.ErosionOutburst => $"{Josa.I(employee.DisplayName)} 그 자리에 멈춰 주변에 침식을 흩뿌립니다. 소집도 되지 않습니다 — 동료를 물리세요. ({duration:F0}초)",
+        AbnormalBehaviorType.AttackBuilding  => $"{Josa.I(employee.DisplayName)} 주변 건물을 부수기 시작했습니다. ({duration:F0}초)",
+        AbnormalBehaviorType.FriendlyAttack  => $"{Josa.I(employee.DisplayName)} 동료를 공격합니다. ({duration:F0}초)",
+        AbnormalBehaviorType.Tantrum         => $"{Josa.I(employee.DisplayName)} 화풀이를 합니다 — 근처 건물을 부수거나 창고 물건을 부숴 버립니다.",
+        AbnormalBehaviorType.Berserk         => $"{Josa.I(employee.DisplayName)} 광란에 빠져 주변 동료를 아무나 공격합니다. ({duration:F0}초)",
+        AbnormalBehaviorType.WorkStop        => $"{Josa.I(employee.DisplayName)} 하던 작업을 망가뜨리고 손을 놓았습니다 — 진행도가 깎였습니다. ({duration:F0}초)",
+        AbnormalBehaviorType.IgnoreCommand   => $"{Josa.I(employee.DisplayName)} 명령을 듣지 않습니다. ({duration:F0}초)",
+        AbnormalBehaviorType.RandomMove      => $"{Josa.I(employee.DisplayName)} 제멋대로 움직입니다. ({duration:F0}초)",
         _                                    => $"{employee.DisplayName}에게 침식 계열 이상 행동이 나타났습니다. ({duration:F0}초)",
     };
 

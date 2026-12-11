@@ -1530,7 +1530,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                 title = "침공 격퇴",
                 body = activeRaidType == RaidType.Disguise
                     ? "정체를 드러낸 위장체를 처치했습니다."
-                    : $"{activeRaid.raidName}을(를) 격퇴했습니다.",
+                    : $"{Josa.Eul(activeRaid.raidName)} 격퇴했습니다.",
                 type = LetterType.Positive
             });
         }

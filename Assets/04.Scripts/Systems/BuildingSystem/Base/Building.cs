@@ -470,7 +470,7 @@ public class Building : MonoBehaviour, IHeatSource
             NotificationManager.instance?.PushLetter(new Letter
             {
                 title = $"{bName} 부서짐",
-                body = $"{DisplayName}이(가) 부서져 사용할 수 없습니다. 안의 물건은 꺼낼 수 있지만 넣을 수는 없습니다.\n" +
+                body = $"{Josa.I(DisplayName)} 부서져 사용할 수 없습니다. 안의 물건은 꺼낼 수 있지만 넣을 수는 없습니다.\n" +
                        "직원이 자재 없이 건설 일로 수리하면 다시 쓸 수 있습니다.",
                 type = LetterType.Threat
             });

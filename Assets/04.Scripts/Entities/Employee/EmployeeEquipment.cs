@@ -296,7 +296,7 @@ public class EmployeeEquipment : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = $"장비 파괴: {itemName}",
-            body = $"{employee?.DisplayName}의 {itemName}이(가) 내구도를 다해 파괴되었습니다.\n" +
+            body = $"{employee?.DisplayName}의 {Josa.I(itemName)} 내구도를 다해 파괴되었습니다.\n" +
                    $"보관소에서 새 장비를 장착시키세요.",
             type = LetterType.Neutral,
             icon = data.itemData != null ? data.itemData.itemIcon : null

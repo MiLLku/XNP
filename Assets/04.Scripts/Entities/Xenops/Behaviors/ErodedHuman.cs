@@ -266,7 +266,7 @@ public class ErodedHuman : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "정화 성공",
-            body = $"{Person.employeeName}이(가) 침식에서 돌아와 직원으로 합류했습니다. 한동안 침식이 덜 쌓이고 침식 계열 정신 이상이 일어나지 않습니다.",
+            body = $"{Josa.I(Person.employeeName)} 침식에서 돌아와 직원으로 합류했습니다. 한동안 침식이 덜 쌓이고 침식 계열 정신 이상이 일어나지 않습니다.",
             type = LetterType.Positive
         });
         Debug.Log($"[ErodedHuman] {Person.employeeName} 정화 — 직원 합류");

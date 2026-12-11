@@ -53,7 +53,7 @@ public class EmployeeDowned : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "직원 쓰러짐",
-            body = $"{employee.DisplayName}이(가) 쓰러졌습니다. '치료'를 맡은 직원이 침대로 옮겨 소생시켜야 합니다.\n" +
+            body = $"{Josa.I(employee.DisplayName)} 쓰러졌습니다. '치료'를 맡은 직원이 침대로 옮겨 소생시켜야 합니다.\n" +
                    $"{CHECK_GAME_HOURS:F0}시간 안에 치료하지 못하거나 쓰러진 채 공격받으면 사망할 수 있습니다.",
             type = LetterType.Threat,
             pauseUntilRead = true,
@@ -90,7 +90,7 @@ public class EmployeeDowned : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "소생",
-            body = $"{employee.DisplayName}이(가) 깨어났습니다. 체력이 낮아 요양이 필요합니다.",
+            body = $"{Josa.I(employee.DisplayName)} 깨어났습니다. 체력이 낮아 요양이 필요합니다.",
             type = LetterType.Positive
         });
     }
@@ -190,7 +190,7 @@ public class EmployeeDowned : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "직원 사망",
-            body = $"{employee.DisplayName}이(가) {cause} 사망했습니다.",
+            body = $"{Josa.I(employee.DisplayName)} {cause} 사망했습니다.",
             type = LetterType.Threat,
             pauseUntilRead = true
         });

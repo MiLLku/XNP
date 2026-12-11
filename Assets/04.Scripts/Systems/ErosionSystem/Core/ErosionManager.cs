@@ -176,7 +176,7 @@ public class ErosionManager : DestroySingleton<ErosionManager>, ISaveModule
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "침식 변이",
-            body = $"{name}이(가) 침식자로 변했습니다.",
+            body = $"{Josa.I(name)} 침식자로 변했습니다.",
             type = LetterType.Threat,
             pauseUntilRead = true,
             onClick = () =>

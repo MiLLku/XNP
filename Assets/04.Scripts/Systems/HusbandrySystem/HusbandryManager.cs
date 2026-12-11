@@ -221,27 +221,27 @@ public class HusbandryManager : MonoBehaviour, ISaveModule
         {
             case NeutralEventType.ProductionHalt:
                 c.HaltUntil = Time.time + DayLength * 0.5f;
-                Letter($"{s.displayName} 생산 중단", $"{s.displayName}이(가) 생산을 멈췄습니다 ({c.LastUnmet}).", LetterType.Neutral);
+                Letter($"{s.displayName} 생산 중단", $"{Josa.I(s.displayName)} 생산을 멈췄습니다 ({c.LastUnmet}).", LetterType.Neutral);
                 break;
             case NeutralEventType.ErosionBurst:
                 Burst(pos, s.burstErosion, 6f, s.displayName);
-                Letter($"{s.displayName} 침식 분출", $"{s.displayName}이(가) 침식을 뿜었습니다 ({c.LastUnmet}).", LetterType.Threat);
+                Letter($"{s.displayName} 침식 분출", $"{Josa.I(s.displayName)} 침식을 뿜었습니다 ({c.LastUnmet}).", LetterType.Threat);
                 break;
             case NeutralEventType.Wander:
                 c.WanderUntil = Time.time + 90f;
-                Letter($"{s.displayName} 배회", $"{s.displayName}이(가) 둥지를 벗어나 떠돕니다 ({c.LastUnmet}).", LetterType.Neutral);
+                Letter($"{s.displayName} 배회", $"{Josa.I(s.displayName)} 둥지를 벗어나 떠돕니다 ({c.LastUnmet}).", LetterType.Neutral);
                 break;
             case NeutralEventType.Overeat:
                 FeederIn(RoomAt(pos))?.TryFeed(2);
-                Letter($"{s.displayName} 과식", $"{s.displayName}이(가) 먹이를 한꺼번에 먹어 치웠습니다.", LetterType.Neutral);
+                Letter($"{s.displayName} 과식", $"{Josa.I(s.displayName)} 먹이를 한꺼번에 먹어 치웠습니다.", LetterType.Neutral);
                 break;
             case NeutralEventType.Escape:
-                Letter($"{s.displayName} 탈출", $"{s.displayName}이(가) 둥지를 빠져나가 사라졌습니다 ({c.LastUnmet}).", LetterType.Threat);
+                Letter($"{s.displayName} 탈출", $"{Josa.I(s.displayName)} 둥지를 빠져나가 사라졌습니다 ({c.LastUnmet}).", LetterType.Threat);
                 Remove(c);
                 break;
             case NeutralEventType.TurnHostile:
                 XenopsManager.instance?.SpawnXenops(s.hostileXenopsId, pos);
-                Letter($"{s.displayName} 적대화", $"{s.displayName}이(가) 돌변해 직원을 공격합니다 ({c.LastUnmet}). 소집해 제압하세요.", LetterType.Threat, true);
+                Letter($"{s.displayName} 적대화", $"{Josa.I(s.displayName)} 돌변해 직원을 공격합니다 ({c.LastUnmet}). 소집해 제압하세요.", LetterType.Threat, true);
                 Remove(c);
                 break;
             case NeutralEventType.DeathBurst:
@@ -250,7 +250,7 @@ public class HusbandryManager : MonoBehaviour, ISaveModule
                     foreach (var emp in EmployeeManager.instance.AllEmployees)
                         if (emp != null && emp.State != EmployeeState.Dead && Vector2.Distance(emp.transform.position, pos) <= 10f)
                             emp.ModifyMental(-30f, "neutral_death_" + s.speciesId, $"{s.displayName}의 끔찍한 죽음", DayLength);
-                Letter($"{s.displayName} 폐사", $"{s.displayName}이(가) 죽으며 강한 침식을 뿜었습니다. 근처 직원이 크게 동요합니다.", LetterType.Threat, true);
+                Letter($"{s.displayName} 폐사", $"{Josa.I(s.displayName)} 죽으며 강한 침식을 뿜었습니다. 근처 직원이 크게 동요합니다.", LetterType.Threat, true);
                 Remove(c);
                 break;
         }
