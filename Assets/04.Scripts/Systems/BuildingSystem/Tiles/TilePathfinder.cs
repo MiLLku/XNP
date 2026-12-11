@@ -467,8 +467,9 @@ public class TilePathfinder
             if (RequirePhysicalClearance && !IsLadder(from) && !IsLadder(to))
             {
                 // 턱 아래에서는 옆 칸으로 들어가기 전에 현재 칸에서 턱 높이까지 올라야 한다.
+                // 굴착 모드는 머리 위를 파고 오른다 (EnemyNavigator.PendingDig가 그 칸을 판다)
                 for (int y = from.y + EMPLOYEE_HEIGHT; y <= to.y; y++)
-                    if (!IsSpaceClear(from.x, y, allowDestruction: false)) return false;
+                    if (!IsSpaceClear(from.x, y, allowDestruction: false) && !CanDigThrough(from.x, y)) return false;
             }
             for (int y = from.y + 1; y <= to.y; y++)
                 if (!IsSpaceClear(to.x, y + EMPLOYEE_HEIGHT - 1)) return false;
@@ -480,10 +481,17 @@ public class TilePathfinder
     internal bool HasClearDropEntry(Vector2Int from, Vector2Int to)
     {
         for (int y = to.y + EMPLOYEE_HEIGHT; y < from.y + EMPLOYEE_HEIGHT; y++)
-            if (!IsSpaceClear(to.x, y, allowDestruction: false)) return false;
+            if (!IsSpaceClear(to.x, y, allowDestruction: false) && !CanDigThrough(to.x, y)) return false;
 
         return true;
     }
+
+    /// <summary>
+    /// 굴착 모드에서 몸이 지나갈 자연 지형 — 파고 지나간다고 본다.
+    /// 이게 없으면 기둥 꼭대기·좁은 턱에 선 땅굴 적은 옆 칸 위가 지형으로 막혀 내려가지도 오르지도 못해
+    /// 이웃 칸이 0개가 되고, 경로를 못 찾은 채 습격이 끝날 때까지 서 있었다.
+    /// </summary>
+    private bool CanDigThrough(int x, int y) => DigMode && IsDiggable(new Vector2Int(x, y));
 
     private bool CanWalkHorizontally(Vector2Int from, Vector2Int to)
         => IsValidPosition(to);
