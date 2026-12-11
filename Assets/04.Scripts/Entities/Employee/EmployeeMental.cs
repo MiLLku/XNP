@@ -262,7 +262,14 @@ public class EmployeeMental : MonoBehaviour
 
     void Update()
     {
-        if (employee == null || employee.IsIncapacitated) return;
+        if (employee == null) return;
+        if (employee.IsIncapacitated)
+        {
+            // 진정은 쓰러진 순간부터 하루 — 쓰러져 있는 동안 멈추는 다른 기분 효과와 달리 시간이 흐른다 (사용자 결정)
+            if (employee.IsDowned && statsController != null)
+                statsController.TickTimedModifier(MentalReason.SUBDUED_CALM, Time.deltaTime);
+            return;
+        }
 
         float dt = Time.deltaTime;
 

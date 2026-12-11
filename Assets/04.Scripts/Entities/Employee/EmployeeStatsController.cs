@@ -905,6 +905,19 @@ public class EmployeeStatsController : MonoBehaviour
         if (changed) RecalculateMental();
     }
 
+    /// <summary>
+    /// 시간형 모디파이어 하나의 시간만 흘립니다. 쓰러져 있는 동안은 Update가 통째로 멈춰 모든 기분 효과가
+    /// 그대로 남는데, '진정'처럼 쓰러진 순간부터 시간을 재야 하는 효과는 이걸로 따로 줄인다.
+    /// </summary>
+    public void TickTimedModifier(string reasonKey, float deltaTime)
+    {
+        var m = FindModifier(reasonKey);
+        if (m == null || m.IsConditional) return;
+        m.remainingTime -= deltaTime;
+        if (m.remainingTime > 0f) return;
+        RemoveMentalModifier(reasonKey);
+    }
+
     private MentalModifier FindModifier(string reasonKey)
     {
         for (int i = 0; i < mentalModifiers.Count; i++)
