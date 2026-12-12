@@ -16,6 +16,7 @@ MonoBehaviour:
   itemName: "\uD638\uC704\uBCD1 \uC2EC\uC7A5"
   itemIcon: {fileID: 21300000, guid: 57852349375cdaa489cfe243fd906b35, type: 3}
   description: "\uCE68\uC2DD \uD638\uC704\uBCD1\uC758 \uB2E8\uB2E8\uD55C \uC2EC\uC7A5. \uCC98\uCE58\uD558\uBA74 \uB5A8\uC5B4\uC9C4\uB2E4. \uC544\uC9C1 \uC4F0\uB294 \uACF3\uC774 \uC5C6\uB2E4 (\uD638\uC704\uBCD1 \uB3C4\uAC10 \uC7A5\uBE44 \uC7AC\uB8CC \uC790\uB9AC)."
+  baseValue: 1
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 0}
   isFood: 0

@@ -32,6 +32,9 @@ public class GameDatabase : ScriptableObject
     [Tooltip("모든 CraftingRecipe ScriptableObject")]
     public List<CraftingRecipe> allRecipeData;
 
+    [Tooltip("모든 CookingRecipe ScriptableObject")]
+    public List<CookingRecipe> allCookingRecipeData;
+
     [Header("제노프스 데이터")]
     [Tooltip("모든 XenopsData ScriptableObject")]
     public List<XenopsData> allXenopsData;

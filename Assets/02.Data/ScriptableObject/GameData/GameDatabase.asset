@@ -303,6 +303,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a4c2b819cdf09c8448ceaa5840c58a88, type: 2}
   - {fileID: 11400000, guid: a6f73415acdfc5d4ba06a971db046e4f, type: 2}
   - {fileID: 11400000, guid: d2c9f208e758d6c4ca126833c7a2d62d, type: 2}
+  allCookingRecipeData:
+  - {fileID: 11400000, guid: 710c0356ba118af42ba9dc009d7facd2, type: 2}
   allXenopsData:
   - {fileID: 11400000, guid: 0dcf60c6125440af8540bae40d14571d, type: 2}
   - {fileID: 11400000, guid: a9337800a800403fb70f599f51d6a087, type: 2}

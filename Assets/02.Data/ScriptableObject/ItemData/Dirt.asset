@@ -16,6 +16,7 @@ MonoBehaviour:
   itemName: "\uD759"
   itemIcon: {fileID: -851620116459470651, guid: 96fb69e62bd182549bc213355b53b5eb, type: 3}
   description: 
+  baseValue: 0
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 7694659694992195722, guid: 30e1f7cf302c2bf4a816e50fa0fc091a, type: 3}
   isFood: 0

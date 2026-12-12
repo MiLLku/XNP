@@ -25,6 +25,10 @@ public class ItemData : ScriptableObject
     [TextArea(2, 5)]
     public string description;
 
+    [Header("가치")]
+    [Tooltip("창고에 1개 있을 때의 기지 가치 (습격 점수·위협 단계). 원자재용 — 레시피로 만드는 물건은 재료 가치 + 노동으로 계산하므로 이 값을 쓰지 않습니다.")]
+    [Min(0f)] public float baseValue = 0.25f;
+
     [Header("파종")]
     [Tooltip("지정하면 파종 가능한 아이템(묘목)이 됩니다. 심으면 이 개체가 성장도 0으로 생깁니다.")]
     public EntityDefinition plantEntity;
