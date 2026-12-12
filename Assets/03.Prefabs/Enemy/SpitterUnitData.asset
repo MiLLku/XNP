@@ -40,15 +40,15 @@ MonoBehaviour:
     maxHealth: 60
     defense: 0
     attackSpeed: 1
-    attackDamage: 4
+    attackDamage: 3
     attackRange: 6
     size: 1
-    aoeErosionPerSecond: 10
+    aoeErosionPerSecond: 18
     aoeErosionRange: 3
     erosionCapPerEmployee: -1
     subdueDropItemId: 18
     subdueDropAmount: 1
     erosionCrystalDropChance: 0.15
-  hitErosionAmount: 5
+  hitErosionAmount: 18
   dotDamagePerSecond: 3
   dotDuration: 5

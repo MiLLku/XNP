@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 8001382680897151787}
   - component: {fileID: 1747670516100695477}
   - component: {fileID: 1392549232352272988}
+  - component: {fileID: 7712004503310000002}
   m_Layer: 0
   m_Name: ErosionTower
   m_TagString: Untagged
@@ -215,3 +216,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OutpostStructure
   kind: 0
   buildTime: 30
+--- !u!114 &7712004503310000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4855139444742010623}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc958b55aca260b4aa79d15194757d78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HostileErosionAura

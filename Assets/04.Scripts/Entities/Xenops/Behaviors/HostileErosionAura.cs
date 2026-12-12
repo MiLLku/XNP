@@ -21,6 +21,7 @@
 public class HostileErosionAura : MonoBehaviour, IEntityErosionSource
 {
     private Xenops _xenops;
+    private OutpostStructure _outpost;
     private float  _erosionAmount;
     private float  _aoeErosionRange;
     private bool   _registered;
@@ -42,7 +43,8 @@ public class HostileErosionAura : MonoBehaviour, IEntityErosionSource
         => Vector2.Distance(EmitPosition, worldPosition) <= _aoeErosionRange;
 
     public bool IsEmitting
-        => isActiveAndEnabled && _erosionAmount > 0f && _aoeErosionRange > 0f;
+        => isActiveAndEnabled && _erosionAmount > 0f && _aoeErosionRange > 0f
+           && (_outpost == null || _outpost.IsBuilt); // 거점 구조물은 다 지어진 뒤부터
 
     public string ErosionSourceKey
         => ErosionSource.AuraKey(_xenops != null ? _xenops.InstanceId : GetEntityId().GetHashCode());
@@ -57,6 +59,7 @@ public class HostileErosionAura : MonoBehaviour, IEntityErosionSource
     private void Awake()
     {
         _xenops = GetComponent<Xenops>();
+        _outpost = GetComponent<OutpostStructure>();
     }
 
     private void Start()

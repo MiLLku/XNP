@@ -204,6 +204,9 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         }
 
         _target.TakeDamage(Damage);
+        float erosion = _xenops != null && _xenops.Data != null ? _xenops.Data.HitErosion : 0f;
+        if (erosion > 0f && _target != null)
+            _target.ErosionController?.AddErosionFrom(_xenops, erosion, ErosionSource.MELEE, "침식 근접 피격");
         _cooldownTimer = _attackInterval;
         _state         = State.Cooldown;
     }

@@ -78,6 +78,9 @@ public class XenopsData : ScriptableObject
     /// <summary>이번 사격이 맞는지 굴린다</summary>
     public bool RollRangedHit() => Random.value <= rangedAccuracy;
 
+    /// <summary>공격 한 번의 침식량 — 근접은 hostileStats, 원거리 적은 각자 데이터</summary>
+    public virtual float HitErosion => hostileStats != null ? hostileStats.meleeErosionOnHit : 0f;
+
     #endregion
 
     #region 도감
@@ -194,8 +197,11 @@ public class HostileCombatStats
     [Tooltip("크기 (블럭 수)")]
     [Min(1)] public int size = 1;
 
+    [Tooltip("근접 공격 한 번이 직원에게 주는 침식량 (0 = 없음, 원거리 적은 각자 데이터를 쓴다)")]
+    [Min(0)] public float meleeErosionOnHit = 0f;
+
     [Header("범위 침식 (모든 개체형 공통)")]
-    [Tooltip("주변 직원에게 초당 적용되는 침식량")]
+    [Tooltip("오라 — 범위 안 직원에게 붙는 침식량. 견딜 수 있는 침식이 이 값보다 커야 막는다. 위협 단계와 무관한 고정값")]
     [Min(0)] public float aoeErosionPerSecond = 2f;
 
     [Tooltip("범위 침식 반경 (블럭 수)")]
@@ -204,13 +210,11 @@ public class HostileCombatStats
     [Tooltip("절대 침식 오라 — 반경(aoeErosionRange) 안의 직원에게 초당 이만큼 침식을 올린다. 방어구의 침식 무시와 개체당 상한을 무시하고, 범위를 벗어나도 돌려주지 않는다. 여러 마리면 합산. 0 = 없음 (사용자 결정: 직원이 변이한 변이체용)")]
     [Min(0)] public float absoluteErosionAuraPerSecond = 0f;
 
-    [Tooltip("이 개체 하나가 직원 한 명에게 줄 수 있는 침식 총량(오라 + 공격). 음수면 오라 기준 자동: ≤10 → 60, ≤20 → 35, 그 이상 → 20.\n" +
-             "오라가 약한 적은 상한이 높아(방어구로 상쇄 유도) 여럿이 붙으면 위험하고, 강한 적은 상한이 낮다(애초에 적은 수로 온다).")]
+    [Tooltip("이 개체 하나가 직원 한 명에게 줄 수 있는 침식 총량(오라 + 공격). 음수면 60.")]
     public float erosionCapPerEmployee = -1f;
 
     /// <summary>직원 한 명당 이 개체에게서 받을 수 있는 침식 상한</summary>
-    public float ErosionCapPerEmployee => erosionCapPerEmployee >= 0f ? erosionCapPerEmployee
-        : aoeErosionPerSecond <= 10f ? 60f : aoeErosionPerSecond <= 20f ? 35f : 20f; // shortcut: 임시 수치
+    public float ErosionCapPerEmployee => erosionCapPerEmployee >= 0f ? erosionCapPerEmployee : 60f; // shortcut: 임시 수치
 
     [Header("드랍")]
     [Tooltip("제압/사망 시 드랍 아이템 ID (0 = 없음)")]

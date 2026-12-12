@@ -37,14 +37,15 @@ MonoBehaviour:
   infiltrateInterval: 30
   hostileStats:
     moveSpeed: 2
-    maxHealth: 240
+    maxHealth: 360
     defense: 0.3
     attackSpeed: 0.6
-    attackDamage: 12
+    attackDamage: 20
     attackRange: 1.5
+    meleeErosionOnHit: 80
     size: 1
-    aoeErosionPerSecond: 10
+    aoeErosionPerSecond: 40
     aoeErosionRange: 2
-    erosionCapPerEmployee: -1
+    erosionCapPerEmployee: 100
     subdueDropItemId: 17
     subdueDropAmount: 1

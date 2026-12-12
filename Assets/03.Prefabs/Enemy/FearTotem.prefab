@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 3695526093098402628}
   - component: {fileID: 3873978001194621822}
   - component: {fileID: 9113733758441118585}
+  - component: {fileID: 7712004503310000003}
   m_Layer: 0
   m_Name: FearTotem
   m_TagString: Untagged
@@ -215,3 +216,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OutpostStructure
   kind: 1
   buildTime: 30
+--- !u!114 &7712004503310000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5789914464278304571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc958b55aca260b4aa79d15194757d78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HostileErosionAura

@@ -53,6 +53,9 @@ public static class ErosionSource
     /// <summary>원거리 피격 (스피터·침식 투사체)</summary>
     public const string PROJECTILE = "projectile";
 
+    /// <summary>침식을 주는 근접 공격 (분쇄체·위장체)</summary>
+    public const string MELEE = "melee";
+
     /// <summary>오염 구체 폭발</summary>
     public const string CONTAMINATION = "contamination";
 

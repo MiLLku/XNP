@@ -19,4 +19,6 @@ public class SpitterData : XenopsData
 
     [Tooltip("피격 시 DoT 지속 시간 (초). 재피격 시 리셋됩니다.")]
     [Min(0)] public float dotDuration = 5f;
+
+    public override float HitErosion => hitErosionAmount;
 }
