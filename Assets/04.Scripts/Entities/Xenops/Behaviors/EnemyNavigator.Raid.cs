@@ -41,6 +41,9 @@ public partial class EnemyNavigator
         // 먼저 가장 가까운 건설물 쪽으로 전진한다.
         Vector2 approach = buildings.Count > 0 ? BuildingSurface(here, buildings[0])
             : staff.Count > 0 ? (Vector2)staff[0].transform.position : here;
+        var farGoals = new List<Vector2Int>();   // 주변에서 더 다가갈 자리가 없을 때 돌아서라도 갈 곳
+        for (int i = 0; i < Mathf.Min(buildings.Count, MAX_BREACH_TARGETS); i++) farGoals.Add(FootOf(buildings[i].transform.position));
+        for (int i = 0; i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++) farGoals.Add(FootOf(staff[i].transform.position));
         staff.RemoveAll(e => !InRaidArea(foot, FootOf(e.transform.position), radius));
         buildings.RemoveAll(b => !InRaidArea(foot, Vector2Int.FloorToInt(BuildingSurface(here, b)), radius));
 
@@ -85,10 +88,20 @@ public partial class EnemyNavigator
                 finder = _digBuildFinder;
                 dig = SearchRaidArea(finder, foot, radius, approach, null, null, downedTiles);
             }
-            if (dig.approachPath != null)
+            var digPath = dig.approachPath;
+            // 부술 수 없는 바닥 바로 밑이면 어느 쪽으로 파도 건설물에서 멀어져 그 자리에 멈췄다 — 멀리 돌아가는 굴이라도 낸다.
+            for (int i = 0; digPath == null && i < farGoals.Count; i++)
+            {
+                finder = _digFinder;
+                digPath = FindForcedPath(finder, foot, farGoals[i]);
+                if (digPath != null || !canBuild) continue;
+                finder = _digBuildFinder;
+                digPath = FindForcedPath(finder, foot, farGoals[i]);
+            }
+            if (digPath != null)
             {
                 _routeFinder = finder;
-                _path.AddRange(dig.approachPath);
+                _path.AddRange(digPath);
                 _digPath = true;
                 TargetBuilding = FirstBlockingBuildingOnPath();
                 if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
