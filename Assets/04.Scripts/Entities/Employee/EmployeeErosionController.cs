@@ -374,8 +374,8 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             AddErosion(rawAmount, sourceKey, displayName);
             return;
         }
-        // 공격 침식도 오라와 같은 문턱 — 이 공격 하나의 침식이 견딜 수 있는 침식 이하면 막는다 (주변 적 수와 무관)
-        if (rawAmount <= ErosionTolerance) return;
+        // 공격 침식도 오라와 같은 문턱 — 이 공격 하나의 침식이 견딜 수 있는 침식보다 작아야 막는다 (같으면 받는다, 주변 적 수와 무관)
+        if (rawAmount < ErosionTolerance) return;
         float room = EnemyErosionRoom(enemy);
         if (room <= 0f) return;
         float applied = AddErosionClamped(rawAmount, sourceKey, displayName, room);
@@ -523,7 +523,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
 
     /// <summary>
     /// 이 직원이 견딜 수 있는 침식 — 착용 장비 합 + 특성·스킬 보너스.
-    /// 방·환경 침식은 이 값을 넘은 만큼만 받고, 적 오라·공격은 하나하나 비교해 이 값 이하인 것을 막습니다.
+    /// 방·환경 침식은 이 값을 넘은 만큼만 받고, 적 오라·공격은 하나하나 비교해 이 값보다 작은 것만 막습니다.
     /// 침식 필터의 안전/위험 표시도 이 값을 씁니다.
     /// </summary>
     public float ErosionTolerance =>
@@ -573,7 +573,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
         activeEntitySourceKeys.Clear();
 
         // 오라는 하나하나 견딜 수 있는 침식과 비교한다 (사용자 결정 — 합과 비교하지 않는다):
-        // 이하인 오라는 몇 개가 겹쳐도 막고, 넘는 오라는 겹친 만큼 전부 받는다.
+        // 그보다 작은 오라는 몇 개가 겹쳐도 막고, 같거나 큰 오라는 겹친 만큼 전부 받는다.
         float tolerance = ErosionTolerance;
         coveringSources.Clear();
         foreach (var source in field.Sources)
@@ -581,7 +581,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             if (source == null || !source.IsEmitting) continue;
             if (ReferenceEquals(source, this)) continue; // 4단계 직원의 오라는 동료에게만 (자기 자신에겐 붙지 않는다)
             if (!source.Covers(myPos)) continue;
-            if (source.FixedErosionAmount <= tolerance) continue;
+            if (source.FixedErosionAmount < tolerance) continue;
             coveringSources.Add(source);
         }
 
