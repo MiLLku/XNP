@@ -77,10 +77,17 @@ public partial class EnemyNavigator
         // 자연 지형에 갇힌 땅굴 적은 건설물 쪽으로 굴을 낼 수 있다.
         if (_xenops != null && _xenops.Data != null && _xenops.Data.canDigTerrain)
         {
-            var dig = SearchRaidArea(_digFinder, foot, radius, approach, null, null, downedTiles);
+            var finder = _digFinder;
+            var dig = SearchRaidArea(finder, foot, radius, approach, null, null, downedTiles);
+            // 빈 굴 한가운데 발판 위라면 파기만으로도, 발판만으로도 다가갈 수 없다 — 둘을 함께 쓴다.
+            if (dig.approachPath == null && canBuild)
+            {
+                finder = _digBuildFinder;
+                dig = SearchRaidArea(finder, foot, radius, approach, null, null, downedTiles);
+            }
             if (dig.approachPath != null)
             {
-                _routeFinder = _digFinder;
+                _routeFinder = finder;
                 _path.AddRange(dig.approachPath);
                 _digPath = true;
                 TargetBuilding = FirstBlockingBuildingOnPath();
@@ -135,7 +142,7 @@ public partial class EnemyNavigator
             {
                 if (!InRaidArea(foot, next, radius) || parents.ContainsKey(next) || downedTiles?.Contains(next) == true ||
                     !CanUseFloorStep(finder, next) ||
-                    (finder != _digFinder && (IsClosedDoor(next) || IsClosedDoor(next + Vector2Int.up))))
+                    (!finder.DigMode && (IsClosedDoor(next) || IsClosedDoor(next + Vector2Int.up))))
                     continue;
                 parents.Add(next, cell);
                 queue.Enqueue((next, steps + 1));

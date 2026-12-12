@@ -26,7 +26,7 @@ public partial class EnemyNavigator : MonoBehaviour
     private const float DIG_REACH = 4f;    // 뛰어오를 칸의 머리 높이까지 닿게
 
     // [돌파][발판] 조합별 길찾기
-    private static TilePathfinder _walkFinder, _breachFinder, _buildFinder, _breachBuildFinder, _digFinder;
+    private static TilePathfinder _walkFinder, _breachFinder, _buildFinder, _breachBuildFinder, _digFinder, _digBuildFinder;
     private static GameMap _finderMap;
 
     private Xenops _xenops;
@@ -143,6 +143,7 @@ public partial class EnemyNavigator : MonoBehaviour
             _buildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BuildMode = true };
             _breachBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, BuildMode = true };
             _digFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, DigMode = true };
+            _digBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, DigMode = true, BuildMode = true };
         }
         return true;
     }
