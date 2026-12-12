@@ -374,9 +374,8 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             AddErosion(rawAmount, sourceKey, displayName);
             return;
         }
-        // 공격 침식도 같은 문턱 — 지금 덮고 있는 오라 합 + 이번 공격이 침식 무시 이하면 막는다
-        // (방어구가 받쳐 주면 사수 탄 몇 발은 물리 피해만, 무리에 둘러싸여 문턱을 넘으면 공격 침식도 받는다)
-        if (CoveringAuraTotal + rawAmount <= ErosionTolerance) return;
+        // 공격 침식도 오라와 같은 문턱 — 이 공격 하나의 침식이 견딜 수 있는 침식 이하면 막는다 (주변 적 수와 무관)
+        if (rawAmount <= ErosionTolerance) return;
         float room = EnemyErosionRoom(enemy);
         if (room <= 0f) return;
         float applied = AddErosionClamped(rawAmount, sourceKey, displayName, room);
@@ -524,7 +523,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
 
     /// <summary>
     /// 이 직원이 견딜 수 있는 침식 — 착용 장비 합 + 특성·스킬 보너스.
-    /// 방·환경 침식은 이 값을 넘은 만큼만 받고, 적 오라는 범위 안 오라의 합이 이 값을 넘으면 전부 받습니다.
+    /// 방·환경 침식은 이 값을 넘은 만큼만 받고, 적 오라·공격은 하나하나 비교해 이 값 이하인 것을 막습니다.
     /// 침식 필터의 안전/위험 표시도 이 값을 씁니다.
     /// </summary>
     public float ErosionTolerance =>
@@ -562,9 +561,6 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
     /// </summary>
     private readonly List<IEntityErosionSource> coveringSources = new List<IEntityErosionSource>();
 
-    /// <summary>지금 이 직원을 덮고 있는 개체 오라의 합 (침식 무시와 비교하는 값 — 공격 침식 판정·UI용)</summary>
-    public float CoveringAuraTotal { get; private set; }
-
     private void UpdateEntitySourceErosion()
     {
         var field = EntityErosionField.instance;
@@ -576,36 +572,31 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
         // 이번 판정에서 마주친 발원지 키를 모아, 예전에 걸려 있었지만 이제 벗어난 것을 걷어낸다
         activeEntitySourceKeys.Clear();
 
-        // 겹친 오라는 전부 받는다. 막을지는 '범위 안 오라의 합'과 침식 무시로 정한다 (방 침식과 같은 문턱):
-        // 합이 침식 무시 이하면 전부 막고, 넘으면 전부 받는다 — 방어구가 받쳐 주는 한 물량 습격은 물리적 대비만 하면 되고,
-        // 방어구가 모자란 직원은 적 무리 속에서 침식이 한꺼번에 붙는다.
+        // 오라는 하나하나 견딜 수 있는 침식과 비교한다 (사용자 결정 — 합과 비교하지 않는다):
+        // 이하인 오라는 몇 개가 겹쳐도 막고, 넘는 오라는 겹친 만큼 전부 받는다.
+        float tolerance = ErosionTolerance;
         coveringSources.Clear();
-        float total = 0f;
         foreach (var source in field.Sources)
         {
             if (source == null || !source.IsEmitting) continue;
             if (ReferenceEquals(source, this)) continue; // 4단계 직원의 오라는 동료에게만 (자기 자신에겐 붙지 않는다)
             if (!source.Covers(myPos)) continue;
+            if (source.FixedErosionAmount <= tolerance) continue;
             coveringSources.Add(source);
-            total += source.FixedErosionAmount;
         }
-        CoveringAuraTotal = total;
 
-        if (total > ErosionTolerance)
+        foreach (var source in coveringSources)
         {
-            foreach (var source in coveringSources)
-            {
-                coveredByAny = true;
-                activeEntitySourceKeys.Add(source.ErosionSourceKey);
+            coveredByAny = true;
+            activeEntitySourceKeys.Add(source.ErosionSourceKey);
 
-                // 적 개체의 오라는 그 개체의 남은 상한까지만 (공격으로 이미 준 만큼 빠진다)
-                float maxApplied = float.MaxValue;
-                var owner = (source as HostileErosionAura)?.Owner;
-                if (owner != null && owner.Data != null && owner.Data.hostileStats != null)
-                    maxApplied = EnemyErosionRoom(owner, includeAura: false);
+            // 적 개체의 오라는 그 개체의 남은 상한까지만 (공격으로 이미 준 만큼 빠진다)
+            float maxApplied = float.MaxValue;
+            var owner = (source as HostileErosionAura)?.Owner;
+            if (owner != null && owner.Data != null && owner.Data.hostileStats != null)
+                maxApplied = EnemyErosionRoom(owner, includeAura: false);
 
-                SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount, maxApplied);
-            }
+            SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount, maxApplied);
         }
 
         // 범위를 벗어난 개체 발원지의 침식을 돌려준다
@@ -667,7 +658,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             ? TerrainErosionManager.instance.GetRoomErosionAt(cell)
             : 0f;
 
-        // 방·환경 침식은 견딜 수 있는 침식을 넘은 만큼만 받는다 (사용자 결정 — 적 오라의 '넘으면 전부'와 다르다)
+        // 방·환경 침식은 견딜 수 있는 침식을 넘은 만큼만 받는다 (사용자 결정 — 적 오라의 '하나라도 넘으면 그 오라 전부'와 다르다)
         // 예: 견딜 수 있는 침식 85, 칸 침식 100 → 이 직원에게는 15짜리 칸이다
         float effective = EffectiveAmbient(ambient);
         if (effective <= 0f) return;
