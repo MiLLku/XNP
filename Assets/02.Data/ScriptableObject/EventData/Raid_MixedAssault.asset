@@ -26,12 +26,8 @@ MonoBehaviour:
       spawnRadius: 2
   - delayBeforeWave: 6
     entries:
-    - xenopsDataId: 6102
-      count: 2
-      spawnInterval: 0.5
-      spawnRadius: 2
     - xenopsDataId: 6100
-      count: 1
+      count: 2
       spawnInterval: 0.5
       spawnRadius: 2
   minDayNumber: 0

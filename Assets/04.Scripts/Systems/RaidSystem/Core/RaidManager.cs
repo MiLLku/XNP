@@ -189,6 +189,14 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [SerializeField] private int deepXenopsId = 6104;
     [Min(0)] [SerializeField] private int deepEnemyMinStage = 1;
 
+    [Tooltip("한 습격의 심층 전용 적 최대 수 — 하나하나가 강한 특수 개체라 적게 온다 (처음 나오는 단계에 1마리, 단계마다 +1, 최대 이 값)")]
+    [Min(0)] [SerializeField] private int deepMaxCount = 2;
+
+    [Header("단계가 오르면 고급 적으로 — 침식 수치는 적마다 고정이고, 단계는 구성만 바꾼다 (임시 수치)")]
+    [Tooltip("단계마다 일반 적 자리의 이 비율을 고급 침식형 적(스피터)으로 바꾼다")]
+    [Range(0f, 1f)] [SerializeField] private float advancedSharePerStage = 0.25f;
+    [SerializeField] private int advancedXenopsId = 6102;
+
     [Header("디버그")]
     [SerializeField] private bool showDebugLogs = false;
 
@@ -1445,10 +1453,12 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         if (activePlan.Count == 0) return;
 
         int deep = activeThreatStage >= deepEnemyMinStage
-            ? Mathf.Max(1, Mathf.RoundToInt(total * Mathf.Min(deepShareMax, deepSharePerStage * activeThreatStage))) : 0;
+            ? Mathf.Min(Mathf.Min(deepMaxCount, activeThreatStage - deepEnemyMinStage + 1),
+                Mathf.Max(1, Mathf.RoundToInt(total * Mathf.Min(deepShareMax, deepSharePerStage * activeThreatStage)))) : 0;
         int bombers = type == RaidType.Breach ? Mathf.Max(1, Mathf.RoundToInt(total * bomberShare)) : 0;
         if (deep + bombers > total) deep = Mathf.Max(0, total - bombers);
-        int regular = total - deep - bombers;
+        int advanced = Mathf.RoundToInt((total - deep - bombers) * Mathf.Min(0.6f, advancedSharePerStage * activeThreatStage));
+        int regular = total - deep - bombers - advanced;
 
         // 일반 적 — 항목 count 비율대로 (큰 나머지 순)
         var slots = new List<(int wave, RaidSpawnEntry entry)>();
@@ -1488,6 +1498,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         float radius = slots.Count > 0 ? slots[0].entry.spawnRadius : 2f;
         for (int i = 0; i < deep; i++)
             activePlan[0].Add(new RaidSpawnEntry { xenopsDataId = deepXenopsId, count = 1, spawnInterval = 0.5f, spawnRadius = radius });
+        for (int i = 0; i < advanced; i++)
+            activePlan[i % activePlan.Count].Add(new RaidSpawnEntry { xenopsDataId = advancedXenopsId, count = 1, spawnInterval = 0.5f, spawnRadius = radius });
         for (int i = 0; i < bombers; i++)
             activePlan[0].Add(new RaidSpawnEntry { xenopsDataId = bomberXenopsId, count = 1, spawnInterval = 0.5f, spawnRadius = 2f });
     }
