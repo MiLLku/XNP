@@ -799,8 +799,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                 : $"침공 발생 — {TypeLabel(activeRaidType)}{OutpostSuffix}{(activeRaidType == RaidType.Split ? $" · {splitPoints.Count}곳" : "")} · {StageLabel(activeThreatStage)}",
             onClick = raidLocations.Count > 0 ? FocusRaidLocation(raidLocations[0]) : null,
             body = activeDisruption
-                ? $"{raid.raidName} — 정화를 막으려는 적이 {disruptionLayer}에 나타났습니다. 시설을 먼저 부수려 합니다. 직원을 보내 막으세요.\n(위협 점수 {LastThreat.total:F0})"
-                : $"{raid.raidName} — {TypeDescription(activeRaidType)} 직원을 소집해 방어하세요.\n(위협 점수 {LastThreat.total:F0}{(activeRaidType == RaidType.Spawner ? $" · 스포너 {spawnerPoints:F0}점" : "")})",
+                ? $"{raid.raidName} — 정화를 막으려는 적이 {disruptionLayer}에 나타났습니다. 시설을 먼저 부수려 합니다. 직원을 보내 막으세요.\n(위협 점수 {LastThreat.total:F0}){ErosionWarning()}"
+                : $"{raid.raidName} — {TypeDescription(activeRaidType)} 직원을 소집해 방어하세요.\n(위협 점수 {LastThreat.total:F0}{(activeRaidType == RaidType.Spawner ? $" · 스포너 {spawnerPoints:F0}점" : "")}){ErosionWarning()}",
             type = LetterType.Threat,
             pauseUntilRead = true
         });
@@ -846,6 +846,28 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
         // 모든 웨이브 소진 후 전멸 대기 모니터링
         await MonitorRaidCompletionAsync(ct);
+    }
+
+    /// <summary>침공 알림에 붙는 이번 습격의 가장 큰 오라·공격 침식 — 어떤 방어구가 필요한지 싸우기 전에 알 수 있게</summary>
+    private string ErosionWarning()
+    {
+        var ids = new HashSet<int>();
+        if (activeRaidType == RaidType.ErodedHumans) ids.Add(ErodedHuman.RANGED_ID);
+        else foreach (var wave in activePlan) foreach (var e in wave) ids.Add(e.xenopsDataId);
+        if (activeRaidType == RaidType.Outpost) ids.Add(activeOutpostId);
+        if (activeRaidType == RaidType.Spawner)
+        {
+            ids.Add(spawnerXenopsId);
+            ids.UnionWith(spawnerPatternIds);
+            if (activeThreatStage >= deepEnemyMinStage) ids.Add(deepXenopsId);
+        }
+        float max = 0f;
+        foreach (var id in ids)
+        {
+            var d = GameDatabase.Instance != null ? GameDatabase.Instance.GetXenopsData(id) : null;
+            if (d != null && d.hostileStats != null) max = Mathf.Max(max, d.hostileStats.aoeErosionPerSecond, d.HitErosion);
+        }
+        return max > 0f ? $"\n오라·공격 침식 최대 {max:F0} — 견딜 수 있는 침식이 이보다 커야 전부 막습니다." : "";
     }
 
     private static string TypeDescription(RaidType t)
