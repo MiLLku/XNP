@@ -32,6 +32,7 @@ public partial class EnemyNavigator : MonoBehaviour
     private Xenops _xenops;
     private Rigidbody2D _rb;
     private float _repathTimer;
+    private const float BODY_RADIUS = 0.26f; // 적 프리팹 공통 충돌 반지름 (크기 1 기준)
     private Vector2 _stillFrom;
     private float _stillTimer;
     private const float STILL_REPATH_SECONDS = 2f;
@@ -645,6 +646,8 @@ public partial class EnemyNavigator : MonoBehaviour
         if (wp.x == foot.x && wp.y > foot.y)
         {
             float away = dx > 0f ? -1f : 1f;
+            // 물러날 쪽이 벽이면 반대쪽으로 — 벽만 밀며 서 있게 된다
+            if (EnsureFinders() && !_walkFinder.IsSpaceClear(foot.x + (int)away, foot.y, allowDestruction: false)) away = -away;
             _rb.linearVelocity = new Vector2(away * moveSpeed, _rb.linearVelocity.y);
             return true;
         }
@@ -658,14 +661,16 @@ public partial class EnemyNavigator : MonoBehaviour
             float g = Mathf.Abs(Physics2D.gravity.y * _rb.gravityScale);
             vy = Mathf.Sqrt(2f * g * h);
         }
-        // 오를 턱 옆면·밑면에 몸을 밀어붙이면 마찰로 붙어 못 올라간다 — 턱 높이를 넘을 때까지는 제 칸 가운데서 수직으로만
+        // 옆면에 몸을 밀어붙이면 마찰로 붙어 오르지도 떨어지지도 못한다 — 몸 높이의 옆 칸이 막혀 있으면 제 칸 가운데서 수직으로만
+        // 몸 중심이 턱 높이를 넘었어도 발끝이 걸리면 마찬가지라 발끝부터 본다
         float vx = dir * moveSpeed;
-        if (wp.y > foot.y && dir != 0f && transform.position.y < wp.y && _finderMap != null)
+        if (dir != 0f && EnsureFinders())
         {
             int sideX = foot.x + (int)dir;
-            for (int y = Mathf.FloorToInt(transform.position.y); y < wp.y; y++)
-                if (sideX >= 0 && sideX < GameMap.MAP_WIDTH && y >= 0 && y < GameMap.MAP_HEIGHT
-                    && (_finderMap.TileGrid[sideX, y] != 0 || _finderMap.DoesTileBlockMovement(sideX, y)))
+            float reach = BODY_RADIUS * Mathf.Abs(transform.lossyScale.x) - 0.06f;
+            int top = Mathf.Max(wp.y - 1, Mathf.FloorToInt(transform.position.y + reach));
+            for (int y = Mathf.FloorToInt(transform.position.y - reach); y <= top; y++)
+                if (!_walkFinder.IsSpaceClear(sideX, y, allowDestruction: false))
                 {
                     vx = (foot.x + 0.5f - transform.position.x) * 4f;
                     break;

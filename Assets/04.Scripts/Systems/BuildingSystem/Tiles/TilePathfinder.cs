@@ -519,7 +519,7 @@ public class TilePathfinder
         return false;
     }
 
-    private bool IsSpaceClear(int x, int y, bool allowDestruction = true)
+    internal bool IsSpaceClear(int x, int y, bool allowDestruction = true)
     {
         var tile = new Vector2Int(x, y);
         if (!IsInBounds(tile)) return false;
