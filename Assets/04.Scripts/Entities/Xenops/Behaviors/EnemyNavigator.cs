@@ -290,10 +290,27 @@ public partial class EnemyNavigator : MonoBehaviour
         var foot = Foot;
         if (_walkFinder.IsValidPosition(foot)) return foot;
         for (int dy = 1; dy <= 4; dy++)
-            if (_walkFinder.IsValidPosition(foot + Vector2Int.down * dy)) return foot + Vector2Int.down * dy;
+        {
+            var below = foot + Vector2Int.down * dy;
+            if (_walkFinder.IsValidPosition(below)) return below;
+            if (!_walkFinder.IsSpaceClear(below.x, below.y, allowDestruction: false)) break; // 바닥 너머 아래 굴은 떨어질 곳이 아니다
+        }
         foreach (var d in new[] { Vector2Int.up, Vector2Int.left, Vector2Int.right, new Vector2Int(-1, -1), new Vector2Int(1, -1) })
             if (_walkFinder.IsValidPosition(foot + d)) return foot + d;
         return null;
+    }
+
+    /// <summary>
+    /// 높이 1칸 틈에 낀 적이 머리 위 지형을 판다. 다른 적이 머리 위 칸에 발판을 깔면 몸은 들어가도
+    /// 길찾기로는 설 수 없는 칸이 되어, 습격이 끝날 때까지 그 자리에 서 있었다.
+    /// </summary>
+    private void TryClearHeadroom()
+    {
+        if (_rb == null || Mathf.Abs(_rb.linearVelocity.y) > 0.05f ||
+            _xenops == null || _xenops.Data == null || !_xenops.Data.canDigTerrain) return;
+        var foot = Foot;
+        var head = foot + Vector2Int.up;
+        if (_walkFinder.HasFooting(foot) && _digFinder.IsDiggable(head)) DigOut(head);
     }
 
     private bool _searchedFar;
@@ -333,7 +350,12 @@ public partial class EnemyNavigator : MonoBehaviour
 
         // 공중이라 설 칸을 못 찾으면 지금 길을 유지하고 곧 다시
         var stand = StandCell();
-        if (!stand.HasValue) { _repathTimer = REPATH_RETRY; return; }
+        if (!stand.HasValue)
+        {
+            _repathTimer = REPATH_RETRY;
+            TryClearHeadroom();
+            return;
+        }
         var foot = stand.Value;
 
         _path.Clear();
