@@ -25,12 +25,8 @@ public partial class EnemyNavigator
         int radius = Mathf.Max(1, Mathf.CeilToInt(EngageRadius));
         var staff = new List<Employee>();
         var buildings = new List<Building>();
-        var downedTiles = new HashSet<Vector2Int>();
         foreach (var employee in EmployeeManager.instance.AllEmployees)
-        {
             if (CombatTargeting.IsTargetable(employee)) staff.Add(employee);
-            else if (employee != null && employee.IsDowned) downedTiles.Add(FootOf(employee.transform.position));
-        }
         staff.Sort((a, b) => CombatTargeting.EffectiveDistance(here, a)
             .CompareTo(CombatTargeting.EffectiveDistance(here, b)));
 
@@ -50,9 +46,9 @@ public partial class EnemyNavigator
         var immediate = FindRaidAttack(here, staff, buildings, includeWalls: true);
         if (immediate != null) { SelectRaidAttack(immediate); return; }
 
-        var walk = SearchRaidArea(_walkFinder, foot, radius, approach, staff, buildings, downedTiles);
+        var walk = SearchRaidArea(_walkFinder, foot, radius, approach, staff, buildings);
         if (walk.target != null) { SelectRaidAttack(walk.target, walk.attackPath); return; }
-        var build = canBuild ? SearchRaidArea(_buildFinder, foot, radius, approach, staff, buildings, downedTiles) : null;
+        var build = canBuild ? SearchRaidArea(_buildFinder, foot, radius, approach, staff, buildings) : null;
         if (build?.target != null)
         {
             _routeFinder = _buildFinder;
@@ -81,12 +77,12 @@ public partial class EnemyNavigator
         if (_xenops != null && _xenops.Data != null && _xenops.Data.canDigTerrain)
         {
             var finder = _digFinder;
-            var dig = SearchRaidArea(finder, foot, radius, approach, null, null, downedTiles);
+            var dig = SearchRaidArea(finder, foot, radius, approach, null, null);
             // 빈 굴 한가운데 발판 위라면 파기만으로도, 발판만으로도 다가갈 수 없다 — 둘을 함께 쓴다.
             if (dig.approachPath == null && canBuild)
             {
                 finder = _digBuildFinder;
-                dig = SearchRaidArea(finder, foot, radius, approach, null, null, downedTiles);
+                dig = SearchRaidArea(finder, foot, radius, approach, null, null);
             }
             var digPath = dig.approachPath;
             // 부술 수 없는 바닥 바로 밑이면 어느 쪽으로 파도 건설물에서 멀어져 그 자리에 멈췄다 — 멀리 돌아가는 굴이라도 낸다.
@@ -110,7 +106,7 @@ public partial class EnemyNavigator
     }
 
     private RaidSearch SearchRaidArea(TilePathfinder finder, Vector2Int foot, int radius, Vector2 approach,
-        List<Employee> staff, List<Building> buildings, HashSet<Vector2Int> downedTiles)
+        List<Employee> staff, List<Building> buildings)
     {
         Vector2 here = RaidStandingPosition(foot);
         var search = new RaidSearch { approachDistance = (here - approach).sqrMagnitude };
@@ -153,7 +149,7 @@ public partial class EnemyNavigator
             if (steps >= radius * 2) continue;
             foreach (var next in finder.GetMovementNeighbors(cell))
             {
-                if (!InRaidArea(foot, next, radius) || parents.ContainsKey(next) || downedTiles?.Contains(next) == true ||
+                if (!InRaidArea(foot, next, radius) || parents.ContainsKey(next) ||
                     !CanUseFloorStep(finder, next) ||
                     (!finder.DigMode && (IsClosedDoor(next) || IsClosedDoor(next + Vector2Int.up))))
                     continue;
@@ -226,7 +222,7 @@ public partial class EnemyNavigator
         if (!stand.HasValue) return;
         var start = stand.Value;
         var pursuit = SearchRaidArea(_walkFinder, start, Mathf.Max(1, Mathf.CeilToInt(radius)),
-            next.transform.position, new List<Employee> { next }, null, null);
+            next.transform.position, new List<Employee> { next }, null);
         if (pursuit.target == null) return;
         _path.Clear();
         _routeFinder = _walkFinder;

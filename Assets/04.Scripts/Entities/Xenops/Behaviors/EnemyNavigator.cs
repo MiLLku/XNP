@@ -740,6 +740,11 @@ public partial class EnemyNavigator : MonoBehaviour
     /// </summary>
     private void OnCollisionStay2D(Collision2D c)
     {
+        // 쓰러진 직원의 몸은 통로를 막지 않는다
+        // shortcut: 일어난 뒤에도 이 적과는 서로 지나친다 — 문제가 되면 회복할 때 충돌을 되돌린다
+        var employee = c.collider.GetComponentInParent<Employee>();
+        if (employee != null && employee.IsDowned) { Physics2D.IgnoreCollision(c.otherCollider, c.collider); return; }
+
         if (_path.Count == 0) return;
         var other = c.collider.GetComponentInParent<EnemyNavigator>();
         if (other == null || other == this || other._path.Count == 0) return;
