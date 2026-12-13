@@ -466,7 +466,7 @@ public partial class EnemyNavigator : MonoBehaviour
     {
         var mr = MapGenerator.instance != null ? MapGenerator.instance.MapRendererInstance : null;
         if (_finderMap == null || mr == null) return;
-        if (WorkSystemManager.instance != null && WorkSystemManager.instance.IsTileUnderWork(new Vector3Int(c.x, c.y, 0))) return;
+        // 채굴 주문이 걸린 칸도 판다 — 건너뛰면 그 앞에서 끝없이 파는 시늉만 한다 (없어진 칸의 주문은 자원 없이 끝난다)
         _finderMap.SetTile(c.x, c.y, 0);
         _finderMap.UnmarkTileOccupied(c.x, c.y);
         mr.UpdateTileVisual(c.x, c.y);
