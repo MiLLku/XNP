@@ -32,6 +32,9 @@ public partial class EnemyNavigator : MonoBehaviour
     private Xenops _xenops;
     private Rigidbody2D _rb;
     private float _repathTimer;
+    private Vector2 _stillFrom;
+    private float _stillTimer;
+    private const float STILL_REPATH_SECONDS = 2f;
     private float _baseGravity = 1f;
     private bool _climbing;
     private float _buildTimer;
@@ -171,8 +174,9 @@ public partial class EnemyNavigator : MonoBehaviour
             _path.RemoveAt(0);
         }
 
-        if (_path.Count > 0 && (HasInvalidRoute() || OffPath()))
+        if (_path.Count > 0 && (HasInvalidRoute() || OffPath() || StoodStill(dt)))
         {
+            _chaseCandidates.Clear();
             _path.Clear();
             _repathTimer = 0f;
         }
@@ -236,6 +240,27 @@ public partial class EnemyNavigator : MonoBehaviour
             }
         }
         else _buildTimer = 0f;
+    }
+
+    /// <summary>
+    /// 길이 남았는데 한참 제자리인지 — 쓰러진 직원·다른 몸에 막히거나 턱 위로 밀려나면 남은 길로는 못 간다.
+    /// 길이 남아 있는 동안은 다시 찾지 않아서, 이것이 없으면 습격이 끝날 때까지 서 있었다.
+    /// </summary>
+    private bool StoodStill(float dt)
+    {
+        Vector2 here = transform.position;
+        // 제자리 도약(한 칸 이내)은 움직인 것으로 치지 않는다. 파기·발판 깔기·사격은 원래 서서 한다
+        bool moved = Mathf.Abs(here.x - _stillFrom.x) > 0.5f || Mathf.Abs(here.y - _stillFrom.y) > 1f;
+        if (moved || _digTimer > 0f || _buildTimer > 0f || _rangedEngagement != null)
+        {
+            _stillFrom = here;
+            _stillTimer = 0f;
+            return false;
+        }
+        _stillTimer += dt;
+        if (_stillTimer < STILL_REPATH_SECONDS) return false;
+        _stillTimer = 0f;
+        return true;
     }
 
     private bool HasInvalidRoute()
