@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81b1092194e3d004da8e7e4473dea7f9, type: 3}
+  m_Name: ErosionSwarmlingData
+  m_EditorClassIdentifier: Assembly-CSharp::XenopsData
+  xenopsID: 6110
+  xenopsName: "\uCE68\uC2DD \uC720\uCDA9\uB5BC"
+  description: "\uC57D\uD558\uC9C0\uB9CC \uB5BC\uB85C \uBAB0\uB824\uC640 \uBAB8\uC5D0 \uB450\uB978 \uCE68\uC2DD\uC73C\uB85C \uB36E\uCE58\uB294 \uC791\uC740 \uCE68\uC2DD\uCCB4. \uCD5C\uC18C\uD55C\uC758 \uCE68\uC2DD \uBC29\uD638\uB9CC \uAC16\uCD94\uBA74 \uC704\uD611\uC774 \uB418\uC9C0 \uC54A\uB294\uB2E4."
+  icon: {fileID: 21300000, guid: b3bc772600a552c45abe9686e0b9231e, type: 3}
+  xenopsType: 1
+  grade: 2
+  prefab: {fileID: 4465952956501963786, guid: 3141b33ff1b94583b6bc4217b78c074c, type: 3}
+  benefits: []
+  drawbacks: []
+  canBreachBuildings: 1
+  canBuildFloor: 1
+  canDigTerrain: 1
+  prefersBreaching: 0
+  rangedAimTime: 0.6
+  rangedAccuracy: 0.8
+  codexObservePercent: 1
+  codexKillPercent: 2
+  maxInterpretationLevel: 10
+  baseExpRequired: 50
+  expPerInteraction: 10
+  equipmentSlot: 0
+  effectRadius: 3
+  infiltrateInterval: 30
+  hostileStats:
+    moveSpeed: 4
+    maxHealth: 50
+    defense: 0
+    attackSpeed: 0.8
+    attackDamage: 0.2
+    attackRange: 1.5
+    structureDamage: 8
+    size: 1
+    aoeErosionPerSecond: 5
+    aoeErosionRange: 3
+    erosionCapPerEmployee: -1
+    subdueDropItemId: 0
+    subdueDropAmount: 1
+    erosionCrystalDropChance: 0.03

@@ -34,6 +34,16 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
 
     /// <summary>위협 단계 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
     private float Damage => _attackDamage * (_xenops != null ? _xenops.StatMultiplier : 1f);
+
+    /// <summary>벽·건물에 주는 피해 — 따로 정하지 않았으면 공격 피해와 같다</summary>
+    private float StructureDamage
+    {
+        get
+        {
+            float s = _xenops != null && _xenops.Data != null ? _xenops.Data.hostileStats.structureDamage : 0f;
+            return s > 0f ? s * _xenops.StatMultiplier : Damage;
+        }
+    }
     private float _attackRange;
     private float _attackInterval; // 1 / attackSpeed
 
@@ -185,7 +195,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
         var wall = _nav.TargetBuilding;
         if (wall != null && CanHitBuilding(transform.position, wall))
         {
-            wall.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(Damage)));
+            wall.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(StructureDamage)));
             _cooldownTimer = _attackInterval;
             _state         = State.Cooldown;
             return;

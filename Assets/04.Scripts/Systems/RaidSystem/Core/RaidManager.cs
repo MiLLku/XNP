@@ -197,6 +197,15 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Range(0f, 1f)] [SerializeField] private float advancedSharePerStage = 0.25f;
     [SerializeField] private int advancedXenopsId = 6102;
 
+    [Header("침식 무리 습격 — 물리 공격은 약하지만 오라를 두른 많은 적. 최소한의 침식 내성을 요구한다 (임시 수치)")]
+    [Min(0f)] [SerializeField] private float swarmWeight = 20f;
+    [Min(0f)] [SerializeField] private float swarmMinThreat = 45f;
+    [Min(0f)] [SerializeField] private float swarmMinDay = 12f;
+    [Min(0.1f)] [SerializeField] private float swarmPointsPerEnemy = 3f;
+    [Tooltip("최소~최대 마리 수")]
+    [SerializeField] private Vector2Int swarmCount = new Vector2Int(12, 24);
+    [SerializeField] private int swarmXenopsId = 6110;
+
     [Header("디버그")]
     [SerializeField] private bool showDebugLogs = false;
 
@@ -290,7 +299,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     }
 
     /// <summary>알림·UI용 습격 종류 이름</summary>
-    public static string TypeLabel(RaidType t) => t == RaidType.Tunnel ? "땅굴 습격" : t == RaidType.Breach ? "브리칭 습격" : t == RaidType.Outpost ? "거점 습격" : t == RaidType.Spawner ? "스포너 습격" : t == RaidType.Split ? "분산 습격" : t == RaidType.Disguise ? "위장체 습격" : t == RaidType.ErodedHumans ? "침식된 인간 습격" : "일반 습격";
+    public static string TypeLabel(RaidType t) => t == RaidType.Tunnel ? "땅굴 습격" : t == RaidType.Breach ? "브리칭 습격" : t == RaidType.Outpost ? "거점 습격" : t == RaidType.Spawner ? "스포너 습격" : t == RaidType.Split ? "분산 습격" : t == RaidType.Disguise ? "위장체 습격" : t == RaidType.ErodedHumans ? "침식된 인간 습격" : t == RaidType.Swarm ? "침식 무리 습격" : "일반 습격";
     public bool IsRaidActive => currentState == RaidState.InProgress || currentState == RaidState.Approaching;
 
     #endregion
@@ -522,6 +531,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             ? Mathf.Clamp(Mathf.RoundToInt((LastThreat.total - outpostStructurePoints) / PointsPerEnemy(type)), 1, maxEnemiesTechnical)
             : type == RaidType.Spawner || type == RaidType.Disguise ? 0
             : type == RaidType.Split ? EnemyCountFor(LastThreat.total * splitThreatFactor, type)
+            : type == RaidType.Swarm ? Mathf.Clamp(EnemyCountFor(LastThreat.total, type), swarmCount.x, swarmCount.y)
             : EnemyCountFor(LastThreat.total, type);
         activeOutpost = null;
         outpostGuardReleased = false;
@@ -692,7 +702,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     /// </summary>
     public RaidType RollRaidType(float threat)
     {
-        var types = new[] { RaidType.Normal, RaidType.Tunnel, RaidType.Breach, RaidType.Outpost, RaidType.Spawner, RaidType.Split, RaidType.Disguise, RaidType.ErodedHumans };
+        var types = new[] { RaidType.Normal, RaidType.Tunnel, RaidType.Breach, RaidType.Outpost, RaidType.Spawner, RaidType.Split, RaidType.Disguise, RaidType.ErodedHumans, RaidType.Swarm };
         var weights = new float[types.Length];
         float total = 0f;
         float day = DayCycle.instance != null ? DayCycle.instance.Day : float.MaxValue;
@@ -719,17 +729,17 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         => t == RaidType.Tunnel ? tunnelWeight + tunnelWeightPerStage * CurrentThreatStage
          : t == RaidType.Breach ? breachWeight : t == RaidType.Outpost ? outpostWeight
          : t == RaidType.Spawner ? spawnerWeight : t == RaidType.Split ? splitWeight
-         : t == RaidType.Disguise ? disguiseWeight : t == RaidType.ErodedHumans ? erodedHumansWeight : normalWeight;
+         : t == RaidType.Disguise ? disguiseWeight : t == RaidType.ErodedHumans ? erodedHumansWeight : t == RaidType.Swarm ? swarmWeight : normalWeight;
 
     private float MinThreat(RaidType t)
         => t == RaidType.Tunnel ? tunnelMinThreat : t == RaidType.Breach ? breachMinThreat
          : t == RaidType.Outpost ? outpostMinThreat : t == RaidType.Spawner ? spawnerMinThreat
-         : t == RaidType.Split ? splitMinThreat : t == RaidType.Disguise ? disguiseMinThreat : t == RaidType.ErodedHumans ? erodedHumansMinThreat : normalMinThreat;
+         : t == RaidType.Split ? splitMinThreat : t == RaidType.Disguise ? disguiseMinThreat : t == RaidType.ErodedHumans ? erodedHumansMinThreat : t == RaidType.Swarm ? swarmMinThreat : normalMinThreat;
 
     private float MinDay(RaidType t)
         => t == RaidType.Tunnel ? tunnelMinDay : t == RaidType.Breach ? breachMinDay
          : t == RaidType.Outpost ? outpostMinDay : t == RaidType.Spawner ? spawnerMinDay
-         : t == RaidType.Split ? splitMinDay : t == RaidType.Disguise ? disguiseMinDay : t == RaidType.ErodedHumans ? erodedHumansMinDay : 0f;
+         : t == RaidType.Split ? splitMinDay : t == RaidType.Disguise ? disguiseMinDay : t == RaidType.ErodedHumans ? erodedHumansMinDay : t == RaidType.Swarm ? swarmMinDay : 0f;
 
     #endregion
 
@@ -877,6 +887,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
          : t == RaidType.Spawner ? "기지 바깥에 스포너가 생겼습니다. 부수기 전까지 적을 계속 내보냅니다."
          : t == RaidType.Split ? "적이 여러 방향에서 나눠 접근합니다. 수는 적지만 방어를 나눠야 합니다."
          : t == RaidType.ErodedHumans ? "완전히 침식된 사람들이 무기와 방어구를 갖추고 접근합니다. 쓰러뜨린 뒤 정화 혈청을 쓰면 되돌릴 수 있습니다."
+         : t == RaidType.Swarm ? "공격은 약하지만 침식을 두른 무리가 몰려옵니다. 침식을 견딜 장비를 갖춘 직원만 맞서게 하세요."
          : "적대 개체가 접근했습니다.";
 
     /// <summary>알림 제목에 붙는 구조물 종류 (' · 침식 송신탑')</summary>
@@ -916,6 +927,9 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                 await UniTask.Delay(TimeSpan.FromSeconds(tunnelWarningSeconds), cancellationToken: ct);
             }
         }
+
+        // 침식 무리: 흩어지면 오라가 겹치지 않는다 — 모두 알림에 표시한 한 자리에서 나온다
+        if (activeRaidType == RaidType.Swarm && firstSpawnPosition.HasValue) tunnelPos = firstSpawnPosition;
 
         // 거점: 모두 그 자리에 — 첫 경비가 건설자, 구조물은 그 곁에 짓기 시작
         if (activeRaidType == RaidType.Outpost && activeOutpostSite.HasValue) tunnelPos = activeOutpostSite;
@@ -1450,7 +1464,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     /// <summary>습격 종류의 한 마리당 점수</summary>
     private float PointsPerEnemy(RaidType type)
         => type == RaidType.Tunnel ? tunnelPointsPerEnemy : type == RaidType.Breach ? breachPointsPerEnemy
-         : type == RaidType.ErodedHumans ? erodedHumanPointsPerEnemy : normalPointsPerEnemy;
+         : type == RaidType.ErodedHumans ? erodedHumanPointsPerEnemy : type == RaidType.Swarm ? swarmPointsPerEnemy : normalPointsPerEnemy;
 
     /// <summary>오늘의 초반 마리 수 상한 (상한 구간이 지났으면 int.MaxValue)</summary>
     public int EarlyEnemyCap()
@@ -1473,6 +1487,14 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         activePlan.Clear();
         foreach (var _ in raid.waves) activePlan.Add(new List<RaidSpawnEntry>());
         if (activePlan.Count == 0) return;
+
+        // 침식 무리 — 다른 적을 섞지 않고 약한 무리만 한꺼번에
+        if (type == RaidType.Swarm)
+        {
+            for (int i = 0; i < total; i++)
+                activePlan[0].Add(new RaidSpawnEntry { xenopsDataId = swarmXenopsId, count = 1, spawnInterval = 0.2f, spawnRadius = 3f });
+            return;
+        }
 
         int deep = activeThreatStage >= deepEnemyMinStage
             ? Mathf.Min(Mathf.Min(deepMaxCount, activeThreatStage - deepEnemyMinStage + 1),

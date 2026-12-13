@@ -197,6 +197,9 @@ public class HostileCombatStats
     [Tooltip("크기 (블럭 수)")]
     [Min(1)] public int size = 1;
 
+    [Tooltip("근접 적이 벽·건물에 주는 피해 (0 = 공격력과 같음). 사람에게는 약해도 벽은 뚫어야 하는 적에 쓴다")]
+    [Min(0)] public float structureDamage = 0f;
+
     [Tooltip("근접 공격 한 번이 직원에게 주는 침식량 (0 = 없음, 원거리 적은 각자 데이터를 쓴다)")]
     [Min(0)] public float meleeErosionOnHit = 0f;
 

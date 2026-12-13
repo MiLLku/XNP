@@ -190,6 +190,7 @@ public class DebugPanelUI : BasePanel
         AddAction("돌파 습격 시작",       "종류를 돌파(자폭체)로 정해 바로 시작합니다.", () => manager.StartRaidOfType(RaidType.Breach));
         AddAction("거점 습격 시작",       "종류를 거점(송신탑·토템)으로 정해 바로 시작합니다.", () => manager.StartRaidOfType(RaidType.Outpost));
         AddAction("스포너 습격 시작",     "종류를 스포너로 정해 바로 시작합니다.",     () => manager.StartRaidOfType(RaidType.Spawner));
+        AddAction("침식 무리 습격 시작",   "종류를 침식 무리(약한 물리·오라 다수)로 정해 바로 시작합니다.", () => manager.StartRaidOfType(RaidType.Swarm));
         AddAction("사수 호위대 습격",     "조합 습격(사수+호위병, 습격 3)을 일반 종류로 바로 시작합니다.", () => manager.StartRaidById(3));
         AddAction("침식 포대 습격",       "조합 습격(사수+호위병 3웨이브, 습격 4)을 일반 종류로 바로 시작합니다.", () => manager.StartRaidById(4));
         AddAction("정화 가동",           "지어 둔 완전 정화 장치를 바로 가동합니다.",  manager.StartPurification);
