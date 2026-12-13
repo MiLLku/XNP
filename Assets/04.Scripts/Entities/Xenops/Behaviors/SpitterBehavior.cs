@@ -33,7 +33,7 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
     private float _moveSpeed;
     private float _attackDamage;
 
-    /// <summary>위협 단계 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
+    /// <summary>초반 약화 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
     private float Damage => _attackDamage * (_xenops != null ? _xenops.StatMultiplier : 1f);
     private float _attackRange;
     private float _attackInterval;
@@ -256,7 +256,7 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
 
         // 2. 지속 피해 (DoT)
         if (_dotDps > 0f && _dotDuration > 0f)
-            DotEffect.Apply(_target, _dotDps * (_xenops != null ? _xenops.StatMultiplier : 1f), _dotDuration); // 직격 피해와 같은 위협 단계 배율
+            DotEffect.Apply(_target, _dotDps * (_xenops != null ? _xenops.StatMultiplier : 1f), _dotDuration); // 직격 피해와 같은 배율
 
         // 3. 피격 침식 누적
         if (_hitErosionAmount > 0f)

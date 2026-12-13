@@ -43632,7 +43632,6 @@ MonoBehaviour:
   - 8000
   deepSharePerStage: 0.15
   deepShareMax: 0.5
-  statBonusPerStage: 0.2
   tunnelWeightPerStage: 10
   deepXenopsId: 6104
   deepEnemyMinStage: 1

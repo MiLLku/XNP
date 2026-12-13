@@ -32,7 +32,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
     private float _moveSpeed;
     private float _attackDamage;
 
-    /// <summary>위협 단계 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
+    /// <summary>초반 약화 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
     private float Damage => _attackDamage * (_xenops != null ? _xenops.StatMultiplier : 1f);
 
     /// <summary>벽·건물에 주는 피해 — 따로 정하지 않았으면 공격 피해와 같다</summary>

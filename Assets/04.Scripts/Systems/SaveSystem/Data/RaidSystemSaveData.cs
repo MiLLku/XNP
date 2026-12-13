@@ -50,7 +50,6 @@ public class RaidSystemSaveData
 
     /// <summary>닫힌 거점·스포너 습격이 남긴 구조물·호위·스포너 적 (구 세이브에는 없음 — 비어 있음)</summary>
     public List<int> lingeringIds = new List<int>();
-    public int lingeringStage;
 
     /// <summary>남은 거점이 서 있는 동안 다음 습격을 미루는 기한 (게임일, -1 = 없음 — 구 세이브도 -1)</summary>
     public float outpostHoldUntilDay = -1f;

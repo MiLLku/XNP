@@ -69,13 +69,13 @@ public class Xenops : MonoBehaviour
     /// <summary>기절 중 여부 (장비 능력 Stun — 행동 정지)</summary>
     public bool IsStunned => stunTimer > 0f;
 
-    /// <summary>위협 단계 배율 — 행동들이 피해에 곱한다 (습격이 스폰 직후 정함, 1 = 기본)</summary>
+    /// <summary>체력·피해 배율 — 행동들이 피해에 곱한다. 초반 약화에만 쓴다 (1 = 기본). 위협 단계는 능력치를 바꾸지 않는다</summary>
     public float StatMultiplier { get; private set; } = 1f;
 
     /// <summary>
-    /// 위협 단계 배율을 건다. rescaleHealth면 현재 체력 비율을 유지하며 최대 체력도 조정한다.
+    /// 체력·피해 배율을 건다. rescaleHealth면 현재 체력 비율을 유지하며 최대 체력도 조정한다.
     /// </summary>
-    public void ApplyThreatScaling(float multiplier, bool rescaleHealth)
+    public void ApplyStatScaling(float multiplier, bool rescaleHealth)
     {
         StatMultiplier = Mathf.Max(0.1f, multiplier);
         if (!rescaleHealth || xenopsData == null || xenopsData.xenopsType != XenopsType.Hostile) return;
@@ -465,11 +465,11 @@ public class Xenops : MonoBehaviour
     /// <summary>
     /// 저장된 데이터에서 복원합니다.
     /// </summary>
-    public void RestoreFromSaveData(XenopsSaveData data, XenopsData template = null, float? legacyRaidMultiplier = null)
+    public void RestoreFromSaveData(XenopsSaveData data, XenopsData template = null)
     {
         // 프리팹에 데이터가 비어 있는 개체(침식 사수 등)는 템플릿으로 채운다 — 없으면 이름 Unknown·체력 0으로 복원됐다
         if (template != null) xenopsData = template;
-        StatMultiplier = Mathf.Max(0.1f, data.statMultiplier > 0f ? data.statMultiplier : (legacyRaidMultiplier ?? 1f));
+        StatMultiplier = Mathf.Max(0.1f, data.statMultiplier > 0f ? data.statMultiplier : 1f);
         var health = GetComponent<XenopsHealth>();
         bool hostile = xenopsData != null && xenopsData.xenopsType == XenopsType.Hostile;
         if (health != null && hostile)
@@ -483,9 +483,6 @@ public class Xenops : MonoBehaviour
         {
             if (data.maxHealth > 0f)
                 health.Initialize(data.maxHealth, data.defense);
-            else if (hostile && legacyRaidMultiplier.HasValue)
-                health.Initialize(Mathf.Max(data.health, xenopsData.hostileStats.maxHealth * StatMultiplier),
-                    xenopsData.hostileStats.defense);
 
             if (data.health > 0f) health.SetCurrentHealth(data.health);
         }

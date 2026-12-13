@@ -179,9 +179,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Tooltip("기지를 부수러 온 습격의 적이 상대하는 직원까지의 거리(칸) — 걸어갈 길이 있어야 한다 (방해 습격은 별도 3칸)")]
     [Min(0f)] [SerializeField] private float staffEngageRadius = 6f;
 
-    [Tooltip("단계마다 적 체력·피해 +이 비율")]
-    [Min(0f)] [SerializeField] private float statBonusPerStage = 0.2f;
-
     [Tooltip("단계마다 땅굴 습격 가중치 +이만큼")]
     [Min(0f)] [SerializeField] private float tunnelWeightPerStage = 10f;
 
@@ -263,7 +260,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     /// 습격 자체는 닫혀 다음 습격 일정이 막히지 않는다 (사용자 결정: 외부 활동을 강요하는 습격은 물러나지 않음).
     /// </summary>
     private readonly List<Xenops> lingering = new List<Xenops>();
-    private int lingeringStage;
     private bool lingeringGuardsHeld;
 
     /// <summary>남은 거점이 서 있는 동안 이 게임일까지 다음 습격을 미룬다 (-1 = 없음, 세이브됨)</summary>
@@ -347,7 +343,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
                 save.spawnedEntityIds.Add(xenops.InstanceId);
         }
         foreach (var xenops in lingering) if (xenops != null) save.lingeringIds.Add(xenops.InstanceId);
-        save.lingeringStage = lingeringStage;
         save.outpostHoldUntilDay = outpostHoldUntil;
 
         // 아직 나오지 않은 웨이브의 스폰 계획 (진행 중 웨이브는 이미 나온 마리까지 포함 — 불러올 때 건너뛴다)
@@ -424,7 +419,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
         // 종료된 습격의 잔류 개체 — 경비는 가장 가까운 남은 구조물을 다시 지킨다
         lingering.Clear();
-        lingeringStage = data.raidSystem.lingeringStage;
         outpostHoldUntil = data.raidSystem.outpostHoldUntilDay;
         if (data.raidSystem.lingeringIds != null && RuntimeIDRegistry.instance != null)
             foreach (var id in data.raidSystem.lingeringIds)
@@ -1034,7 +1028,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         var structure = XenopsManager.instance != null ? XenopsManager.instance.SpawnXenops(activeOutpostId, new Vector3(Mathf.Floor(site.x), Mathf.Floor(site.y), 0f)) : null;
         if (structure == null) { outpostGuardReleased = true; return; }
         spawnedEntities.Add(structure);
-        structure.ApplyThreatScaling(StageMultiplier, true);
+        structure.ApplyStatScaling(EarlyDayStatFactor, true);
         var s = structure.GetComponent<OutpostStructure>();
         if (s != null) s.Builder = builder;
         activeOutpost = structure;
@@ -1114,9 +1108,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         return list;
     }
 
-    /// <summary>위협 단계의 체력·피해 배율 (정체를 드러낸 위장체용)</summary>
-    public float StageMultiplierFor(int stage) => (1f + statBonusPerStage * stage) * EarlyDayStatFactor;
-
     // shortcut: 임시 수치 — 초반 적 약화(체력·피해 배율): 3일차 0.5 → 12일차 1.0 선형. 위협 점수(마리 수)는 그대로
     private const float EARLY_FACTOR_MIN = 0.5f;
     private const float EARLY_FACTOR_START_DAY = 3f, EARLY_FACTOR_FULL_DAY = 12f;
@@ -1140,7 +1131,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         var spawner = XenopsManager.instance.SpawnXenops(spawnerXenopsId, new Vector3(Mathf.Floor(site.x), Mathf.Floor(site.y), 0f));
         if (spawner == null) return;
         spawnedEntities.Add(spawner);
-        spawner.ApplyThreatScaling(StageMultiplier, true);
+        spawner.ApplyStatScaling(EarlyDayStatFactor, true);
         var ids = new List<int>(spawnerPatternIds);
         if (activeThreatStage >= deepEnemyMinStage) ids.Add(deepXenopsId);
         spawner.GetComponent<SpawnerStructure>()?.RollPattern(ids);
@@ -1157,7 +1148,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         return n;
     }
 
-    /// <summary>스포너가 적 하나를 내보낸다 — 습격 적으로 등록(단계 배율·전리품·완료 판정). 남은 스포너의 적은 남은 목록으로</summary>
+    /// <summary>스포너가 적 하나를 내보낸다 — 습격 적으로 등록(초반 약화·전리품·완료 판정). 남은 스포너의 적은 남은 목록으로</summary>
     public Xenops SpawnFromSpawner(int xenopsId, Vector3 at, Xenops spawner)
     {
         var x = SpawnRaidXenops(new RaidSpawnEntry { xenopsDataId = xenopsId, count = 1 }, at);
@@ -1166,7 +1157,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             // shortcut: 지금 진행 중인 다른 습격의 종류 설정(땅굴=직원만 노림 등)이 이 적에게도 붙을 수 있다 — 문제가 되면 종류 적용을 분리할 것
             spawnedEntities.Remove(x);
             lingering.Add(x);
-            x.ApplyThreatScaling(StageMultiplierFor(lingeringStage), true);
         }
         return x;
     }
@@ -1179,7 +1169,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     private void Linger()
     {
         foreach (var x in spawnedEntities) if (x != null && !lingering.Contains(x)) lingering.Add(x);
-        lingeringStage = activeThreatStage;
         bool outpost = activeRaidType == RaidType.Outpost;
         bool hold = outpost && outpostRaidHoldDays > 0f && LingeringOutpostStands();
         if (hold) outpostHoldUntil = GameDayNow + outpostRaidHoldDays;
@@ -1311,7 +1300,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         {
             spawnedEntities.Add(xenops);
             ApplyRaidTypeTo(xenops);
-            xenops.ApplyThreatScaling(StageMultiplier, true);
+            xenops.ApplyStatScaling(EarlyDayStatFactor, true);
 
             if (showDebugLogs)
                 Debug.Log($"[RaidManager] 제놉스 스폰: ID {id} at {spawnPos}");
@@ -1547,9 +1536,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         for (int i = 0; i < bombers; i++)
             activePlan[0].Add(new RaidSpawnEntry { xenopsDataId = bomberXenopsId, count = 1, spawnInterval = 0.5f, spawnRadius = 2f });
     }
-
-    /// <summary>위협 단계의 체력·피해 배율</summary>
-    private float StageMultiplier => StageMultiplierFor(activeThreatStage);
 
     private bool ShouldRetreat()
         => raidRetreatAfterDays > 0f && lastRaidGameDay >= 0f && GameDayNow - lastRaidGameDay > raidRetreatAfterDays
