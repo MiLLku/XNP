@@ -1695,7 +1695,13 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
             // 시각적 진행도 (무한 반복 사이클)
             visualTimer += Time.deltaTime;
-            workProgress = (visualTimer % VISUAL_CYCLE) / VISUAL_CYCLE;
+            if (visualTimer >= VISUAL_CYCLE)
+            {
+                // 작업 적성 경험치 — 연구는 '완료'가 없어 한 사이클마다, 다른 작업과 같이 1초당 1
+                visualTimer -= VISUAL_CYCLE;
+                growth?.GainWorkExperience(WorkType.Research, Mathf.RoundToInt(VISUAL_CYCLE));
+            }
+            workProgress = visualTimer / VISUAL_CYCLE;
 
             await UniTask.Yield(GameLoop.Frame, ct);
         }
