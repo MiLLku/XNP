@@ -43635,6 +43635,7 @@ MonoBehaviour:
   tunnelWeightPerStage: 10
   deepXenopsId: 6104
   deepEnemyMinStage: 2
+  deepMaxCount: 3
   showDebugLogs: 1
 --- !u!1 &1624414287
 GameObject:

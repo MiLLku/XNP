@@ -187,7 +187,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Min(0)] [SerializeField] private int deepEnemyMinStage = 2;
 
     [Tooltip("한 습격의 심층 전용 적 최대 수 — 하나하나가 강한 특수 개체라 적게 온다 (처음 나오는 단계에 1마리, 단계마다 +1, 최대 이 값)")]
-    [Min(0)] [SerializeField] private int deepMaxCount = 2;
+    [Min(0)] [SerializeField] private int deepMaxCount = 3;
 
     [Header("단계가 오르면 고급 적으로 — 침식 수치는 적마다 고정이고, 단계는 구성만 바꾼다 (임시 수치)")]
     [Tooltip("단계마다 일반 적 자리의 이 비율을 고급 침식형 적(스피터)으로 바꾼다")]
