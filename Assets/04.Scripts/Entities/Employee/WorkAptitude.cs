@@ -9,13 +9,17 @@ using UnityEngine;
 /// 채광을 해야 채광 적성이 오르고, 그 적성이 채광 스킬의 해금 조건이 된다.
 ///   채광 경험 → 채광 적성 레벨 → (스킬 포인트 소모) 스킬 해금 → 해당 광물 채광 가능
 ///
-/// 레벨업 필요 경험치: EXP_BASE × 레벨 (Lv1→2: 60, 2→3: 120 …)
+/// 레벨업 필요 경험치: EXP_BASE × EXP_GROWTH^(레벨-1) — 높은 레벨일수록 천천히 오른다
+///   (Lv1→2: 60, 2→3: 105, 3→4: 184, 4→5: 322, 5→6: 563, 6→7: 985, 7→8: 1723, 8→9: 3016, 9→10: 5278)
 /// </summary>
 [Serializable]
 public class WorkAptitude
 {
-    /// <summary>레벨당 필요 경험치 계수</summary>
+    /// <summary>Lv1→2에 필요한 경험치</summary>
     private const int EXP_BASE = 60;
+
+    /// <summary>레벨이 1 오를 때마다 필요 경험치에 곱하는 배율</summary>
+    private const float EXP_GROWTH = 1.75f;
 
     /// <summary>적성 레벨 상한</summary>
     public const int MAX_LEVEL = 10;
@@ -48,7 +52,7 @@ public class WorkAptitude
     }
 
     /// <summary>다음 레벨까지 필요한 경험치.</summary>
-    public static int ExpToNext(int level) => EXP_BASE * Mathf.Max(1, level);
+    public static int ExpToNext(int level) => Mathf.RoundToInt(EXP_BASE * Mathf.Pow(EXP_GROWTH, Mathf.Max(0, level - 1)));
 
     /// <summary>
     /// 작업 경험치를 더하고, 필요치를 넘으면 레벨업합니다.
