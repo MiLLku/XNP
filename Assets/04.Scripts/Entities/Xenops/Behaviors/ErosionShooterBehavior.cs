@@ -686,6 +686,8 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
             if (hit.collider.gameObject == gameObject) continue;         // 자신
             if (hit.collider.isTrigger) continue;                        // 트리거 무시
             if (IsColliderOf(hit.collider, target)) return true;         // 타겟 도달 = LOS OK
+            // 나무·풀숲은 탄(RangedShot)이 지나가므로 시야도 막지 않는다 — 풀숲 안에서 마주 선 채 서로 멈춰 있었다
+            if (hit.collider.GetComponentInParent<PlantBase>() != null) continue;
             return false; // 다른 물체 먼저 감지 = 시야 차단
         }
 
