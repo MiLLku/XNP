@@ -88,7 +88,8 @@ public class EmployeeWork : MonoBehaviour
     private EmployeeStatsController statsController;
     private EmployeeMovement movement;
     private EmployeeMental mental;
-    private EmployeeGrowth growth;
+    // Employee.Awake가 뒤늦게 붙이는 컴포넌트 — 이 Awake에서 찾으면 null이라 Employee에서 그때그때 읽는다
+    private EmployeeGrowth growth => employee != null ? employee.Growth : null;
     private EmployeeErosionController erosionController;
 
     #endregion
@@ -143,7 +144,6 @@ public class EmployeeWork : MonoBehaviour
         statsController = GetComponent<EmployeeStatsController>();
         movement = GetComponent<EmployeeMovement>();
         mental = GetComponent<EmployeeMental>();
-        growth = GetComponent<EmployeeGrowth>();
         erosionController = GetComponent<EmployeeErosionController>();
     }
 
