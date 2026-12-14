@@ -66,7 +66,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [SerializeField] private Vector2 deviceSpawnDistance = new Vector2(8f, 18f);
 
     [Header("습격 규모 — 마리 수 = 위협 점수 ÷ 습격 종류의 한 마리당 점수 (ThreatScore, 임시 수치)")]
-    [Min(1f)] [SerializeField] private float normalPointsPerEnemy = 10f;
+    [Min(1f)] [SerializeField] private float normalPointsPerEnemy = 16f;
 
     [Tooltip("일반·땅굴·브리칭·분산·침식된 인간 습격이 이 게임일 넘게 끝나지 않으면 남은 적이 물러난다 (0이면 끔).\n" +
              "땅굴로 기지 바닥 밑에 들어간 적처럼 서로 닿지 못하는 적 때문에 습격이 영영 '진행 중'으로 남아 다음 습격이 오지 않던 문제를 막는다. 거점·스포너·위장체는 제외")]
@@ -77,11 +77,11 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
     [Tooltip("초반 습격 마리 수 상한 — x일차까지 최대 y마리 (일차 오름차순). 마지막 x 이후는 위협 계산 그대로. 위협 점수·스탯 배율은 그대로 (임시 수치)")]
     [SerializeField] private Vector2Int[] earlyEnemyCaps = { new Vector2Int(5, 2), new Vector2Int(8, 3), new Vector2Int(11, 4) };
-    [Min(1f)] [SerializeField] private float tunnelPointsPerEnemy = 12f;
-    [Min(1f)] [SerializeField] private float breachPointsPerEnemy = 12f;
+    [Min(1f)] [SerializeField] private float tunnelPointsPerEnemy = 16f;
+    [Min(1f)] [SerializeField] private float breachPointsPerEnemy = 16f;
 
-    [Tooltip("성능을 위한 기술적 최대 마리 수 (난이도 상한이 아님)")]
-    [Min(1)] [SerializeField] private int maxEnemiesTechnical = 30;
+    [Tooltip("한 습격의 최대 마리 수 — 최고 단계 장비와 함정으로 버틸 수 있는 물량")]
+    [Min(1)] [SerializeField] private int maxEnemiesTechnical = 20;
 
     [Header("습격 종류 — 습격마다 무작위 (임시 가중치)")]
     [Min(0f)] [SerializeField] private float normalWeight = 60f;
@@ -184,7 +184,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
     [Tooltip("심층 전용 적 ID — 이 단계부터 늘어난 적 자리를 채운다")]
     [SerializeField] private int deepXenopsId = 6104;
-    [Min(0)] [SerializeField] private int deepEnemyMinStage = 1;
+    [Min(0)] [SerializeField] private int deepEnemyMinStage = 2;
 
     [Tooltip("한 습격의 심층 전용 적 최대 수 — 하나하나가 강한 특수 개체라 적게 온다 (처음 나오는 단계에 1마리, 단계마다 +1, 최대 이 값)")]
     [Min(0)] [SerializeField] private int deepMaxCount = 2;
@@ -200,7 +200,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Min(0f)] [SerializeField] private float swarmMinDay = 12f;
     [Min(0.1f)] [SerializeField] private float swarmPointsPerEnemy = 3f;
     [Tooltip("최소~최대 마리 수")]
-    [SerializeField] private Vector2Int swarmCount = new Vector2Int(12, 24);
+    [SerializeField] private Vector2Int swarmCount = new Vector2Int(12, 20);
     [SerializeField] private int swarmXenopsId = 6110;
 
     [Header("디버그")]
@@ -1463,7 +1463,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         return int.MaxValue;
     }
 
-    /// <summary>마리 수 = 위협 점수 ÷ 한 마리당 점수 (반올림, 최소 1, 기술적 최대)</summary>
+    /// <summary>마리 수 = 위협 점수 ÷ 한 마리당 점수 (반올림, 최소 1, 최대 maxEnemiesTechnical)</summary>
     public int EnemyCountFor(float threat, RaidType type)
         => Mathf.Clamp(Mathf.RoundToInt(threat / PointsPerEnemy(type)), 1, maxEnemiesTechnical);
 

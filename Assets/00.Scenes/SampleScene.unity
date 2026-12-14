@@ -43574,15 +43574,15 @@ MonoBehaviour:
   firstRaidDay: 3
   raidIntervalDays: {x: 0.7, y: 1.5}
   strongRaidAfterDays: 1.5
-  normalPointsPerEnemy: 10
+  normalPointsPerEnemy: 16
   raidRetreatAfterDays: 1
   earlyEnemyCaps:
   - {x: 5, y: 2}
   - {x: 8, y: 3}
   - {x: 11, y: 4}
-  tunnelPointsPerEnemy: 12
-  breachPointsPerEnemy: 12
-  maxEnemiesTechnical: 30
+  tunnelPointsPerEnemy: 16
+  breachPointsPerEnemy: 16
+  maxEnemiesTechnical: 20
   normalWeight: 60
   tunnelWeight: 20
   breachWeight: 20
@@ -43634,7 +43634,7 @@ MonoBehaviour:
   deepShareMax: 0.5
   tunnelWeightPerStage: 10
   deepXenopsId: 6104
-  deepEnemyMinStage: 1
+  deepEnemyMinStage: 2
   showDebugLogs: 1
 --- !u!1 &1624414287
 GameObject:
