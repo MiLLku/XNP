@@ -335,7 +335,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         // 반복 작업으로 오른 그 작업의 레벨 — 오래 캔 직원이 더 빨리 캔다
         var levelCfg = EmployeeManager.instance != null ? EmployeeManager.instance.LevelUpConfig : null;
         int aptitude = employee != null && employee.Growth != null ? employee.Growth.GetAptitudeLevel(type) : 1;
-        float aptitudeModifier = levelCfg != null ? 1f + levelCfg.workSpeedPerAptitudeLevel * Mathf.Max(0, aptitude - 1) : 1f;
+        float aptitudeModifier = levelCfg != null ? 1f + levelCfg.WorkSpeedPerLevel(type) * Mathf.Max(0, aptitude - 1) : 1f;
 
         return baseSpeed * traitModifier * fatigueModifier * globalModifier * mentalModifier * erosionModifier * researchModifier * equipmentModifier * aptitudeModifier * SpeedScale;
     }

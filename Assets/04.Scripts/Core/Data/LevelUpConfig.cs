@@ -42,6 +42,12 @@ public class LevelUpConfig : ScriptableObject
     [Tooltip("작업 레벨 1당 그 작업 속도 증가 (0.03 = +3%). Lv1은 보너스 없음, Lv10이면 +27%.")]
     [Min(0f)] public float workSpeedPerAptitudeLevel = 0.03f;
 
+    [Tooltip("제작 레벨 1당 제작 속도 증가 — 장비 제작이 오래 걸려 숙련의 값어치를 더 크게 둔다 (0.1 = +10%, Lv10이면 +90%)")]
+    [Min(0f)] public float craftingSpeedPerAptitudeLevel = 0.1f;
+
+    /// <summary>그 작업의 레벨 1당 속도 증가</summary>
+    public float WorkSpeedPerLevel(WorkType type) => type == WorkType.Crafting ? craftingSpeedPerAptitudeLevel : workSpeedPerAptitudeLevel;
+
     /// <summary>현재 레벨에서 다음 레벨로 가는 단련 시간(초)</summary>
     public float TrainingSecondsFor(int currentLevel) => trainingSecondsBase + trainingSecondsPerLevel * Mathf.Max(0, currentLevel - 1);
 
