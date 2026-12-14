@@ -18,5 +18,5 @@ MonoBehaviour:
   requiredMaterials:
   - item: {fileID: 11400000, guid: aa398f89418046e0acdb4045cf75c3d8, type: 2}
     amount: 5
-  craftingTime: 2000
+  craftingTime: 800
   requiresResearch: 1

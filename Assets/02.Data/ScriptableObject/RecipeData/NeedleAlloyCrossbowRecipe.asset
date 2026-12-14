@@ -20,5 +20,5 @@ MonoBehaviour:
     amount: 4
   - item: {fileID: 11400000, guid: 47c3584393bc4ec3b6292c55074b762b, type: 2}
     amount: 2
-  craftingTime: 1000
+  craftingTime: 400
   requiresResearch: 1

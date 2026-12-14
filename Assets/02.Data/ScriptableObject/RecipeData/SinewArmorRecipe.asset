@@ -22,6 +22,6 @@ MonoBehaviour:
     amount: 5
   - item: {fileID: 11400000, guid: 018346c855b34ed5b035b4102f1e7131, type: 2}
     amount: 3
-  craftingTime: 1500
+  craftingTime: 600
   requiresResearch: 1
   requiredCodexXenopsId: 6101

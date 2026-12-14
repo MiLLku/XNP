@@ -18,6 +18,6 @@ MonoBehaviour:
   requiredMaterials:
   - item: {fileID: 11400000, guid: a4e86eeb43ed45ba903087769457e0c9, type: 2}
     amount: 5
-  craftingTime: 300
+  craftingTime: 120
   requiresResearch: 0
   requiredCodexXenopsId: 0
