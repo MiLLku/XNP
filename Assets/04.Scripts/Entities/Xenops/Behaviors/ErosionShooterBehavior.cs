@@ -400,7 +400,10 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         var target = (Component)_nav.TargetEmployee ?? _nav.TargetBuilding;
         if (_lockedTarget != target) _aimTimer = 0f;
         _lockedTarget = target;
-        if (!IsTargetAlive(target) || !CanRaidAttackFrom(transform.position, target))
+        // 턱을 뛰어오르는 중에는 쏘지 않고 길을 마저 간다 — 공중에서만 보이는 대상을 조준하려고 멈추면
+        // 조준이 끝나기 전에 떨어져, 습격이 끝나지 않고 제자리 도약만 되풀이했다
+        bool jumping = _nav.HasPath && _rb.gravityScale > 0f && Mathf.Abs(_rb.linearVelocity.y) > 0.05f;
+        if (jumping || !IsTargetAlive(target) || !CanRaidAttackFrom(transform.position, target))
         {
             _aimTimer = 0f;
             if (!_nav.Steer(_moveSpeed)) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
