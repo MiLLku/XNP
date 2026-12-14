@@ -1897,6 +1897,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
 
             if (craftingOrder.CraftingProgress >= 1f)
             {
+                // 작업 적성 경험치 — 다른 작업과 같이 소요 시간에 비례
+                growth?.GainWorkExperience(WorkType.Crafting, Mathf.Max(1, Mathf.RoundToInt(craftingOrder.GetWorkTime())));
+
                 currentWorkTarget = null;
                 currentWorkOrder = null;
                 currentWork = WorkType.None;
