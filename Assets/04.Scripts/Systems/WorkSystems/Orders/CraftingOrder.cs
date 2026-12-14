@@ -292,7 +292,7 @@ public class CraftingOrder : WorkOrder, IWorkTarget
             return;
         }
 
-        _craftingProgress += deltaTime / _totalTime;
+        _craftingProgress += deltaTime / GetWorkTime();
 
         if (_craftingProgress >= 1f)
         {
