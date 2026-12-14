@@ -500,6 +500,9 @@ public class Employee : MonoBehaviour
     /// <summary>침식 컨트롤러 참조</summary>
     public EmployeeErosionController ErosionController => erosionController;
 
+    /// <summary>정신력 컴포넌트</summary>
+    public EmployeeMental Mental => mental;
+
     /// <summary>온도 컨디션 판정 컴포넌트</summary>
     public EmployeeTemperature Temperature => temperature;
 
