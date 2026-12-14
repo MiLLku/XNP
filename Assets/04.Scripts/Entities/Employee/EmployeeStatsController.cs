@@ -174,8 +174,8 @@ public class EmployeeStatsController : MonoBehaviour
     /// <summary>코디네이터 참조</summary>
     private Employee employee;
 
-    /// <summary>스킬 상태 참조 (스킬 부여 특성 효과 읽기)</summary>
-    private EmployeeSkillState skillState;
+    /// <summary>스킬 상태 참조 (스킬 부여 특성 효과 읽기) — Employee.Awake가 뒤늦게 붙이므로 그때그때 읽는다</summary>
+    private EmployeeSkillState skillState => employee != null ? employee.Skills : null;
 
     #endregion
 
@@ -300,7 +300,6 @@ public class EmployeeStatsController : MonoBehaviour
     void Awake()
     {
         employee = GetComponent<Employee>();
-        skillState = GetComponent<EmployeeSkillState>();
     }
 
     /// <summary>
