@@ -21,6 +21,9 @@ public class WorkAptitude
     /// <summary>레벨이 1 오를 때마다 필요 경험치에 곱하는 배율</summary>
     private const float EXP_GROWTH = 1.75f;
 
+    /// <summary>채광·건설·제초 경험치 배율 — 이동이 길어 하루 작업 시간이 제작·연구보다 훨씬 짧다</summary>
+    private const int FIELD_WORK_EXP_MULTIPLIER = 5;
+
     /// <summary>적성 레벨 상한</summary>
     public const int MAX_LEVEL = 10;
 
@@ -61,6 +64,8 @@ public class WorkAptitude
     public int GainExperience(WorkType type, int amount)
     {
         if (amount <= 0) return 0;
+        if (type == WorkType.Mining || type == WorkType.Building || type == WorkType.Weeding)
+            amount *= FIELD_WORK_EXP_MULTIPLIER;
 
         var e = Find(type);
         if (e == null)
