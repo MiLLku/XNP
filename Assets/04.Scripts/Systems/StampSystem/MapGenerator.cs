@@ -601,6 +601,16 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
             id       = (int)EntityType.BasicBed
         });
 
+        // ── 5-d. 간이 세척대 (상층 왼쪽, 4×3) ──────────────────────────────────
+        //    배치: lx=1~4 / ly=5~7. 돌이 땅속에만 있는 지도에서도 침식을 씻을 수 있게 처음부터 둔다 (사용자 결정).
+        //    상층 진입 사다리(lx=9)와 채용 사무소(lx=6~8)를 막지 않는다.
+        _gameMap.AddEntity(new MapEntity
+        {
+            position = new Vector2Int(roomLeft + 1, groundY + dividerY + 1),
+            type     = TypeObjectTile.Building,
+            id       = (int)EntityType.WashStationSmall
+        });
+
         // ── 6. 직원 스폰 포인트 (하층 안쪽 오른편 빈 칸 lx=11) ────────────────────
         //    방 바깥에 두면 지형에 따라 문 위 막힌 칸에 갇히는 맵이 생긴다 — 방 안은 항상 이어져 있다.
         SetupEmployeeSpawn(roomLeft + 11, groundY + 1);

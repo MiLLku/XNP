@@ -79,4 +79,7 @@ public enum EntityType
 
     /// <summary>침식 열매 덤불</summary>
     ErosionFruitBush = 7003,
+
+    /// <summary>간이 세척대</summary>
+    WashStationSmall = 7004,
 }
