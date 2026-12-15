@@ -88,10 +88,20 @@ public class WithdrawOrder : IWorkTarget
         return movement != null && site.HasReachableMaterials(request.itemData, request.amount, GetStockCount(), movement);
     }
 
-    private int GetStockCount() =>
-        StockpileManager.instance != null && InventoryManager.instance != null &&
-        StockpileManager.instance.HasItemAnywhere(request.itemData, 1)
-            ? InventoryManager.instance.GetItemCount(request.itemData) : 0;
+    /// <summary>
+    /// 이 운반이 창고에서 가져갈 수 있는 수량.
+    /// 예약 없이 놓인 사용처(예약 실패한 건설 현장 등)는 다른 곳이 예약한 몫을 빼고 센다 —
+    /// 안 그러면 예약해 둔 자재를 먼저 가져가 버려, 예약한 쪽은 영영 자재를 못 받는다.
+    /// </summary>
+    private int GetStockCount()
+    {
+        var inv = InventoryManager.instance;
+        if (StockpileManager.instance == null || inv == null ||
+            !StockpileManager.instance.HasItemAnywhere(request.itemData, 1)) return 0;
+        return request.reservationId < 0
+            ? Mathf.Max(0, inv.GetAvailableAmount(request.itemData))
+            : inv.GetItemCount(request.itemData);
+    }
 
     /// <summary>
     /// EmployeeWork의 WithdrawWorkAsync가 인계 완료 후 직접 호출합니다.
