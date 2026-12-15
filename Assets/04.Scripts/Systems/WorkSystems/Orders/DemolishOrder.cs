@@ -109,14 +109,14 @@ public class DemolishOrder : IWorkTarget, IProgressiveWork
     #region 내부 헬퍼
 
     /// <summary>
-    /// 건설 비용의 절반을 인벤토리에 반환합니다.
+    /// 건설 비용을 전부 돌려줍니다 — 부서질 때와 같이 손해는 다시 짓는 시간뿐 (사용자 결정).
     /// </summary>
 private void ReturnResources()
     {
         // 인벤토리 직접 추가 대신 바닥 드롭으로 전환됨.
         // 직원이 운반(Hauling)해야 인벤토리에 들어옵니다.
         if (building == null) return;
-        BuildingDropHelper.SpawnDestructionDrops(building.buildingData, building.transform.position);
+        BuildingDropHelper.SpawnDestructionDrops(building.buildingData, building.transform.position, fullRefund: true);
     }
 
     /// <summary>
