@@ -529,13 +529,13 @@ public class Building : MonoBehaviour, IHeatSource
     }
 
     /// <summary>
-    /// 건설 비용의 일부를 반환합니다 (50%).
+    /// 부서진 건물의 건설 비용을 전부 돌려줍니다 — 손해는 다시 짓는 시간뿐 (사용자 결정).
     /// </summary>
 private void ReturnPartialResources()
     {
         // 인벤토리 직접 추가 대신 바닥 드롭으로 전환됨.
         // 직원이 운반(Hauling)해야 인벤토리에 들어옵니다.
-        BuildingDropHelper.SpawnDestructionDrops(buildingData, transform.position);
+        BuildingDropHelper.SpawnDestructionDrops(buildingData, transform.position, fullRefund: true);
     }
 
     #endregion

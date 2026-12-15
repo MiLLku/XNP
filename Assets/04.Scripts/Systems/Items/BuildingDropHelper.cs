@@ -19,7 +19,8 @@ public static class BuildingDropHelper
     /// </summary>
     /// <param name="data">건물 데이터 (destructionDrops·paybackRatio·size·requiredResources 사용)</param>
     /// <param name="buildingOrigin">건물의 좌측 하단 월드 좌표 (transform.position과 동일)</param>
-    public static void SpawnDestructionDrops(BuildingData data, Vector3 buildingOrigin)
+    /// <param name="fullRefund">true면 건설 비용 전부를 돌려준다 — 적에게 부서진 건물은 자원을 잃지 않고 다시 짓는 시간만 손해 (사용자 결정)</param>
+    public static void SpawnDestructionDrops(BuildingData data, Vector3 buildingOrigin, bool fullRefund = false)
     {
         if (data == null) return;
 
@@ -29,7 +30,7 @@ public static class BuildingDropHelper
             return;
         }
 
-        List<ResourceCost> drops = ResolveDrops(data);
+        List<ResourceCost> drops = fullRefund ? data.requiredResources : ResolveDrops(data);
         if (drops == null || drops.Count == 0) return;
 
         Vector2Int size = data.size;
