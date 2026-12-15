@@ -509,10 +509,9 @@ public class ErosionShooterBehavior : MonoBehaviour, IXenopsBehavior, IWeaponWie
         Vector2 origin = transform.position;
         Vector2 direction = (targetPos - origin).normalized;
         if (!hit) direction = RangedShot.MissDirection(direction);
-        float mult = _xenops != null ? _xenops.StatMultiplier : 1f; // 초반 약화 배율 — 체력 피해에만
         float reach = Mathf.Max(attackRangeX, _projectileSpeed * _projectileLifetime);
         Vector2 end = RangedShot.FireErosionShot(_xenops, origin, direction, reach,
-            _erosionOnHit, _healthDamageOnHit * mult, _erosionOnHit + _healthDamageOnHit * mult,
+            _erosionOnHit, _healthDamageOnHit, _erosionOnHit + _healthDamageOnHit,
             hit ? intendedBuilding : null);
         RangedShot.DrawTracer(origin, end, new Color(0.75f, 0.35f, 1f, 0.9f));
 

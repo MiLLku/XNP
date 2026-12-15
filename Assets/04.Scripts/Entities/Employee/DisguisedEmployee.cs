@@ -231,7 +231,6 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
         WorkSystemManager.instance?.UnregisterEmployee(_emp);
 
         var x = XenopsManager.instance != null ? XenopsManager.instance.SpawnXenops(XENOPS_ID, pos) : null;
-        if (x != null) x.ApplyStatScaling(RaidManager.EarlyDayStatFactor, true);
 
         // 드러난 위장체는 습격이다 (사용자 결정) — 침공 알림·전투 상태, 처치하면 격퇴.
         // 다른 습격이 진행 중이면 그 습격에 합쳐지므로 여기서 경고만 띄운다.

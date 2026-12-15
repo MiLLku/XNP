@@ -32,16 +32,13 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
     private float _moveSpeed;
     private float _attackDamage;
 
-    /// <summary>초반 약화 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
-    private float Damage => _attackDamage * (_xenops != null ? _xenops.StatMultiplier : 1f);
-
     /// <summary>벽·건물에 주는 피해 — 따로 정하지 않았으면 공격 피해와 같다</summary>
     private float StructureDamage
     {
         get
         {
             float s = _xenops != null && _xenops.Data != null ? _xenops.Data.hostileStats.structureDamage : 0f;
-            return s > 0f ? s * _xenops.StatMultiplier : Damage;
+            return s > 0f ? s : _attackDamage;
         }
     }
     private float _attackRange;
@@ -213,7 +210,7 @@ public class GrapplerBehavior : MonoBehaviour, IWeaponWielder, IXenopsBehavior
             return;
         }
 
-        _target.TakeDamage(Damage);
+        _target.TakeDamage(_attackDamage);
         float erosion = _xenops != null && _xenops.Data != null ? _xenops.Data.HitErosion : 0f;
         if (erosion > 0f && _target != null)
             _target.ErosionController?.AddErosionFrom(_xenops, erosion, ErosionSource.MELEE, "침식 근접 피격");

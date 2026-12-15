@@ -521,10 +521,7 @@ public static class EventEffectApplier
             spawnPos = new Vector3(camPos.x + offsetX, camPos.y + offsetY, 0f);
         }
 
-        var x = XenopsManager.instance.SpawnXenops(xenopsDataId, spawnPos);
-        // 적대 개체는 습격 적과 같은 배율 (초반 약화 포함)
-        if (x != null && x.Data != null && x.Data.xenopsType == XenopsType.Hostile)
-            x.ApplyStatScaling(RaidManager.EarlyDayStatFactor, true);
+        XenopsManager.instance.SpawnXenops(xenopsDataId, spawnPos);
         Debug.Log($"[EventEffectApplier] 제노프스 등장: ID {xenopsDataId} at {spawnPos}");
     }
 

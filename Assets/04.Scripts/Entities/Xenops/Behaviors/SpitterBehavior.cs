@@ -33,8 +33,6 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
     private float _moveSpeed;
     private float _attackDamage;
 
-    /// <summary>초반 약화 배율이 붙은 피해 (Xenops.StatMultiplier)</summary>
-    private float Damage => _attackDamage * (_xenops != null ? _xenops.StatMultiplier : 1f);
     private float _attackRange;
     private float _attackInterval;
     private float _minRange;          // 최소 유지 거리 = attackRange * 0.6
@@ -147,7 +145,7 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
                 }
                 else if (_cooldownTimer <= 0f)
                 {
-                    ((Building)target).TakeDamage(Mathf.Max(1, Mathf.RoundToInt(Damage)));
+                    ((Building)target).TakeDamage(Mathf.Max(1, Mathf.RoundToInt(_attackDamage)));
                     _cooldownTimer = _attackInterval;
                     _state = State.Cooldown;
                 }
@@ -170,7 +168,7 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
             _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             if (_cooldownTimer <= 0f)
             {
-                wall.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(Damage)));
+                wall.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(_attackDamage)));
                 _cooldownTimer = _attackInterval;
                 _state = State.Cooldown;
             }
@@ -252,11 +250,11 @@ public class SpitterBehavior : MonoBehaviour, IXenopsBehavior
 
         // ── 공격 적중 처리 ──
         // 1. 즉시 체력 피해
-        _target.TakeDamage(Damage);
+        _target.TakeDamage(_attackDamage);
 
         // 2. 지속 피해 (DoT)
         if (_dotDps > 0f && _dotDuration > 0f)
-            DotEffect.Apply(_target, _dotDps * (_xenops != null ? _xenops.StatMultiplier : 1f), _dotDuration); // 직격 피해와 같은 배율
+            DotEffect.Apply(_target, _dotDps, _dotDuration);
 
         // 3. 피격 침식 누적
         if (_hitErosionAmount > 0f)

@@ -75,8 +75,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
     [Tooltip("거점 습격이 닫힌 뒤(구조물이 남은 채) 이 게임일 동안은 다음 습격을 미룬다 — 거점이 부서지면 바로 재개 (0이면 끔)")]
     [Min(0f)] [SerializeField] private float outpostRaidHoldDays = 2f;
 
-    [Tooltip("초반 습격 마리 수 상한 — x일차까지 최대 y마리 (일차 오름차순). 마지막 x 이후는 위협 계산 그대로. 위협 점수·스탯 배율은 그대로 (임시 수치)")]
-    [SerializeField] private Vector2Int[] earlyEnemyCaps = { new Vector2Int(5, 2), new Vector2Int(8, 3), new Vector2Int(11, 4) };
+    [Tooltip("초반 습격 마리 수 상한 — x일차까지 최대 y마리 (일차 오름차순). 마지막 x 이후는 위협 계산 그대로. 적 능력치는 처음부터 그대로라 초반 난이도는 이 값으로만 정한다 (임시 수치)")]
+    [SerializeField] private Vector2Int[] earlyEnemyCaps = { new Vector2Int(5, 1), new Vector2Int(8, 2), new Vector2Int(12, 3) };
     [Min(1f)] [SerializeField] private float tunnelPointsPerEnemy = 16f;
     [Min(1f)] [SerializeField] private float breachPointsPerEnemy = 16f;
 
@@ -1028,7 +1028,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         var structure = XenopsManager.instance != null ? XenopsManager.instance.SpawnXenops(activeOutpostId, new Vector3(Mathf.Floor(site.x), Mathf.Floor(site.y), 0f)) : null;
         if (structure == null) { outpostGuardReleased = true; return; }
         spawnedEntities.Add(structure);
-        structure.ApplyStatScaling(EarlyDayStatFactor, true);
         var s = structure.GetComponent<OutpostStructure>();
         if (s != null) s.Builder = builder;
         activeOutpost = structure;
@@ -1108,20 +1107,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         return list;
     }
 
-    // shortcut: 임시 수치 — 초반 적 약화(체력·피해 배율): 3일차 0.5 → 12일차 1.0 선형. 위협 점수(마리 수)는 그대로
-    private const float EARLY_FACTOR_MIN = 0.5f;
-    private const float EARLY_FACTOR_START_DAY = 3f, EARLY_FACTOR_FULL_DAY = 12f;
-
-    /// <summary>초반 적 체력·피해 배율 — 습격 적과 이벤트로 나오는 적 공통</summary>
-    public static float EarlyDayStatFactor
-    {
-        get
-        {
-            float day = DayCycle.instance != null ? DayCycle.instance.Day + DayCycle.instance.TimeNormalized : EARLY_FACTOR_FULL_DAY;
-            return Mathf.Lerp(EARLY_FACTOR_MIN, 1f, Mathf.InverseLerp(EARLY_FACTOR_START_DAY, EARLY_FACTOR_FULL_DAY, day));
-        }
-    }
-
     /// <summary>스포너를 자리에 세우고 패턴을 정한다</summary>
     private void StartSpawner()
     {
@@ -1131,7 +1116,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         var spawner = XenopsManager.instance.SpawnXenops(spawnerXenopsId, new Vector3(Mathf.Floor(site.x), Mathf.Floor(site.y), 0f));
         if (spawner == null) return;
         spawnedEntities.Add(spawner);
-        spawner.ApplyStatScaling(EarlyDayStatFactor, true);
         var ids = new List<int>(spawnerPatternIds);
         if (activeThreatStage >= deepEnemyMinStage) ids.Add(deepXenopsId);
         spawner.GetComponent<SpawnerStructure>()?.RollPattern(ids);
@@ -1300,7 +1284,6 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         {
             spawnedEntities.Add(xenops);
             ApplyRaidTypeTo(xenops);
-            xenops.ApplyStatScaling(EarlyDayStatFactor, true);
 
             if (showDebugLogs)
                 Debug.Log($"[RaidManager] 제놉스 스폰: ID {id} at {spawnPos}");
