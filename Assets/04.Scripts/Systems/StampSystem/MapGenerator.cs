@@ -650,7 +650,8 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
             int target = i < flatCols ? groundY : Mathf.Clamp(surface, prev - 1, prev + 1);
             if (i >= flatCols && target == surface)
             {
-                if (++calm >= SETTLED) break;
+                // 바로 앞에 낭떠러지·협곡이 있으면 아직 끝이 아니다 — 계속 깎고 메워서 건넌다
+                if (++calm >= SETTLED && !CliffAhead(x, dir, target)) break;
             }
             else calm = 0;
 
@@ -662,6 +663,25 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
             groundHeightMap[x] = target;
             prev = target;
         }
+    }
+
+    /// <summary>
+    /// x 다음 칸부터 LOOKAHEAD칸 안에 한 칸 넘는 높이 차가 있는지.
+    /// 출입로가 평탄한 몇 칸에서 멈춘 바로 뒤에 협곡이 있어 시작 기지에 갇히던 판이 있었다 (시드 757319185).
+    /// </summary>
+    private bool CliffAhead(int x, int dir, int fromY)
+    {
+        const int LOOKAHEAD = 8;
+        int prev = fromY;
+        for (int k = 1; k <= LOOKAHEAD; k++)
+        {
+            int nx = x + dir * k;
+            if (nx < 0 || nx >= GameMap.MAP_WIDTH) break;
+            int s = SurfaceY(nx);
+            if (Mathf.Abs(s - prev) > 1) return true;
+            prev = s;
+        }
+        return false;
     }
 
     /// <summary>하늘에서 내려와 처음 만나는 지형 칸의 y (없으면 -1)</summary>
