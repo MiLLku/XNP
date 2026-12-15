@@ -586,6 +586,36 @@ public class InventoryManager : DestroySingleton<InventoryManager>, ISaveModule,
     }
 
     /// <summary>
+    /// 예약 일부를 해제합니다 — 예약한 자재 일부가 이미 창고에서 꺼내져 사용처에 도착했을 때.
+    /// 꺼낸 만큼 보유량이 줄었는데 예약은 그대로면 같은 자재가 두 번 빠진 것으로 계산되어,
+    /// 사용 가능 수량이 음수가 되고 다른 건설·제작의 예약이 막힌다.
+    /// </summary>
+    public void ReleasePartialReservation(int reservationId, ItemData item, int amount)
+    {
+        if (item == null || amount <= 0) return;
+        if (!reservations.TryGetValue(reservationId, out var costs)) return;
+
+        for (int i = 0; i < costs.Count; i++)
+        {
+            if (costs[i].item != item) continue;
+            int release = Mathf.Min(amount, costs[i].amount);
+            if (release <= 0) return;
+
+            var cost = costs[i];
+            cost.amount -= release;
+            costs[i] = cost;
+
+            if (reservedAmounts.TryGetValue(item, out int r))
+            {
+                if (r - release <= 0) reservedAmounts.Remove(item);
+                else reservedAmounts[item] = r - release;
+            }
+            GameMessageBus.Publish(InventoryChangedMessage.Refresh);
+            return;
+        }
+    }
+
+    /// <summary>
     /// 특정 아이템의 총 예약 수량을 반환
     /// </summary>
     /// <param name="item">조회할 아이템</param>

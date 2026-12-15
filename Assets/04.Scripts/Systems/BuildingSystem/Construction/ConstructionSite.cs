@@ -801,6 +801,10 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
         else
             _deliveredMaterials[itemData] = amount;
 
+        // 도착한 만큼은 창고에서 이미 빠졌다 — 예약에서도 덜어내야 같은 자재가 두 번 계산되지 않는다
+        if (reservationId > 0)
+            InventoryManager.instance?.ReleasePartialReservation(reservationId, itemData, amount);
+
         if (_pendingMaterials.TryGetValue(itemData, out int remaining))
         {
             remaining -= amount;
