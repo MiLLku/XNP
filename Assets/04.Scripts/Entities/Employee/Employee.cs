@@ -651,6 +651,7 @@ public class Employee : MonoBehaviour
         equipment?.PopulateSaveData(saveData);
         erosionController?.PopulateSaveData(saveData);
         schedule?.PopulateSaveData(saveData);
+        aiController?.PopulateSaveData(saveData);
         draft?.PopulateSaveData(saveData);
         combat?.PopulateSaveData(saveData);
         zoneAssignment?.PopulateSaveData(saveData);
@@ -705,6 +706,7 @@ public class Employee : MonoBehaviour
         combat?.RestoreFromSaveData(data);
         zoneAssignment?.RestoreFromSaveData(data);
         skillState?.RestoreFromSaveData(data);
+        aiController?.RestoreFromSaveData(data);
 
         if (currentState == EmployeeState.Downed)
         {

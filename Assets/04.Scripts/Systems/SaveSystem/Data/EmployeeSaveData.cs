@@ -7,6 +7,13 @@ using System.Collections.Generic;
 [Serializable]
 public class EmployeeSaveData
 {
+    public enum RecuperationState
+    {
+        Unknown,
+        Inactive,
+        InProgress
+    }
+
     #region 식별
 
     /// <summary>런타임 고유 ID</summary>
@@ -38,6 +45,8 @@ public class EmployeeSaveData
 
     /// <summary>직원 상태 (EmployeeState enum)</summary>
     public int state;
+
+    public RecuperationState recuperation;
 
     /// <summary>쓰러짐 — 다음 사망 판정까지 남은 시간(초). state가 Downed일 때만 의미 (구 세이브 0 → 2시간으로 다시)</summary>
     public float downedTimeLeft;

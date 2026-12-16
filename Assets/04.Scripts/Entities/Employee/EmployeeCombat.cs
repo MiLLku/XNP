@@ -255,10 +255,10 @@ public class EmployeeCombat : MonoBehaviour
             SetTarget(null);
             return;
         }
-        Engage(orderedTarget);
+        Engage(orderedTarget, findFiringPosition: IsRangedWeapon);
     }
 
-    private void Engage(Xenops enemy, int? roomId = null)
+    private void Engage(Xenops enemy, int? roomId = null, bool findFiringPosition = false)
     {
         if (target != enemy)
         {
@@ -274,7 +274,7 @@ public class EmployeeCombat : MonoBehaviour
         }
         else
         {
-            Approach(enemy.transform.position, roomId);
+            Approach(enemy.transform, roomId, findFiringPosition);
         }
     }
 
@@ -427,7 +427,7 @@ public class EmployeeCombat : MonoBehaviour
         SetTarget(null);
         if (!CanHitTarget(enemy.transform))
         {
-            Approach(enemy.transform.position, null);
+            Approach(enemy.transform, null);
             return;
         }
         StopApproach();
@@ -807,13 +807,62 @@ public class EmployeeCombat : MonoBehaviour
         return true;
     }
 
-    private void Approach(Vector3 pos, int? roomId)
+    private void Approach(Transform enemy, int? roomId, bool findFiringPosition = false)
     {
         if (movement == null || movingToTarget || Time.time < approachRetryAt) return;
+
+        var options = new PathOptions { allowedRoomId = roomId };
+        Vector3 destination = enemy.position;
+        if (findFiringPosition && !TryFindFiringPosition(enemy, options, out destination))
+        {
+            approachRetryAt = Time.time + APPROACH_RETRY_DELAY;
+            return;
+        }
+
+        void OnComplete() => movingToTarget = false;
+        void OnFailed()
+        {
+            movingToTarget = false;
+            approachRetryAt = Time.time + APPROACH_RETRY_DELAY;
+        }
+
         movingToTarget = true;
-        movement.MoveTo(pos, new PathOptions { allowedRoomId = roomId },
-            onComplete: () => movingToTarget = false,
-            onFailed:   () => { movingToTarget = false; approachRetryAt = Time.time + APPROACH_RETRY_DELAY; });
+        if (findFiringPosition)
+            movement.MoveToExactTile(destination, options, OnComplete, OnFailed);
+        else
+            movement.MoveTo(destination, options, OnComplete, OnFailed);
+    }
+
+    private bool TryFindFiringPosition(Transform enemy, PathOptions options, out Vector3 destination)
+    {
+        float range = GetAttackRange();
+        Vector2 enemyPosition = enemy.position;
+        Vector2 aimPoint = AimPointOf(enemy);
+        Vector2 origin = transform.position;
+        var candidates = new List<Vector2Int>();
+        for (int y = Mathf.CeilToInt(enemyPosition.y - range); y <= Mathf.FloorToInt(enemyPosition.y + range); y++)
+        for (int x = Mathf.CeilToInt(enemyPosition.x - range - 0.5f); x <= Mathf.FloorToInt(enemyPosition.x + range - 0.5f); x++)
+        {
+            var cell = new Vector2Int(x, y);
+            if (movement.Pathfinder?.IsValidPosition(cell) != true) continue;
+            var position = new Vector2(x + 0.5f, y);
+            if ((position - enemyPosition).sqrMagnitude > range * range ||
+                RangedShot.IsBlocked(position + Vector2.up * 0.3f, aimPoint, out _)) continue;
+            candidates.Add(cell);
+        }
+
+        candidates.Sort((a, b) =>
+            (new Vector2(a.x + 0.5f, a.y) - origin).sqrMagnitude.CompareTo(
+                (new Vector2(b.x + 0.5f, b.y) - origin).sqrMagnitude));
+        foreach (var cell in candidates)
+        {
+            if (!movement.CanReachExactTile(cell, options)) continue;
+            destination = new Vector3(cell.x + 0.5f, cell.y, 0f);
+            return true;
+        }
+
+        destination = default;
+        return false;
     }
 
     private void StopApproach()

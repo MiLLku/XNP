@@ -173,9 +173,19 @@ public partial class EnemyNavigator : MonoBehaviour
             if (wp != foot && (!reachedX || wp.y > foot.y)) break;
             _lastPathCell = wp;
             _path.RemoveAt(0);
+            _stillFrom = transform.position;
+            _stillTimer = 0f;
         }
 
-        if (_path.Count > 0 && (HasInvalidRoute() || OffPath() || StoodStill(dt)))
+        bool targetGone = (!ReferenceEquals(_targetEmployee, null) && (_targetEmployee == null || _targetEmployee.IsIncapacitated)) ||
+            (!ReferenceEquals(TargetBuilding, null) && (TargetBuilding == null || !TargetBuilding.CanTakeDamage));
+        if (targetGone)
+        {
+            TargetEmployee = null;
+            TargetBuilding = null;
+        }
+
+        if (targetGone || (_path.Count > 0 && (HasInvalidRoute() || OffPath() || StoodStill(dt))))
         {
             _chaseCandidates.Clear();
             _path.Clear();
@@ -193,9 +203,7 @@ public partial class EnemyNavigator : MonoBehaviour
         else
         {
             _rangedEngagement = null;
-            bool targetGone = (!ReferenceEquals(_targetEmployee, null) && (_targetEmployee == null || _targetEmployee.IsIncapacitated)) ||
-                (!ReferenceEquals(TargetBuilding, null) && (TargetBuilding == null || !TargetBuilding.CanTakeDamage));
-            if (_repathTimer <= 0f || targetGone)
+            if (_repathTimer <= 0f)
             {
                 _repathTimer = REPATH_INTERVAL;
                 _searchedFar = false;
@@ -250,8 +258,8 @@ public partial class EnemyNavigator : MonoBehaviour
     private bool StoodStill(float dt)
     {
         Vector2 here = transform.position;
-        // 제자리 도약(한 칸 이내)은 움직인 것으로 치지 않는다. 파기·발판 깔기·사격은 원래 서서 한다
-        bool moved = Mathf.Abs(here.x - _stillFrom.x) > 0.5f || Mathf.Abs(here.y - _stillFrom.y) > 1f;
+        // 수직 이동은 경유점 도달로 확인한다. 제자리 도약의 높이 변화는 진행으로 세지 않는다.
+        bool moved = Mathf.Abs(here.x - _stillFrom.x) > 0.5f;
         if (moved || _digTimer > 0f || _buildTimer > 0f || _rangedEngagement != null)
         {
             _stillFrom = here;
@@ -360,6 +368,8 @@ public partial class EnemyNavigator : MonoBehaviour
 
         _path.Clear();
         _lastPathCell = foot;
+        _stillFrom = transform.position;
+        _stillTimer = 0f;
         _routeFinder = _walkFinder;
         _pathNavVersion = _finderMap.NavVersion;
         _digPath = false;

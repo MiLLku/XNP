@@ -46,13 +46,18 @@ public class LetterDetailPopup : BasePanel
         OnOpen();
     }
 
+    public override void OnClose()
+    {
+        _current = null;
+        base.OnClose();
+    }
+
     /// <summary>확인 — 레터를 제거하고(필요 시 게임 재개) 팝업을 닫는다.</summary>
     private void Confirm()
     {
         if (_current != null)
         {
             NotificationManager.instance?.DismissLetter(_current);
-            _current = null;
         }
         OnClose();
     }

@@ -46,6 +46,11 @@ public class MessageLogUI : MonoBehaviour
     {
         _subscriptions?.Dispose();
         _subscriptions = null;
+
+        foreach (var letter in new List<Letter>(_items.Keys))
+        {
+            RemoveItem(letter);
+        }
     }
 
     private void AddItem(Letter letter)

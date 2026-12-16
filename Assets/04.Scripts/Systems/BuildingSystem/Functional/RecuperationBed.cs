@@ -111,6 +111,16 @@ public class RecuperationBed : MonoBehaviour, IBuildingFunction
 
     internal bool IsReservedBy(int slot, Employee employee) => slots.IndexOf(employee) == slot;
 
+    internal bool HasSlotAt(Vector3 position)
+    {
+        for (int slot = 0; slot < slots.Capacity; slot++)
+        {
+            if ((GetSlotPosition(slot) - position).sqrMagnitude < 0.01f) return true;
+        }
+
+        return false;
+    }
+
     public void MarkArrived(Employee employee) => slots.MarkArrived(employee);
 
     public void ReleaseSlot(Employee employee) => slots.Release(employee);

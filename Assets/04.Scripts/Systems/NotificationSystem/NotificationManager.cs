@@ -43,6 +43,23 @@ public class NotificationManager : DestroySingleton<NotificationManager>
     public IReadOnlyList<Letter> Letters => _letters;
     public IReadOnlyList<AlertReport> ActiveAlerts => _activeAlerts;
 
+    internal void ResetForLoad()
+    {
+        var previousLetters = _letters.ToArray();
+        _letters.Clear();
+        foreach (var letter in previousLetters)
+        {
+            // 저장 복원은 레터 확인과 달리 게임 시간을 재개하지 않는다.
+            GameMessageBus.Publish(new LetterRemovedMessage(letter));
+        }
+
+        _evaluators.Clear();
+        BuildEvaluators();
+        _pollTimer = 0f;
+        _activeAlerts.Clear();
+        GameMessageBus.Publish(new AlertsRefreshedMessage(_activeAlerts));
+    }
+
     #region 생명주기
 
     protected override void Awake()
@@ -64,6 +81,13 @@ public class NotificationManager : DestroySingleton<NotificationManager>
 
     private void Update()
     {
+        // 저장 복원 중에는 시설과 직원이 일시적으로 제거된다.
+        if (SaveManager.instance != null && SaveManager.instance.IsLoading)
+        {
+            _pollTimer = 0f;
+            return;
+        }
+
         // 일시정지(timeScale=0) 중에도 경고가 갱신되도록 unscaled 사용
         _pollTimer -= Time.unscaledDeltaTime;
         if (_pollTimer > 0f) return;

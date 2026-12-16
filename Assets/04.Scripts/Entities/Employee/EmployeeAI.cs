@@ -151,6 +151,7 @@ public class EmployeeAI : MonoBehaviour
 
     /// <summary>점유 중인 요양 시설 (없으면 null)</summary>
     private RecuperationBed currentBed;
+    private bool resumeRecuperation;
 
     /// <summary>자는 중 — 수면 시간대가 끝날 때까지 다른 판단을 하지 않는다</summary>
     private bool isSleeping;
@@ -667,7 +668,7 @@ public class EmployeeAI : MonoBehaviour
                 int recPriority = employee.GetWorkPriority(WorkType.Recuperation);
                 int zoneId = zoneAssignment != null ? zoneAssignment.AssignedZoneId : -1;
 
-                if (autoAssignWork &&
+                if (!resumeRecuperation && autoAssignWork &&
                     (WorkSystemManager.instance?.TryAssignWorkToEmployee(employee, zoneId, recPriority) ?? false))
                     return;
 
@@ -1172,17 +1173,46 @@ public class EmployeeAI : MonoBehaviour
 
     // ─── Recuperation ───
 
+    internal void PopulateSaveData(EmployeeSaveData data)
+    {
+        data.recuperation = currentBed != null || resumeRecuperation
+            ? EmployeeSaveData.RecuperationState.InProgress
+            : EmployeeSaveData.RecuperationState.Inactive;
+    }
+
+    internal void RestoreFromSaveData(EmployeeSaveData data)
+    {
+        resumeRecuperation = data.recuperation == EmployeeSaveData.RecuperationState.InProgress;
+        if (data.recuperation != EmployeeSaveData.RecuperationState.Unknown ||
+            data.state != (int)EmployeeState.Resting) return;
+
+        // 구 저장은 수면과 요양을 같은 상태로 기록했다. 작업 시간에 요양 슬롯에서 쉰 경우만 복원한다.
+        var activity = GetComponent<EmployeeSchedule>()?.GetCurrentActivity();
+        if (activity != ScheduleActivity.Work && activity != ScheduleActivity.Anything) return;
+        var position = new Vector3(data.posX, data.posY, 0f);
+        foreach (var bed in RecuperationBed.All)
+        {
+            if (bed == null || !bed.HasSlotAt(position)) continue;
+            resumeRecuperation = true;
+            break;
+        }
+    }
+
     /// <summary>
     /// 요양이 필요한지 — '요양' 작업이 켜져 있고 체력이 기준 미만이며 요양 시설이 하나라도 있을 때.
     /// </summary>
     private bool NeedsRecuperation()
     {
-        if (!employee.CanPerformWork(WorkType.Recuperation)) return false;
-
         var stats = employee.Stats;
-        if (stats.health >= stats.maxHealth * recuperateStartRatio) return false;
+        if (!employee.CanPerformWork(WorkType.Recuperation) ||
+            stats.health >= stats.maxHealth * recuperateEndRatio)
+        {
+            resumeRecuperation = false;
+            return false;
+        }
 
-        return RecuperationBed.All.Count > 0;
+        return RecuperationBed.All.Count > 0 &&
+               (resumeRecuperation || stats.health < stats.maxHealth * recuperateStartRatio);
     }
 
     /// <summary>
@@ -1275,6 +1305,7 @@ public class EmployeeAI : MonoBehaviour
             }
 
             bed.MarkArrived(employee);
+            resumeRecuperation = false;
             recuperateCts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
             RecuperateTickAsync(bed, slot, slotPos, recuperateCts.Token).Forget();
         };
@@ -1652,6 +1683,7 @@ public class EmployeeAI : MonoBehaviour
     internal void InterruptForDraft()
     {
         recoveringFromDraftExhaustion = false;
+        resumeRecuperation = false;
         CancelCurrentAction();
     }
 

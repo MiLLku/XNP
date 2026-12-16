@@ -33,7 +33,7 @@ MonoBehaviour:
     targetId: 0
     description: "5일차부터"
   effects:
-  - type: 20
+  - type: 21
     target: 12
     value: 0
     targetId: 6100

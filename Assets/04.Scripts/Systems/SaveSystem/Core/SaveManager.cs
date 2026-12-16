@@ -414,6 +414,9 @@ public class SaveManager : DontDestroySingleton<SaveManager>
 
     private void ClearCurrentState()
     {
+        NotificationManager.instance?.ResetForLoad();
+        UIManager.instance?.HidePanel(UIPanelType.LetterDetail);
+
         // 직원 제거
         if (EmployeeManager.instance != null)
         {

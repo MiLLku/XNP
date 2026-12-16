@@ -82,7 +82,7 @@ public static class EventConditionEvaluator
                 return Time.time;
 
             case ConditionType.DayNumber:
-                return GetDayNumber();
+                return DayCycle.instance != null ? DayCycle.instance.Day : 1;
 
             // ===== 이벤트 관련 =====
             case ConditionType.ActivePersistentEvent:
@@ -174,13 +174,6 @@ public static class EventConditionEvaluator
     private static int GetConstructionCount()
     {
         return UnityEngine.Object.FindObjectsByType<ConstructionSite>().Length;
-    }
-
-    private static int GetDayNumber()
-    {
-        // TODO: 시간 시스템과 연동
-        // 임시로 플레이 시간을 일수로 변환 (1일 = 600초 = 10분)
-        return Mathf.FloorToInt(Time.time / 600f) + 1;
     }
 
     private static bool IsEventActive(int eventId)
