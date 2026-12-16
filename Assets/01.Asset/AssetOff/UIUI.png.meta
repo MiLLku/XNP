@@ -1,0 +1,1860 @@
+fileFormatVersion: 2
+guid: 969e99520c2403d40a9e0628d58f55ab
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3304158232279275068
+    second: UIUI_0
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationMethod: 0
+  spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: UIUI_Panel_Large
+      rect:
+        serializedVersion: 2
+        x: 33
+        y: 676
+        width: 477
+        height: 314
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2d49ecca4840bab4885bc1a81cb3cb2f
+      internalID: 589079175
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Header_Gold
+      rect:
+        serializedVersion: 2
+        x: 520
+        y: 898
+        width: 468
+        height: 94
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5bf12073b563ea845b979986662419c1
+      internalID: -845702515
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Ribbon_Header
+      rect:
+        serializedVersion: 2
+        x: 520
+        y: 828
+        width: 296
+        height: 69
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a567470662c3b494c81c7e6dfc1f3c5e
+      internalID: 2126972999
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Panel_Badge
+      rect:
+        serializedVersion: 2
+        x: 820
+        y: 786
+        width: 167
+        height: 115
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a16c7120dd626f47ab819c467086a11
+      internalID: -1359153378
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Panel_Wide
+      rect:
+        serializedVersion: 2
+        x: 519
+        y: 676
+        width: 277
+        height: 144
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 70b45a99c1fba304994cc9d38cb78c37
+      internalID: -1510569262
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Gauge_Arc_Wide
+      rect:
+        serializedVersion: 2
+        x: 806
+        y: 730
+        width: 175
+        height: 50
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f243526db527a38419a47cb2a088824d
+      internalID: -1294564161
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Gauge_Arc_Narrow
+      rect:
+        serializedVersion: 2
+        x: 823
+        y: 683
+        width: 142
+        height: 47
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d0f6c5af1113aff4ba8e0a5d886f9d32
+      internalID: 1470396639
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Blue
+      rect:
+        serializedVersion: 2
+        x: 43
+        y: 589
+        width: 68
+        height: 82
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ae665a608d3c4fb4b83f31c72ad6e0e0
+      internalID: -2082724089
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Cyan_Glow
+      rect:
+        serializedVersion: 2
+        x: 111
+        y: 589
+        width: 63
+        height: 86
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a14b13da2e404ca4483518c2011e3e05
+      internalID: -526793740
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Gold_Glow
+      rect:
+        serializedVersion: 2
+        x: 174
+        y: 589
+        width: 67
+        height: 86
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 67f16e68248699f4daf8e1791faa531f
+      internalID: 362228956
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Locked
+      rect:
+        serializedVersion: 2
+        x: 241
+        y: 589
+        width: 62
+        height: 80
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e0364ab9c795aa448b242f2144978a7
+      internalID: -1563625929
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Violet_Glow
+      rect:
+        serializedVersion: 2
+        x: 303
+        y: 589
+        width: 67
+        height: 85
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6d27262fb53c82342ab26912242578e8
+      internalID: -168302267
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Ornate
+      rect:
+        serializedVersion: 2
+        x: 370
+        y: 589
+        width: 63
+        height: 79
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 41bba5de860e5ac40ac9c9d92f03e452
+      internalID: -225148194
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Cracked
+      rect:
+        serializedVersion: 2
+        x: 433
+        y: 589
+        width: 68
+        height: 79
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6068898e88dfd3949bdac7c5f44d08ed
+      internalID: 1177118596
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Trim
+      rect:
+        serializedVersion: 2
+        x: 43
+        y: 519
+        width: 68
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 656765b8bdad7b942a68078313fe2468
+      internalID: 753655350
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Bevel
+      rect:
+        serializedVersion: 2
+        x: 111
+        y: 519
+        width: 64
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e34aea69d7ee21a4db9da1fa85c23238
+      internalID: 1050092898
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Slot_Plain
+      rect:
+        serializedVersion: 2
+        x: 175
+        y: 519
+        width: 67
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a018cf7067a716443b487c1786f6d924
+      internalID: 615376387
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Gauge_Ring_Blue
+      rect:
+        serializedVersion: 2
+        x: 516
+        y: 516
+        width: 156
+        height: 158
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 94e97c17cb63cef4eb0c83a565b3b668
+      internalID: -93872999
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Gauge_Ring_Gold
+      rect:
+        serializedVersion: 2
+        x: 672
+        y: 509
+        width: 159
+        height: 172
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a59e2e25ead766f40ac4647b44648050
+      internalID: 380738296
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Gauge_Dial
+      rect:
+        serializedVersion: 2
+        x: 831
+        y: 512
+        width: 157
+        height: 163
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4cae41cb9c3dd0445980c5a3ea905d57
+      internalID: 2097777458
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Bevel
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 440
+        width: 202
+        height: 65
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d2ebcbfdcfa8dc84db2b1d9dbc6cecab
+      internalID: 256099543
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Bevel_Wide
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 440
+        width: 260
+        height: 65
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a28144d99b3512c4487a5d4203c90442
+      internalID: -1025664849
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Hex_Light
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 378
+        width: 202
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: becd2b9c970a09f4b8f98f473983b9f0
+      internalID: 513323138
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Hex_Dark
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 378
+        width: 260
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2f5d3d2a7980a2d428d082428f6c5a1b
+      internalID: -1657996153
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Round_Wide
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 314
+        width: 202
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5f131decf2f4b4d43b37f4b6193dd1d1
+      internalID: 331208800
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Gold_Wide
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 314
+        width: 260
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 31338184d117922458a07468748814c2
+      internalID: -652263044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Ornate
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 255
+        width: 202
+        height: 59
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ba34ae871c703a4c899e2b0c27f1473
+      internalID: -872873357
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Ribbon_Blue
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 255
+        width: 260
+        height: 59
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: af13f9fa08e5a0b45a29c9af1d43b6b9
+      internalID: 637854002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Hex_Trim
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 200
+        width: 202
+        height: 55
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e46bed035c6c4a4468616c08201e6c4b
+      internalID: 316921055
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Ribbon_Fishtail
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 200
+        width: 260
+        height: 55
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: db3c7e02704a8a74492864515b772d01
+      internalID: -1173403553
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Cyan_Glow
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 146
+        width: 176
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4372372fd76f8d448b7e52b51ae1408d
+      internalID: -626980296
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Gold_Glow
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 94
+        width: 176
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6bbfc593b3dbe894da91cdf27d99e836
+      internalID: -1136011093
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Dark
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 35
+        width: 162
+        height: 59
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cc934713ea0e46b419a14594737db6f1
+      internalID: -869413208
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Flat_Wide
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 147
+        width: 260
+        height: 51
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 93f67f318142981408497b4502a53e62
+      internalID: 554913829
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Panel_Tabbed
+      rect:
+        serializedVersion: 2
+        x: 243
+        y: 35
+        width: 263
+        height: 111
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f156e34431358e64c91961d65f6dc62d
+      internalID: 1141364249
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Bar_Blue_Wide
+      rect:
+        serializedVersion: 2
+        x: 520
+        y: 437
+        width: 380
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c1654460db570c5488b6e27f901f22a6
+      internalID: 419714840
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Panel_Tall
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 260
+        width: 171
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 59271a5f487d17748a56bd55fb8c95c4
+      internalID: -689306022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Panel_Label
+      rect:
+        serializedVersion: 2
+        x: 692
+        y: 327
+        width: 150
+        height: 110
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 72c0f14b49fd4614bbed70ff736ddd3c
+      internalID: 418892303
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Square_Left
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 265
+        width: 60
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 78d99c7971417014ba1cd938662e3dc3
+      internalID: -257521427
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Square_Right
+      rect:
+        serializedVersion: 2
+        x: 755
+        y: 265
+        width: 58
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 463b2acfc0eaf9b4783db8ea543f3457
+      internalID: -1479020170
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Circle_Left
+      rect:
+        serializedVersion: 2
+        x: 813
+        y: 265
+        width: 58
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aebb8a7962b7a334e8776341ef333df3
+      internalID: -1143709492
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Button_Circle_Right
+      rect:
+        serializedVersion: 2
+        x: 871
+        y: 265
+        width: 58
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1b8946630fb5c364cb51ce1cc1a87681
+      internalID: 1928319117
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_Large_TopRight
+      rect:
+        serializedVersion: 2
+        x: 903
+        y: 428
+        width: 81
+        height: 77
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c5d36a293d90523499397e69471ca788
+      internalID: -1516578794
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_TopLeft
+      rect:
+        serializedVersion: 2
+        x: 843
+        y: 381
+        width: 55
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 012fb97ef22eee941ade0747d96f4474
+      internalID: 414254391
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_Small_TopRight
+      rect:
+        serializedVersion: 2
+        x: 900
+        y: 388
+        width: 52
+        height: 40
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6e990ed74df0106488b99e1493177a4c
+      internalID: 1529438539
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_Small_BottomLeft
+      rect:
+        serializedVersion: 2
+        x: 887
+        y: 356
+        width: 50
+        height: 43
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: db0d5c9f4abd9334e84f61e0c3bd3a8c
+      internalID: -1949911529
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_BottomLeft
+      rect:
+        serializedVersion: 2
+        x: 843
+        y: 327
+        width: 49
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f71ab366368d2654195a23b08fba5fa2
+      internalID: 287073205
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_BottomRight
+      rect:
+        serializedVersion: 2
+        x: 927
+        y: 326
+        width: 57
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ed8f3d534513bf45a6d2f531307b286
+      internalID: 962048358
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Corner_Medium_TopRight
+      rect:
+        serializedVersion: 2
+        x: 929
+        y: 268
+        width: 55
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 861f79dc27ac033468595dd6bcd15a98
+      internalID: 415122991
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Divider_Gold_Small
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 213
+        width: 171
+        height: 33
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2466c973ade23da4ebedc0ee8ca6d06d
+      internalID: 210396398
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Divider_Gold_Ornate
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 154
+        width: 171
+        height: 59
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 28286db6f6f91814d94c228eaeb67ac3
+      internalID: -36067946
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Reticle_Simple
+      rect:
+        serializedVersion: 2
+        x: 526
+        y: 96
+        width: 50
+        height: 57
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6196c53c3587b9e4fbd502395096e53a
+      internalID: 616198107
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Reticle_Ornate
+      rect:
+        serializedVersion: 2
+        x: 577
+        y: 96
+        width: 57
+        height: 57
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 71890c73f4ab02245a5483b7ffdab255
+      internalID: -227117310
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Reticle_Brackets
+      rect:
+        serializedVersion: 2
+        x: 635
+        y: 96
+        width: 54
+        height: 57
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 69580fcc52f4e5f4896e1eab6511c8c4
+      internalID: 348366317
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Divider_Blue
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 44
+        width: 171
+        height: 46
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3c5c24d1fe1bd6b4f9bc75503cba63a1
+      internalID: 1879376968
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Heart
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 202
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8acee372b47a2d044ae9a199bc193a8e
+      internalID: 176056492
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Potion
+      rect:
+        serializedVersion: 2
+        x: 753
+        y: 202
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e92de126195dae4409c1f7371462b834
+      internalID: 957560766
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Sword
+      rect:
+        serializedVersion: 2
+        x: 811
+        y: 202
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3646e2392ac496f41b130189ca37c7ad
+      internalID: -879124932
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Shield
+      rect:
+        serializedVersion: 2
+        x: 869
+        y: 202
+        width: 56
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7568d0e2db9d72946bb005b632250cea
+      internalID: -793273621
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Dagger
+      rect:
+        serializedVersion: 2
+        x: 925
+        y: 202
+        width: 56
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 16905ed5573e1764a838155b17afd9cf
+      internalID: 1320013947
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Map
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 150
+        width: 58
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e0650a0229f5b014cae39faf402174e0
+      internalID: 993538332
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Key
+      rect:
+        serializedVersion: 2
+        x: 753
+        y: 150
+        width: 58
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 765339dfdbc622b4f9dd484f8da54961
+      internalID: -1868908859
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Star
+      rect:
+        serializedVersion: 2
+        x: 811
+        y: 150
+        width: 58
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 48bfaab8c7d3fc041aaa2d8d627f9b85
+      internalID: 108162387
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Coin
+      rect:
+        serializedVersion: 2
+        x: 869
+        y: 150
+        width: 56
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2dbde5f28ba456c44a0b208c54a61433
+      internalID: -2143408205
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Bag
+      rect:
+        serializedVersion: 2
+        x: 925
+        y: 150
+        width: 56
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3521b1925653bdc4090f6c5a4c77db35
+      internalID: -1353263562
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Book
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 92
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b92606e134b557944a93b5f02b4d5f6f
+      internalID: -214448230
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Clock
+      rect:
+        serializedVersion: 2
+        x: 753
+        y: 92
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6431d41b0b9ff0c4488c452af974f261
+      internalID: 2019322533
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Skull
+      rect:
+        serializedVersion: 2
+        x: 811
+        y: 92
+        width: 58
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2be65540ce34ba2499669a3fb33ec24b
+      internalID: 747293552
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Crystal
+      rect:
+        serializedVersion: 2
+        x: 869
+        y: 92
+        width: 56
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b0dba2a5ae84d0845b442f6c382455bc
+      internalID: -2140542969
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Arrow
+      rect:
+        serializedVersion: 2
+        x: 925
+        y: 92
+        width: 56
+        height: 58
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d90f68eb3dbdb444d9c0809ad311cef1
+      internalID: 423446926
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Close
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 43
+        width: 58
+        height: 49
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e73a51fa4723e3e43a6829020b75b2ec
+      internalID: 304362885
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Plus
+      rect:
+        serializedVersion: 2
+        x: 753
+        y: 43
+        width: 58
+        height: 49
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2f57e0c345583c4496d0b35a3650173
+      internalID: -1698416354
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Minus
+      rect:
+        serializedVersion: 2
+        x: 811
+        y: 43
+        width: 58
+        height: 49
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f6b2d55ac6b439947b01a7e076875b80
+      internalID: -1356031293
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Settings
+      rect:
+        serializedVersion: 2
+        x: 869
+        y: 43
+        width: 56
+        height: 49
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 86c94b645ea16984eb46f67d8bbbf9af
+      internalID: 1915325875
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UIUI_Icon_Help
+      rect:
+        serializedVersion: 2
+        x: 925
+        y: 43
+        width: 56
+        height: 49
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 99c55377650709b4aad2c146da13e23d
+      internalID: 1125881876
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID: e53b67e810dab6f4c943374a41cdec09
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      UIUI_Bar_Blue_Wide: 419714840
+      UIUI_Button_Bevel: 256099543
+      UIUI_Button_Bevel_Wide: -1025664849
+      UIUI_Button_Circle_Left: -1143709492
+      UIUI_Button_Circle_Right: 1928319117
+      UIUI_Button_Cyan_Glow: -626980296
+      UIUI_Button_Dark: -869413208
+      UIUI_Button_Flat_Wide: 554913829
+      UIUI_Button_Gold_Glow: -1136011093
+      UIUI_Button_Gold_Wide: -652263044
+      UIUI_Button_Hex_Dark: -1657996153
+      UIUI_Button_Hex_Light: 513323138
+      UIUI_Button_Hex_Trim: 316921055
+      UIUI_Button_Ornate: -872873357
+      UIUI_Button_Round_Wide: 331208800
+      UIUI_Button_Square_Left: -257521427
+      UIUI_Button_Square_Right: -1479020170
+      UIUI_Corner_BottomLeft: 287073205
+      UIUI_Corner_BottomRight: 962048358
+      UIUI_Corner_Large_TopRight: -1516578794
+      UIUI_Corner_Medium_TopRight: 415122991
+      UIUI_Corner_Small_BottomLeft: -1949911529
+      UIUI_Corner_Small_TopRight: 1529438539
+      UIUI_Corner_TopLeft: 414254391
+      UIUI_Divider_Blue: 1879376968
+      UIUI_Divider_Gold_Ornate: -36067946
+      UIUI_Divider_Gold_Small: 210396398
+      UIUI_Gauge_Arc_Narrow: 1470396639
+      UIUI_Gauge_Arc_Wide: -1294564161
+      UIUI_Gauge_Dial: 2097777458
+      UIUI_Gauge_Ring_Blue: -93872999
+      UIUI_Gauge_Ring_Gold: 380738296
+      UIUI_Header_Gold: -845702515
+      UIUI_Icon_Arrow: 423446926
+      UIUI_Icon_Bag: -1353263562
+      UIUI_Icon_Book: -214448230
+      UIUI_Icon_Clock: 2019322533
+      UIUI_Icon_Close: 304362885
+      UIUI_Icon_Coin: -2143408205
+      UIUI_Icon_Crystal: -2140542969
+      UIUI_Icon_Dagger: 1320013947
+      UIUI_Icon_Heart: 176056492
+      UIUI_Icon_Help: 1125881876
+      UIUI_Icon_Key: -1868908859
+      UIUI_Icon_Map: 993538332
+      UIUI_Icon_Minus: -1356031293
+      UIUI_Icon_Plus: -1698416354
+      UIUI_Icon_Potion: 957560766
+      UIUI_Icon_Settings: 1915325875
+      UIUI_Icon_Shield: -793273621
+      UIUI_Icon_Skull: 747293552
+      UIUI_Icon_Star: 108162387
+      UIUI_Icon_Sword: -879124932
+      UIUI_Panel_Badge: -1359153378
+      UIUI_Panel_Label: 418892303
+      UIUI_Panel_Large: 589079175
+      UIUI_Panel_Tabbed: 1141364249
+      UIUI_Panel_Tall: -689306022
+      UIUI_Panel_Wide: -1510569262
+      UIUI_Reticle_Brackets: 348366317
+      UIUI_Reticle_Ornate: -227117310
+      UIUI_Reticle_Simple: 616198107
+      UIUI_Ribbon_Blue: 637854002
+      UIUI_Ribbon_Fishtail: -1173403553
+      UIUI_Ribbon_Header: 2126972999
+      UIUI_Slot_Bevel: 1050092898
+      UIUI_Slot_Blue: -2082724089
+      UIUI_Slot_Cracked: 1177118596
+      UIUI_Slot_Cyan_Glow: -526793740
+      UIUI_Slot_Gold_Glow: 362228956
+      UIUI_Slot_Locked: -1563625929
+      UIUI_Slot_Ornate: -225148194
+      UIUI_Slot_Plain: 615376387
+      UIUI_Slot_Trim: 753655350
+      UIUI_Slot_Violet_Glow: -168302267
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:
