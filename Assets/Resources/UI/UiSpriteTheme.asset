@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c055fb3c90643a68ac6a5d91d600674, type: 3}
+  m_Name: UiSpriteTheme
+  m_EditorClassIdentifier: Assembly-CSharp::UiSpriteTheme
+  panel: {fileID: 589079175, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  card: {fileID: 418892303, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  bar: {fileID: 419714840, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  button: {fileID: -1025664849, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  selectedButton: {fileID: -652263044, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  squareButton: {fileID: -257521427, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  roundButton: {fileID: -1143709492, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  selectedRoundButton: {fileID: 2097777458, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  slot: {fileID: -2082724089, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  selectedSlot: {fileID: -526793740, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  closeIcon: {fileID: 304362885, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  plusIcon: {fileID: -1698416354, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  minusIcon: {fileID: -1356031293, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}
+  lockedSlot: {fileID: -1563625929, guid: 969e99520c2403d40a9e0628d58f55ab, type: 3}

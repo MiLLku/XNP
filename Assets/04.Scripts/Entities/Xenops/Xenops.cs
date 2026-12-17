@@ -145,7 +145,7 @@ public class Xenops : MonoBehaviour
     {
         spriteRenderer = GetComponent<SpriteRenderer>();
 
-        // 레이어 — 떨어진 아이템(DroppedItems)과의 충돌은 Physics2D 충돌 매트릭스에서 꺼 둠
+        // 직원·적·떨어진 아이템과의 충돌은 Physics2D 레이어 매트릭스에서 끈다.
         int enemyLayer = LayerMask.NameToLayer("Enemy");
         if (enemyLayer >= 0) gameObject.layer = enemyLayer;
 

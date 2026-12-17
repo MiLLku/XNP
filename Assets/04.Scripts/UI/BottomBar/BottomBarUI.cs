@@ -44,8 +44,7 @@ public class BottomBarUI : MonoBehaviour
 
     private static void SetSelected(Button button, bool selected)
     {
-        if (button != null)
-            button.image.color = selected ? BottomHudLayout.SelectedColor : BottomHudLayout.ButtonColor;
+        BottomHudLayout.SetRoundState(button, selected);
     }
 
     private void TogglePanel(UIPanelType type)

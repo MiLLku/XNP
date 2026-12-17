@@ -29,6 +29,7 @@ public class XenopsCodexPanel : MonoBehaviour
         var closeText = close.GetComponentInChildren<TMP_Text>();
         closeText.fontSize = 28;
         closeText.color = CloseColor;
+        UiSpriteTheme.StyleClose(close);
 
         hostileTab = MakeTab(root, "침식체", 20, false);
         neutralTab = MakeTab(root, "중립 침식체", 172, true);
@@ -76,15 +77,14 @@ public class XenopsCodexPanel : MonoBehaviour
         var tab = RuntimeUI.Btn(root, label, 144, () => SelectTab(neutral), ButtonColor);
         tab.name = neutral ? "NeutralCodexTab" : "XenopsCodexTab";
         Place((RectTransform)tab.transform, Vector2.up, Vector2.up, new Vector2(x, -58), new Vector2(144, 36));
-        StyleCard(tab.image);
         return tab;
     }
 
     private void SelectTab(bool neutral)
     {
         showNeutral = neutral;
-        hostileTab.image.color = neutral ? ButtonColor : SelectedColor;
-        neutralTab.image.color = neutral ? SelectedColor : ButtonColor;
+        UiSpriteTheme.StyleButton(hostileTab.image, neutral ? ButtonColor : SelectedColor, selected: !neutral);
+        UiSpriteTheme.StyleButton(neutralTab.image, neutral ? SelectedColor : ButtonColor, selected: neutral);
         visibleData = null;
         Refresh();
         LayoutRebuilder.ForceRebuildLayoutImmediate(entries);

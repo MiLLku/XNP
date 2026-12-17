@@ -17,6 +17,7 @@ public class ResearchNodeUI : MonoBehaviour, IPointerClickHandler, IPointerEnter
     private static Sprite slotSprite;
 
     private Image frame;
+    private Outline lockedSelection;
     private Image stateStripe;
     private Image icon;
     private TMP_Text title;
@@ -46,6 +47,10 @@ public class ResearchNodeUI : MonoBehaviour, IPointerClickHandler, IPointerEnter
         if (slotSprite == null) slotSprite = Resources.Load<Sprite>("UI/ResearchSlot");
         if (slotSprite != null) frame.sprite = slotSprite;
         else StyleCard(frame);
+        lockedSelection = gameObject.AddComponent<Outline>();
+        lockedSelection.effectColor = Available;
+        lockedSelection.effectDistance = new Vector2(2f, -2f);
+        lockedSelection.enabled = false;
 
         var stripe = MakeRect(root, "Status");
         Place(stripe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -13), new Vector2(34, 3));
@@ -108,11 +113,18 @@ public class ResearchNodeUI : MonoBehaviour, IPointerClickHandler, IPointerEnter
             _ => Locked
         };
 
-        frame.color = selected ? new Color(0.76f, 1f, 0.93f) : state == ResearchNodeState.Locked
-            ? new Color(0.67f, 0.71f, 0.78f) : Color.white;
+        var theme = UiSpriteTheme.Current;
+        bool locked = state == ResearchNodeState.Locked;
+        var sprite = locked ? theme?.lockedSlot : selected ? theme?.selectedSlot : theme?.slot;
+        lockedSelection.enabled = selected && locked;
+        if (!UiSpriteTheme.Apply(frame, sprite, Color.white))
+            frame.color = selected ? new Color(0.76f, 1f, 0.93f) : locked
+                ? new Color(0.67f, 0.71f, 0.78f) : Color.white;
+        bool showLock = sprite != null && sprite == theme?.lockedSlot;
+        Inset((RectTransform)center.transform, 8, 10, 8, showLock ? 43 : 10);
         stateStripe.color = accent;
-        icon.color = state == ResearchNodeState.Locked ? new Color(1, 1, 1, 0.52f) : Color.white;
-        title.color = selected ? Available : state == ResearchNodeState.Locked ? Locked : TextColor;
+        icon.color = locked ? new Color(1, 1, 1, 0.52f) : Color.white;
+        title.color = selected ? Available : locked ? Locked : TextColor;
         center.color = accent;
 
         bool showProgress = state == ResearchNodeState.InProgress && manager != null && node.researchPointCost > 0;

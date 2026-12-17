@@ -38,6 +38,12 @@ public class SchedulePanel : BasePanel, IScrollHandler
     private void Awake()
     {
         ConfigureListViewport();
+        var close = transform.Find("CloseButton")?.GetComponent<Button>();
+        if (close != null)
+        {
+            UiSpriteTheme.StyleButton(close.image, BottomHudLayout.ButtonColor, compact: true);
+            UiSpriteTheme.StyleClose(close);
+        }
         // 브러시 버튼 배선 (인덱스 = enum 정수값)
         if (brushButtons != null)
         {
@@ -119,7 +125,9 @@ public class SchedulePanel : BasePanel, IScrollHandler
 
             Color c = GetActivityColor((ScheduleActivity)i);
             c.a = (ScheduleActivity)i == currentBrush ? 1f : 0.45f;
-            img.color = c;
+            var tint = Color.Lerp(c, Color.white, 0.44f);
+            tint.a = c.a;
+            if (!UiSpriteTheme.Apply(img, UiSpriteTheme.Current?.button, tint)) img.color = c;
         }
     }
 

@@ -128,6 +128,12 @@ public class EmployeeManagePanel : BasePanel
     private void Awake()
     {
         ConfigureStatsViewport();
+        var close = transform.Find("CloseButton")?.GetComponent<Button>();
+        if (close != null)
+        {
+            UiSpriteTheme.StyleButton(close.image, BottomHudLayout.ButtonColor, compact: true);
+            UiSpriteTheme.StyleClose(close);
+        }
         // 칸 버튼 — 누르면 그 칸의 장비 선택 창을 연다 (다시 누르면 닫힘)
         if (slotButtons != null)
             for (int i = 0; i < slotButtons.Length && i < displaySlots.Length; i++)
@@ -137,7 +143,12 @@ public class EmployeeManagePanel : BasePanel
                 slotButtons[i].interactable = true;
                 slotButtons[i].onClick.AddListener(() => ToggleEquipmentWindow(slot));
             }
-        if (equipmentWindowCloseButton != null) equipmentWindowCloseButton.onClick.AddListener(CloseEquipmentWindow);
+        if (equipmentWindowCloseButton != null)
+        {
+            UiSpriteTheme.StyleButton(equipmentWindowCloseButton.image, BottomHudLayout.ButtonColor, compact: true);
+            UiSpriteTheme.StyleClose(equipmentWindowCloseButton);
+            equipmentWindowCloseButton.onClick.AddListener(CloseEquipmentWindow);
+        }
         if (equipmentWindow != null) equipmentWindow.gameObject.SetActive(false);
 
         if (cellTemplate != null)
@@ -166,6 +177,23 @@ public class EmployeeManagePanel : BasePanel
 
         if (threatResponseButton == null) threatResponseButton = CreateThreatResponseButton();
         if (threatResponseButton != null) threatResponseButton.onClick.AddListener(CycleThreatResponse);
+
+        foreach (var button in new[] { foodPolicyButton, threatResponseButton, skillButton })
+            if (button != null) UiSpriteTheme.StyleButton(button.image, BottomHudLayout.ButtonColor);
+
+        var theme = UiSpriteTheme.Current;
+        foreach (var button in new[] { foodMinusButton, drugMinusButton, erosionMinusButton })
+        {
+            if (button == null) continue;
+            UiSpriteTheme.StyleButton(button.image, BottomHudLayout.ButtonColor, compact: true);
+            UiSpriteTheme.StyleIcon(button, theme?.minusIcon, Color.white);
+        }
+        foreach (var button in new[] { foodPlusButton, drugPlusButton, erosionPlusButton })
+        {
+            if (button == null) continue;
+            UiSpriteTheme.StyleButton(button.image, BottomHudLayout.ButtonColor, compact: true);
+            UiSpriteTheme.StyleIcon(button, theme?.plusIcon, Color.white);
+        }
     }
 
     /// <summary>씬에 대응 버튼이 없으면 '음식 기준' 버튼을 복제해 바로 아래에 둔다</summary>
@@ -485,7 +513,10 @@ public class EmployeeManagePanel : BasePanel
                 label.text = data == null ? EquipmentSlotNames.Label(slot)
                            : sprite != null ? "" : data.itemData?.itemName;
 
-            if (button.targetGraphic != null) button.targetGraphic.color = windowSlot == slot ? SLOT_ON : SLOT_OFF;
+            var theme = UiSpriteTheme.Current;
+            var slotFrame = windowSlot == slot ? theme?.selectedSlot : theme?.slot;
+            if (!UiSpriteTheme.Apply(button.image, slotFrame, Color.white) && button.targetGraphic != null)
+                button.targetGraphic.color = windowSlot == slot ? SLOT_ON : SLOT_OFF;
         }
     }
 

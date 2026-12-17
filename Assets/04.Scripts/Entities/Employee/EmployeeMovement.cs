@@ -114,7 +114,6 @@ public class EmployeeMovement : MonoBehaviour
 
     // 컴포넌트 참조
     private Rigidbody2D rb;
-    private Collider2D col;
     private Employee employee;
     private EmployeeErosionController erosionController;
     private EmployeeStatsController statsController;
@@ -168,7 +167,6 @@ public class EmployeeMovement : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
-        col = GetComponent<Collider2D>();
         employee = GetComponent<Employee>();
         erosionController = GetComponent<EmployeeErosionController>();
         statsController = GetComponent<EmployeeStatsController>();
@@ -184,24 +182,13 @@ public class EmployeeMovement : MonoBehaviour
             originalBodyType = rb.bodyType;
         }
 
-        // 레이어 — 떨어진 아이템(DroppedItems)과의 충돌은 Physics2D 충돌 매트릭스에서 꺼 둠
+        // 직원·적·떨어진 아이템과의 충돌은 Physics2D 레이어 매트릭스에서 끈다.
         int empLayer = LayerMask.NameToLayer("Employee");
         if (empLayer >= 0) gameObject.layer = empLayer;
 
-        if (col == null)
-        {
+        if (GetComponent<Collider2D>() == null)
             Debug.LogWarning("[EmployeeMovement] Collider2D가 없습니다.");
-        }
-        else
-        {
-            foreach (var other in AllColliders)
-                if (other != null) Physics2D.IgnoreCollision(col, other);
-            AllColliders.Add(col);
-        }
     }
-
-    /// <summary>직원 충돌체 전체 — 새 직원이 기존 직원 전부와 충돌을 끄는 데 씀</summary>
-    private static readonly List<Collider2D> AllColliders = new List<Collider2D>();
 
     void Start()
     {
@@ -234,7 +221,6 @@ public class EmployeeMovement : MonoBehaviour
     private void OnDestroy()
     {
         CancelMoveTask();
-        AllColliders.Remove(col);
 
         if (_hasSightCenter)
             FogOfWarManager.instance?.RemoveEmployeeSight(_lastSightCenter);

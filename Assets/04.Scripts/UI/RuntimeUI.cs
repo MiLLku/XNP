@@ -28,6 +28,7 @@ public static class RuntimeUI
         rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
         if (!panel.TryGetComponent(out Image bg)) bg = panel.gameObject.AddComponent<Image>();
         bg.color = PANEL_BG;
+        UiSpriteTheme.AddFrame(bg, UiSpriteTheme.Current?.panel);
 
         if (!panel.TryGetComponent(out VerticalLayoutGroup vlg)) vlg = panel.gameObject.AddComponent<VerticalLayoutGroup>();
         vlg.padding = new RectOffset(12, 12, 10, 12);
@@ -97,12 +98,14 @@ public static class RuntimeUI
     {
         var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
         go.transform.SetParent(parent, false);
-        go.GetComponent<Image>().color = color;
+        UiSpriteTheme.StyleButton(go.GetComponent<Image>(), color,
+            selected: color == BTN_ON || color == BottomHudLayout.SelectedColor,
+            compact: width > 0 && width <= 52f);
         var b = go.GetComponent<Button>();
         b.onClick.AddListener(onClick);
         var le = go.GetComponent<LayoutElement>();
-        if (width > 0) le.preferredWidth = le.minWidth = width;
-        le.minHeight = ROW_H;
+        le.preferredWidth = le.minWidth = Mathf.Max(0, width);
+        le.preferredHeight = le.minHeight = ROW_H;
 
         var t = Text(go.transform, label, 14);
         t.alignment = TextAlignmentOptions.Center;
