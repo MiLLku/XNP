@@ -104,7 +104,8 @@ public class ZoneModeBarUI : MonoBehaviour
         if (content == null || managePanel == null || assignListContainer == null || manageListContainer == null) return;
         var surface = (RectTransform)content.transform;
         BottomHudLayout.Inset(surface, 0, 0, 0, 0);
-        BottomHudLayout.AddImage(surface, BottomHudLayout.PanelColor, raycast: true);
+        UiSpriteTheme.AddFrame(BottomHudLayout.AddImage(surface, BottomHudLayout.PanelColor, raycast: true),
+            UiSpriteTheme.Current?.panel);
         var assignScroll = assignListContainer.GetComponentInParent<ScrollRect>(true);
         var manageScroll = manageListContainer.GetComponentInParent<ScrollRect>(true);
         if (assignScroll == null || manageScroll == null) return;
@@ -135,6 +136,10 @@ public class ZoneModeBarUI : MonoBehaviour
             closeLabel.color = BottomHudLayout.CloseColor;
             closeLabel.fontSize = 24;
         }
+        if (createButton != null) UiSpriteTheme.StyleButton(createButton.image, BottomHudLayout.ButtonColor);
+        if (manageButton != null) UiSpriteTheme.StyleButton(manageButton.image, BottomHudLayout.ButtonColor);
+        if (cancelButton != null) UiSpriteTheme.StyleButton(cancelButton.image, BottomHudLayout.ButtonColor, compact: true);
+        UiSpriteTheme.StyleClose(cancelButton);
         if (statusText != null)
             BottomHudLayout.Place((RectTransform)statusText.transform, Vector2.zero, Vector2.zero,
                 new Vector2(12, 10), new Vector2(BottomHudLayout.PanelWidth - 48, 27));

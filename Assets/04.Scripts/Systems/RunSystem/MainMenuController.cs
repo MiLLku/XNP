@@ -79,7 +79,7 @@ public class MainMenuController : MonoBehaviour
     {
         selectedDifficulty = order;
         foreach (var (button, o) in difficultyButtons)
-            button.GetComponent<Image>().color = o == order ? RuntimeUI.BTN_ON : RuntimeUI.BTN;
+            UiSpriteTheme.StyleButton(button.image, o == order ? RuntimeUI.BTN_ON : RuntimeUI.BTN, selected: o == order);
     }
 
     private static void NewGame()

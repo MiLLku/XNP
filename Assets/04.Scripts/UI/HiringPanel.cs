@@ -25,7 +25,7 @@ public class HiringPanel : BasePanel
     private void Awake()
     {
         var root = (RectTransform)transform;
-        AddImage(root, PanelColor, raycast: true);
+        UiSpriteTheme.AddFrame(AddImage(root, PanelColor, raycast: true), UiSpriteTheme.Current?.panel);
 
         var title = TextAt(root, "직원 채용", 27, 20, -12, 350, 38);
         title.fontStyle = FontStyles.Bold;
@@ -36,6 +36,7 @@ public class HiringPanel : BasePanel
         var closeText = close.GetComponentInChildren<TMP_Text>();
         closeText.fontSize = 29;
         closeText.color = CloseColor;
+        UiSpriteTheme.StyleClose(close);
 
         cardContainer = MakeRect(root, "HiringCandidates");
         Inset(cardContainer, 20, 78, 20, 84);
@@ -202,7 +203,9 @@ public class HiringPanel : BasePanel
         selected = selected == index ? -1 : index;
         for (int i = 0; i < cards.Count; i++)
         {
-            cards[i].surface.color = i == selected ? SelectedColor : CardColor;
+            if (!UiSpriteTheme.Apply(cards[i].surface, UiSpriteTheme.Current?.card,
+                i == selected ? new Color(0.7f, 1f, 0.96f) : Color.white))
+                cards[i].surface.color = i == selected ? SelectedColor : CardColor;
             cards[i].stripe.enabled = i == selected;
         }
         RefreshActions();
@@ -263,7 +266,6 @@ public class HiringPanel : BasePanel
         var button = RuntimeUI.Btn(parent, label, size.x, action, color);
         button.name = name;
         Place((RectTransform)button.transform, corner, corner, pos, size);
-        StyleCard(button.image);
         button.GetComponentInChildren<TMP_Text>().fontSize = 18;
         return button;
     }

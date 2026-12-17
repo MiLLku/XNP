@@ -56,7 +56,7 @@ public partial class ResearchTreePanel
         header.anchorMax = Vector2.one;
         header.offsetMin = new Vector2(0, -76);
         header.offsetMax = Vector2.zero;
-        AddImage(header, PanelColor, raycast: true);
+        UiSpriteTheme.AddFrame(AddImage(header, PanelColor, raycast: true), UiSpriteTheme.Current?.bar);
         var edge = MakeRect(header, "HeaderRule");
         edge.anchorMin = Vector2.zero;
         edge.anchorMax = Vector2.right;
@@ -74,6 +74,7 @@ public partial class ResearchTreePanel
         var closeLabel = closeButton.GetComponentInChildren<TMP_Text>();
         closeLabel.fontSize = 32;
         closeLabel.color = CloseColor;
+        UiSpriteTheme.StyleClose(closeButton);
 
         BuildResearchProgress(header);
         BuildNodeDetail(root);
@@ -121,6 +122,7 @@ public partial class ResearchTreePanel
         var close = ButtonAt(detailSurface, "ClearResearchSelection", "×", Vector2.one,
             new Vector2(-12, -12), new Vector2(38, 34), ButtonColor);
         close.GetComponentInChildren<TMP_Text>().color = CloseColor;
+        UiSpriteTheme.StyleClose(close);
         close.onClick.AddListener(() => SelectNode(null));
 
         var viewport = MakeRect(detailSurface, "DetailViewport");
@@ -188,7 +190,6 @@ public partial class ResearchTreePanel
         button.name = name;
         button.onClick.RemoveAllListeners();
         Place((RectTransform)button.transform, corner, corner, offset, size);
-        StyleCard(button.image);
         return button;
     }
 

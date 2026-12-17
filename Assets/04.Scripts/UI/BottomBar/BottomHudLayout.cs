@@ -40,7 +40,11 @@ internal static class BottomHudLayout
     internal static void DockPanel(RectTransform rect)
     {
         Dock(rect, PanelBottom, new Vector2(PanelWidth, PanelHeight));
-        if (rect.TryGetComponent(out Image bg)) bg.color = PanelColor;
+        if (rect.TryGetComponent(out Image bg))
+        {
+            bg.color = PanelColor;
+            UiSpriteTheme.AddFrame(bg, UiSpriteTheme.Current?.panel);
+        }
     }
 
     internal static void Dock(RectTransform rect, float bottom, Vector2 size)
@@ -69,10 +73,13 @@ internal static class BottomHudLayout
     internal static void StyleRoundButton(Button button, string label, float diameter, bool close = false)
     {
         if (button == null) return;
-        if (circle == null) circle = MakeShape("HUD Circle", 24, false);
-        button.image.sprite = circle;
-        button.image.type = Image.Type.Simple;
-        button.image.color = ButtonColor;
+        SetRoundState(button, false);
+        if (button.image.sprite == null)
+        {
+            if (circle == null) circle = MakeShape("HUD Circle", 24, false);
+            button.image.sprite = circle;
+            button.image.type = Image.Type.Simple;
+        }
         var layout = button.GetComponent<LayoutElement>() ?? button.gameObject.AddComponent<LayoutElement>();
         layout.minWidth = layout.preferredWidth = layout.minHeight = layout.preferredHeight = diameter;
         layout.flexibleWidth = layout.flexibleHeight = 0;
@@ -88,10 +95,21 @@ internal static class BottomHudLayout
         text.alignment = TextAlignmentOptions.Center;
         text.color = close ? CloseColor : TextColor;
         text.raycastTarget = false;
+        if (close) UiSpriteTheme.StyleClose(button);
+    }
+
+    internal static void SetRoundState(Button button, bool selected)
+    {
+        if (button == null || button.image == null) return;
+        var theme = UiSpriteTheme.Current;
+        var sprite = selected ? theme?.selectedRoundButton : theme?.roundButton;
+        if (!UiSpriteTheme.Apply(button.image, sprite, Color.white, preserveAspect: true))
+            button.image.color = selected ? SelectedColor : ButtonColor;
     }
 
     internal static void StyleCard(Image image)
     {
+        if (UiSpriteTheme.Apply(image, UiSpriteTheme.Current?.card, Color.white)) return;
         if (card == null) card = MakeShape("HUD Rounded Card", 11, true);
         image.sprite = card;
         image.type = Image.Type.Sliced;

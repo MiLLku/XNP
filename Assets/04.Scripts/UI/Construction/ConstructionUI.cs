@@ -68,11 +68,11 @@ public class ConstructionUI : BasePanel
     private void BuildLayout()
     {
         var root = (RectTransform)transform;
-        AddImage(root, BorderColor, raycast: true);
+        AddImage(root, PanelColor, raycast: true);
 
         var body = MakeRect(root, "BuildingListSurface");
         Inset(body, 1, 1, 1, 44);
-        AddImage(body, PanelColor);
+        UiSpriteTheme.AddFrame(AddImage(body, PanelColor), UiSpriteTheme.Current?.panel);
 
         var header = MakeRect(root, "CategoryBar");
         header.anchorMin = new Vector2(0, 1);
@@ -102,6 +102,7 @@ public class ConstructionUI : BasePanel
         var closeText = close.GetComponentInChildren<TMP_Text>();
         closeText.fontSize = 30;
         closeText.color = CloseColor;
+        UiSpriteTheme.StyleClose(close);
 
         grid = MakeRect(body, "BuildingGrid");
         Place(grid, Vector2.up, Vector2.up, new Vector2(16, -14), new Vector2(PanelWidth - 34, 290));
@@ -128,7 +129,6 @@ public class ConstructionUI : BasePanel
         placeButton = CreateButton(body, "배치", PlaceBuilding, SelectedColor);
         placeButton.name = "PlaceBuilding";
         Place((RectTransform)placeButton.transform, Vector2.zero, Vector2.zero, new Vector2(620, 18), new Vector2(138, 42));
-        StyleCard(placeButton.image);
 
         pager = MakeRect(body, "BuildingPages");
         Place(pager, Vector2.right, Vector2.right, new Vector2(-16, 18), new Vector2(150, 42));
@@ -141,8 +141,6 @@ public class ConstructionUI : BasePanel
         pageLabel = RuntimeUI.Text(pager, "", 17, flexible: true);
         pageLabel.alignment = TextAlignmentOptions.Center;
         next = CreateButton(pager, "›", () => ChangePage(1), ButtonColor, 38);
-        StyleCard(previous.image);
-        StyleCard(next.image);
     }
 
     private static Button CreateButton(Transform parent, string label, UnityEngine.Events.UnityAction action,
@@ -175,7 +173,7 @@ public class ConstructionUI : BasePanel
         foreach (var (key, tab) in tabs)
         {
             bool active = key == category;
-            tab.button.image.color = active ? PanelColor : TabColor;
+            UiSpriteTheme.StyleButton(tab.button.image, active ? PanelColor : TabColor, selected: active);
             tab.separator.enabled = !active;
         }
         RefreshBuildingList();
@@ -244,7 +242,12 @@ public class ConstructionUI : BasePanel
         placeButton.gameObject.SetActive(data != null);
         description.text = data == null ? "" : data.description;
         foreach (var card in cards)
-            card.background.color = card.data == data ? SelectedColor : ButtonColor;
+        {
+            bool selected = card.data == data;
+            if (!UiSpriteTheme.Apply(card.background, UiSpriteTheme.Current?.card,
+                selected ? new Color(0.7f, 1f, 0.96f) : Color.white))
+                card.background.color = selected ? SelectedColor : ButtonColor;
+        }
         RefreshCosts();
     }
 
@@ -257,8 +260,11 @@ public class ConstructionUI : BasePanel
             card.cost.color = constructionManager.HasRequiredResources(card.data) ? TextColor : CostShortColor;
         }
         if (selectedBuildingData != null)
-            placeButton.image.color = constructionManager.HasRequiredResources(selectedBuildingData)
-                ? SelectedColor : RuntimeUI.BTN_OFF;
+        {
+            bool affordable = constructionManager.HasRequiredResources(selectedBuildingData);
+            UiSpriteTheme.StyleButton(placeButton.image, affordable ? SelectedColor : RuntimeUI.BTN_OFF,
+                selected: affordable);
+        }
     }
 
     private static string CostText(BuildingData data)

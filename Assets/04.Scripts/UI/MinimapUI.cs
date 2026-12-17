@@ -57,6 +57,17 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
         visibleCells = maxVisibleCells;
         zoomInButton?.onClick.AddListener(() => SetZoom(visibleCells / zoomStep));
         zoomOutButton?.onClick.AddListener(() => SetZoom(visibleCells * zoomStep));
+        var theme = UiSpriteTheme.Current;
+        if (zoomInButton != null)
+        {
+            UiSpriteTheme.Apply(zoomInButton.image, theme?.squareButton, Color.white);
+            UiSpriteTheme.StyleIcon(zoomInButton, theme?.plusIcon, Color.white);
+        }
+        if (zoomOutButton != null)
+        {
+            UiSpriteTheme.Apply(zoomOutButton.image, theme?.squareButton, Color.white);
+            UiSpriteTheme.StyleIcon(zoomOutButton, theme?.minusIcon, Color.white);
+        }
 
         texture = new Texture2D(GameMap.MAP_WIDTH, GameMap.MAP_HEIGHT, TextureFormat.RGBA32, false)
         {

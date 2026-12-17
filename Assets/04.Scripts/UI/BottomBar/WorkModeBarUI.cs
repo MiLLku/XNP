@@ -70,7 +70,8 @@ public class WorkModeBarUI : MonoBehaviour
     {
         if (buildButton == null) return;
         var root = (RectTransform)transform;
-        BottomHudLayout.StyleCard(BottomHudLayout.AddImage(root, BottomHudLayout.PanelColor, raycast: true));
+        var background = BottomHudLayout.AddImage(root, BottomHudLayout.PanelColor, raycast: true);
+        UiSpriteTheme.AddFrame(background, UiSpriteTheme.Current?.bar);
 
         var container = (RectTransform)buildButton.transform.parent;
         BottomHudLayout.Inset(container, 12, 8, 12, 8);
@@ -143,6 +144,6 @@ public class WorkModeBarUI : MonoBehaviour
     {
         if (btn == null) return;
         var img = btn.GetComponent<Image>();
-        if (img != null) img.color = active ? BottomHudLayout.SelectedColor : BottomHudLayout.ButtonColor;
+        if (img != null) BottomHudLayout.SetRoundState(btn, active);
     }
 }
