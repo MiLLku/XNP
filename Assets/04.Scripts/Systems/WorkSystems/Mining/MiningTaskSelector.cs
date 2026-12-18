@@ -125,7 +125,6 @@ public class MiningTaskSelector
         Vector2Int taskTile = GetTaskTile(task);
         var mining = task.target as MiningOrder;
         var build = task.target as BuildOrder;
-        bool requiresWorkSight = task.target is HarvestOrder;
         Vector2Int footprint = build?.buildingData != null ? build.buildingData.size : Vector2Int.one;
         bool multiCellBuild = context.work != null && (footprint.x > 1 || footprint.y > 1);
         var origin = new Vector3Int(taskTile.x, taskTile.y, 0);
@@ -175,7 +174,7 @@ public class MiningTaskSelector
             bool verifiedDelivery = task.target is WithdrawOrder withdraw && withdraw.request?.receiver is ConstructionSite;
             bool reachable = multiCellBuild
                 ? context.work.FindWorkablePositionForTarget(origin, footprint) != Vector3.zero
-                : verifiedDelivery || IsTaskReachable(taskTile, context, mining, requiresWorkSight);
+                : verifiedDelivery || IsTaskReachable(taskTile, context, mining);
             if (!reachable)
             {
                 return float.MinValue; // 도달 불가능
@@ -284,7 +283,7 @@ public class MiningTaskSelector
         return false;
     }
 
-    private bool IsTaskReachable(Vector2Int taskTile, WorkerContext context, MiningOrder mining, bool requiresWorkSight)
+    private bool IsTaskReachable(Vector2Int taskTile, WorkerContext context, MiningOrder mining)
     {
         // ── 1단계: 연결 성분 선판정 (O(1)) ──────────────────────────────
         // 성분이 다르면 경로가 존재할 수 없으므로 A* 없이 즉시 배제한다.
@@ -292,7 +291,7 @@ public class MiningTaskSelector
         var reachability = reachabilityMap ?? ReachabilityMap.Current;
         if (reachability != null)
         {
-            var workPositions = GetPotentialWorkPositions(taskTile, context, mining, requiresWorkSight);
+            var workPositions = GetPotentialWorkPositions(taskTile, context, mining);
             bool anyPossible = workPositions.Any(
                 pos => reachability.IsReachable(context.footTile, pos, PathOptions.Default));
 
@@ -309,11 +308,11 @@ public class MiningTaskSelector
         //   실제 이동은 EmployeeWork.AssignWork 에서 별도의 위치 탐색으로 처리합니다.
         if (!context.pathfinder.IsValidPosition(context.footTile))
         {
-            return GetPotentialWorkPositions(taskTile, context, mining, requiresWorkSight).Count > 0;
+            return GetPotentialWorkPositions(taskTile, context, mining).Count > 0;
         }
 
         // 작업 가능한 위치 중 하나라도 도달 가능하면 OK
-        var positions = GetPotentialWorkPositions(taskTile, context, mining, requiresWorkSight);
+        var positions = GetPotentialWorkPositions(taskTile, context, mining);
         foreach (var pos in positions)
         {
             if (pos == context.footTile)
@@ -343,8 +342,7 @@ public class MiningTaskSelector
     /// 작업 대상 타일에 대해 작업 가능한 작업자 발 위치들을 반환
     /// 타겟 기준이 아닌, "이 위치에 서면 타겟을 작업할 수 있다"는 위치들
     /// </summary>
-    private List<Vector2Int> GetPotentialWorkPositions(Vector2Int taskTile, WorkerContext context, MiningOrder mining,
-        bool requiresWorkSight = false)
+    private List<Vector2Int> GetPotentialWorkPositions(Vector2Int taskTile, WorkerContext context, MiningOrder mining)
     {
         List<Vector2Int> positions = new List<Vector2Int>();
 
@@ -373,7 +371,9 @@ public class MiningTaskSelector
                 // 해당 위치에서 타겟이 작업 범위 내인지 확인
                 if (!IsInWorkRange(candidateFootPos, taskTile))
                     continue;
-                if (requiresWorkSight && context.work != null && !context.work.IsPositionInWorkRangeFrom(
+                // 실제 배정(EmployeeWork.FindWorkablePositionForTarget)과 같은 시야 판정 — 채굴도 빼면
+                // 대각선 아래처럼 시야가 막힌 자리를 '닿는다'고 골라 놓고 배정에서 거부돼 맡기·취소가 끝없이 되풀이됐다
+                if (context.work != null && !context.work.IsPositionInWorkRangeFrom(
                         new Vector3Int(candidateFootPos.x, candidateFootPos.y, 0), new Vector3Int(taskTile.x, taskTile.y, 0)))
                     continue;
 
