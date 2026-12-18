@@ -132,7 +132,8 @@ public class MiningTaskSelector
         // 1. 현재 위치에서 작업 가능한지 체크 (범위 + 시야)
         bool canWorkFromHere = multiCellBuild
             ? context.work.IsPositionInWorkRange(origin, footprint)
-            : IsInWorkRange(context.footTile, taskTile) && HasLineOfSight(context, taskTile) &&
+            : context.work != null && context.work.IsPositionInWorkRangeFrom(
+                  new Vector3Int(context.footTile.x, context.footTile.y, 0), origin) &&
               (mining == null || mining.IsSafeWorkPosition(context.footTile, context.pathfinder));
 
         // 2. 직원이 차지하고 있는 타일인지 체크
@@ -394,74 +395,6 @@ public class MiningTaskSelector
 
     #endregion
     
-    #region 시야 체크
-    
-    private bool HasLineOfSight(WorkerContext context, Vector2Int targetTile)
-    {
-        if (context.gameMap == null)
-            return true;
-        
-        Vector2Int from = context.footTile;
-        int footY = from.y;
-        int bodyY2 = from.y + 2;
-        
-        // 같은 X 좌표
-        if (from.x == targetTile.x)
-        {
-            // 위쪽 타겟
-            if (targetTile.y > bodyY2)
-            {
-                for (int y = bodyY2 + 1; y < targetTile.y; y++)
-                {
-                    if (IsSolidTile(context.gameMap, from.x, y))
-                        return false;
-                }
-            }
-            // 아래쪽 타겟
-            else if (targetTile.y < footY)
-            {
-                // 발 밑이 고체면 그 아래로 시야 차단
-                if (IsSolidTile(context.gameMap, from.x, footY))
-                    return false;
-                
-                for (int y = footY - 1; y > targetTile.y; y--)
-                {
-                    if (IsSolidTile(context.gameMap, from.x, y))
-                        return false;
-                }
-            }
-        }
-        // 다른 X 좌표 (옆)
-        else
-        {
-            // 몸통 높이는 OK
-            if (targetTile.y >= footY && targetTile.y <= bodyY2)
-                return true;
-            
-            // 위쪽
-            if (targetTile.y > bodyY2)
-            {
-                for (int y = bodyY2 + 1; y < targetTile.y; y++)
-                {
-                    if (IsSolidTile(context.gameMap, targetTile.x, y))
-                        return false;
-                }
-            }
-            // 아래쪽
-            else if (targetTile.y < footY)
-            {
-                for (int y = footY; y > targetTile.y; y--)
-                {
-                    if (IsSolidTile(context.gameMap, targetTile.x, y))
-                        return false;
-                }
-            }
-        }
-        
-        return true;
-    }
-    
-    #endregion
     
     #region 점수 계산 헬퍼
     
@@ -629,13 +562,6 @@ public class MiningTaskSelector
             Mathf.FloorToInt(pos.x),
             Mathf.FloorToInt(pos.y)
         );
-    }
-    
-    private bool IsSolidTile(GameMap gameMap, int x, int y)
-    {
-        if (!IsInBounds(x, y))
-            return false;
-        return gameMap.TileGrid[x, y] != 0;
     }
     
     private bool IsInBounds(Vector2Int pos)
