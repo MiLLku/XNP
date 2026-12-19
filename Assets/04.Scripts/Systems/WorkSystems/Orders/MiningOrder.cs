@@ -76,14 +76,19 @@ public class MiningOrder : IWorkTarget
 
     internal bool KeepsReturnPath(EmployeeMovement worker)
     {
+        var foot = worker.GetFootTile();
+        return KeepsReturnPath(worker.Pathfinder, new Vector2Int(foot.x, foot.y));
+    }
+
+    /// <summary>from에 서서 이 칸을 캐고 나서도 창고로 걸어 돌아갈 수 있는지 (작업 고르기에서 미리 보는 용도)</summary>
+    internal bool KeepsReturnPath(TilePathfinder before, Vector2Int from)
+    {
         var map = MapGenerator.instance?.GameMapInstance;
         var stockpiles = StockpileManager.instance;
-        var before = worker.Pathfinder;
         var removed = new Vector2Int(position.x, position.y);
         if (map == null || stockpiles == null || before == null ||
             !before.IsValidPosition(removed + Vector2Int.up)) return true;
 
-        var from = worker.GetFootTile();
         var after = new TilePathfinder(map, removed);
         bool hadReturnPath = false;
         foreach (var stockpile in stockpiles.All)

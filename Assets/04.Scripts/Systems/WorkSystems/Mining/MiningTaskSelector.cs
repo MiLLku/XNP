@@ -316,11 +316,16 @@ public class MiningTaskSelector
         var positions = GetPotentialWorkPositions(taskTile, context, mining);
         foreach (var pos in positions)
         {
+            // 캐고 나면 돌아올 길이 끊기는 자리는 다 캔 뒤 EmployeeWork가 거부한다 — 미리 빼지 않으면
+            // 직원들이 같은 칸을 끝까지 파고 버리기를 번갈아 끝없이 되풀이했다 (돌 한 칸 못 얻고 며칠)
+            if (mining != null && !mining.KeepsReturnPath(context.pathfinder, pos))
+                continue;
+
             if (pos == context.footTile)
                 return true;
 
             // 채광 외 작업은 돌아올 길도 있어야 한다 — 사다리 없이 뛰어내려야만 닿는 웅덩이 안의 수확·제초에 보내면
-            // 다시 올라오지 못해 그 안에서 굶어 죽었다 (채광은 MiningOrder.KeepsReturnPath가 따로 본다)
+            // 다시 올라오지 못해 그 안에서 굶어 죽었다
             if (GetPathLength(context, pos) >= 0 && (mining != null || CanReturnFrom(context, pos)))
                 return true;
         }
