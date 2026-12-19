@@ -42,7 +42,7 @@ MonoBehaviour:
     attackSpeed: 0.6
     attackDamage: 20
     attackRange: 1.5
-    meleeErosionOnHit: 80
+    meleeErosionOnHit: 30
     size: 1
     aoeErosionPerSecond: 40
     aoeErosionRange: 2

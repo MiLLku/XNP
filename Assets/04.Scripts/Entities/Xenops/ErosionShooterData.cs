@@ -24,7 +24,7 @@ public class ErosionShooterData : XenopsData
     [Min(0.5f)] public float projectileLifetime = 3f;
 
     [Tooltip("피격 1회당 적용되는 침식량")]
-    [Min(0f)] public float erosionOnHit = 12f;
+    [Min(0f)] public float erosionOnHit = 5f;
 
     [Tooltip("피격 1회당 체력 직접 피해량 — 메인은 침식, 체력 피해는 최소치")]
     [Min(0f)] public float healthDamageOnHit = 1f;
