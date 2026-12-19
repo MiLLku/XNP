@@ -92,13 +92,6 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
     /// <summary>이번 판정에서 벗어난 키 (작업 버퍼)</summary>
     private readonly List<string> expiredEntitySourceKeys = new List<string>();
 
-    /// <summary>
-    /// 적 개체별로 공격(투사체·피격)으로 지금까지 준 침식 — 개체당 상한 판정용. 오라분은 출처 내역에서 따로 읽는다.
-    /// 개체가 죽거나 사라지면 지운다. 세이브하지 않는다 — 불러오면 0부터 다시 센다.
-    /// </summary>
-    private readonly Dictionary<Xenops, float> enemyAttackErosion = new Dictionary<Xenops, float>();
-    private readonly List<Xenops> enemyPruneBuffer = new List<Xenops>();
-
     #endregion
 
     #region 캐시
@@ -364,42 +357,14 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
         => AddErosionClamped(rawAmount, sourceKey, displayName, float.MaxValue);
 
     /// <summary>
-    /// 적 개체의 공격으로 오는 침식 — 그 개체가 이 직원에게 준 침식(오라 + 공격)이
-    /// 개체당 상한(<see cref="HostileCombatStats.ErosionCapPerEmployee"/>)에 닿으면 더 오르지 않는다.
+    /// 적 개체의 공격(투사체·피격)으로 오는 침식 — 방 환경 침식처럼 견딜 수 있는 침식을 넘은 만큼만 받는다 (사용자 결정).
+    /// 받는 양 = max(0, 공격 침식 − 견딜 수 있는 침식) × 받는 침식 배율. 적 한 마리당 상한은 없다 (사용자 결정으로 삭제).
     /// </summary>
     public void AddErosionFrom(Xenops enemy, float rawAmount, string sourceKey, string displayName)
     {
-        if (enemy == null || enemy.Data == null || enemy.Data.hostileStats == null)
-        {
-            AddErosion(rawAmount, sourceKey, displayName);
-            return;
-        }
-        // 공격 침식도 오라와 같은 문턱 — 이 공격 하나의 침식이 견딜 수 있는 침식보다 작아야 막는다 (같으면 받는다, 주변 적 수와 무관)
-        if (rawAmount < ErosionTolerance) return;
-        float room = EnemyErosionRoom(enemy);
-        if (room <= 0f) return;
-        float applied = AddErosionClamped(rawAmount, sourceKey, displayName, room);
-        enemyAttackErosion.TryGetValue(enemy, out float given);
-        enemyAttackErosion[enemy] = given + applied;
-    }
-
-    /// <summary>이 개체에게서 더 받을 수 있는 침식량 (상한 − 공격 누적 − 지금 걸린 오라)</summary>
-    private float EnemyErosionRoom(Xenops enemy, bool includeAura = true)
-    {
-        PruneEnemyErosion();
-        enemyAttackErosion.TryGetValue(enemy, out float given);
-        float aura = includeAura ? GetErosionFromSource(ErosionSource.AuraKey(enemy.InstanceId)) : 0f;
-        return enemy.Data.hostileStats.ErosionCapPerEmployee - given - aura;
-    }
-
-    /// <summary>죽었거나 사라진 개체의 기록을 지운다</summary>
-    private void PruneEnemyErosion()
-    {
-        if (enemyAttackErosion.Count == 0) return;
-        enemyPruneBuffer.Clear();
-        foreach (var kv in enemyAttackErosion)
-            if (kv.Key == null || !kv.Key.isActiveAndEnabled) enemyPruneBuffer.Add(kv.Key);
-        foreach (var x in enemyPruneBuffer) enemyAttackErosion.Remove(x);
+        float over = rawAmount - ErosionTolerance;
+        if (over <= 0f) return;
+        AddErosion(over, sourceKey, displayName);
     }
 
     /// <returns>실제로 오른 침식량</returns>
@@ -590,13 +555,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             coveredByAny = true;
             activeEntitySourceKeys.Add(source.ErosionSourceKey);
 
-            // 적 개체의 오라는 그 개체의 남은 상한까지만 (공격으로 이미 준 만큼 빠진다)
-            float maxApplied = float.MaxValue;
-            var owner = (source as HostileErosionAura)?.Owner;
-            if (owner != null && owner.Data != null && owner.Data.hostileStats != null)
-                maxApplied = EnemyErosionRoom(owner, includeAura: false);
-
-            SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount, maxApplied);
+            SetConditionalErosion(source.ErosionSourceKey, source.ErosionSourceName, source.FixedErosionAmount);
         }
 
         // 범위를 벗어난 개체 발원지의 침식을 돌려준다
@@ -620,7 +579,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
     /// 개체 발원지 하나의 침식이 정확히 <paramref name="amount"/>만큼 걸려 있게 맞춥니다.
     /// 이미 그만큼 걸려 있으면 아무것도 하지 않습니다 — 시간이 지나도 늘지 않는 이유입니다.
     /// </summary>
-    private void SetConditionalErosion(string sourceKey, string displayName, float amount, float maxApplied = float.MaxValue)
+    private void SetConditionalErosion(string sourceKey, string displayName, float amount)
     {
         float current = GetErosionFromSource(sourceKey);
         if (current >= amount)
@@ -629,7 +588,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
             return;
         }
 
-        AddErosionClamped(amount - current, sourceKey, displayName, maxApplied - current);
+        AddErosion(amount - current, sourceKey, displayName);
         appliedEntitySourceKeys.Add(sourceKey);
     }
 

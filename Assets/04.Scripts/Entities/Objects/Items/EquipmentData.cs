@@ -78,7 +78,7 @@ public class EquipmentData : ScriptableObject
     [Min(0)] public int heatTolerance = 0;
 
     [Tooltip("견딜 수 있는 침식. 착용 장비끼리 합산합니다.\n" +
-             "그 칸의 침식이 합산 이하면 전부 막고, 넘으면 그 칸 침식을 전부 받습니다(문턱).")]
+             "방 침식과 적 공격 한 번의 침식은 이 값을 넘은 만큼만 받고, 적 오라는 하나하나 비교해 이 값보다 작으면 막고 같거나 크면 그 오라를 전부 받습니다.")]
     [Min(0)] public int erosionTolerance = 0;
 
     [Tooltip("착용하면 적(제놉스)의 공격 대상 선정에서 빠집니다. 광역 피해(폭발·산성 등)는 그대로 받습니다.")]

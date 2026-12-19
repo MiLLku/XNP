@@ -46,7 +46,6 @@ MonoBehaviour:
     size: 1
     aoeErosionPerSecond: 5
     aoeErosionRange: 3
-    erosionCapPerEmployee: -1
     subdueDropItemId: 0
     subdueDropAmount: 1
     erosionCrystalDropChance: 0.03

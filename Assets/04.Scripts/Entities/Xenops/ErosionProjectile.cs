@@ -23,7 +23,7 @@ public class ErosionProjectile : MonoBehaviour, IPoolable
     private float _lifetime;
     private bool  _isReturned;
 
-    /// <summary>쏜 개체 — 개체당 침식 상한 판정용 (없으면 상한 없이 적용)</summary>
+    /// <summary>쏜 개체 — 피격 침식의 출처</summary>
     public Xenops Owner { get; set; }
 
     private Rigidbody2D _rb;

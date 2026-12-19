@@ -200,7 +200,7 @@ public class HostileCombatStats
     [Tooltip("근접 적이 벽·건물에 주는 피해 (0 = 공격력과 같음). 사람에게는 약해도 벽은 뚫어야 하는 적에 쓴다")]
     [Min(0)] public float structureDamage = 0f;
 
-    [Tooltip("근접 공격 한 번이 직원에게 주는 침식량 (0 = 없음, 원거리 적은 각자 데이터를 쓴다)")]
+    [Tooltip("근접 공격 한 번이 직원에게 주는 침식량 — 견딜 수 있는 침식을 넘은 만큼만 들어간다 (0 = 없음, 원거리 적은 각자 데이터를 쓴다)")]
     [Min(0)] public float meleeErosionOnHit = 0f;
 
     [Header("범위 침식 (모든 개체형 공통)")]
@@ -210,14 +210,8 @@ public class HostileCombatStats
     [Tooltip("범위 침식 반경 (블럭 수)")]
     [Min(0)] public float aoeErosionRange = 3f;
 
-    [Tooltip("절대 침식 오라 — 반경(aoeErosionRange) 안의 직원에게 초당 이만큼 침식을 올린다. 방어구의 침식 무시와 개체당 상한을 무시하고, 범위를 벗어나도 돌려주지 않는다. 여러 마리면 합산. 0 = 없음 (사용자 결정: 직원이 변이한 변이체용)")]
+    [Tooltip("절대 침식 오라 — 반경(aoeErosionRange) 안의 직원에게 초당 이만큼 침식을 올린다. 방어구의 침식 무시를 무시하고, 범위를 벗어나도 돌려주지 않는다. 여러 마리면 합산. 0 = 없음 (사용자 결정: 직원이 변이한 변이체용)")]
     [Min(0)] public float absoluteErosionAuraPerSecond = 0f;
-
-    [Tooltip("이 개체 하나가 직원 한 명에게 줄 수 있는 침식 총량(오라 + 공격). 음수면 60.")]
-    public float erosionCapPerEmployee = -1f;
-
-    /// <summary>직원 한 명당 이 개체에게서 받을 수 있는 침식 상한</summary>
-    public float ErosionCapPerEmployee => erosionCapPerEmployee >= 0f ? erosionCapPerEmployee : 60f; // shortcut: 임시 수치
 
     [Header("드랍")]
     [Tooltip("제압/사망 시 드랍 아이템 ID (0 = 없음)")]

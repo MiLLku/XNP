@@ -46,7 +46,6 @@ MonoBehaviour:
     aoeErosionPerSecond: 0
     aoeErosionRange: 6
     absoluteErosionAuraPerSecond: 1
-    erosionCapPerEmployee: -1
     subdueDropItemId: 16
     subdueDropAmount: 1
   projectilePrefab: {fileID: 1201937194289528831, guid: fbb3f9640d05c064896017bed360a676, type: 3}
