@@ -93,6 +93,11 @@ public class RunStatsManager : DestroySingleton<RunStatsManager>, ISaveModule
             GameMessageBus.Subscribe<EmployeeRemovedMessage>(m =>
             {
                 if (m.employee != null && m.employee.State == EmployeeState.Dead) stats.staffDead++;
+            }),
+            GameMessageBus.Subscribe<EmployeeMutatedMessage>(m =>
+            {
+                // 사망으로 이미 집계된 경우를 제외하고 변이로 잃은 직원도 기록한다.
+                if (m.employee != null && m.employee.State != EmployeeState.Dead) stats.staffDead++;
             }));
     }
 
