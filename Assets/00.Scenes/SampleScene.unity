@@ -43636,7 +43636,7 @@ MonoBehaviour:
   spawnerDistance: {x: 15, y: 30}
   disguiseWeight: 10
   erodedHumansWeight: 12
-  erodedHumanPointsPerEnemy: 15
+  erodedHumanPointsPerEnemy: 28
   splitWeight: 15
   splitThreatFactor: 0.8
   splitPointCount: {x: 3, y: 4}

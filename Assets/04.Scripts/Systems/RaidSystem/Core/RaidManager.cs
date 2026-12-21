@@ -137,7 +137,8 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
 
     [Header("침식된 인간 습격 — 무작위 장비를 입은 침식된 사람들 (임시 수치)")]
     [Min(0f)] [SerializeField] private float erodedHumansWeight = 12f;
-    [Min(1f)] [SerializeField] private float erodedHumanPointsPerEnemy = 15f;
+    [Tooltip("한 마리가 차지하는 위협 점수 — 무장한 원거리 적이라 일반(16)보다 훨씬 크게. 15일 때 Ⅱ단계에 7~9마리가 와 기지가 몇 분 만에 무너졌다")]
+    [Min(1f)] [SerializeField] private float erodedHumanPointsPerEnemy = 28f;
 
     [Header("분산 습격 — 여러 곳에서 나눠 오는 대신 규모가 작다 (임시 수치)")]
     [Min(0f)] [SerializeField] private float splitWeight = 15f;
