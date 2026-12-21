@@ -66,8 +66,13 @@ public sealed class UiSpriteTheme : ScriptableObject
         var label = button.GetComponentInChildren<TMPro.TMP_Text>(true);
         if (label == null) return;
         label.enabled = false;
-        var icon = new GameObject("ThemeIcon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        icon.transform.SetParent(button.transform, false);
+        var icon = button.transform.Find("ThemeIcon")?.GetComponent<Image>();
+        if (icon == null)
+        {
+            icon = new GameObject("ThemeIcon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            icon.transform.SetParent(button.transform, false);
+        }
+        icon.gameObject.SetActive(true);
         var rect = icon.rectTransform;
         rect.anchorMin = rect.anchorMax = Vector2.one * 0.5f;
         rect.sizeDelta = new Vector2(22f, 22f);

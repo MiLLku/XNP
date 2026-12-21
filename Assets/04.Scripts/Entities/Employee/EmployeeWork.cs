@@ -1848,9 +1848,9 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         if (target is MiningOrder mining &&
             (movement?.HasStableFooting != true ||
              !IsPositionInWorkRange(Vector3Int.FloorToInt(mining.GetWorkPosition())) ||
-             !mining.CanRemoveSupport() || !mining.KeepsReturnPath(movement)))
+             !mining.CanRemoveSupport()))
         {
-            // 캐면 길이 끊기는 칸은 지형이 바뀌기 전엔 또 같은 결과다 — 잠시 미뤄 같은 칸만 끝없이 되캐지 않게 한다
+            // 작업 중 발판이나 작업 범위가 달라진 경우 잠시 미룬다.
             var refused = WorkSystemManager.instance != null ? WorkSystemManager.instance.GetEmployeeTask(employee) : null;
             CancelWork();
             refused?.Refuse(employee);
