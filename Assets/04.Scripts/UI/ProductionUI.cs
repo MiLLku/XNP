@@ -278,13 +278,6 @@ public class ProductionUI : BasePanel
             return;
         }
 
-        if (!EquipmentStorageManager.HasRoomForCraft(recipe.outputItem, amount * recipe.outputAmount))
-        {
-            if (_recipeItemUIs.TryGetValue(recipe, out var itemUI))
-                UpdateMakeOrderButton(recipe, itemUI);
-            return;
-        }
-
         _onStartProductionCallback?.Invoke(recipe, amount, null);
 
         UIManager.instance.HidePanel(UIPanelType.ProductionUI);
@@ -345,12 +338,12 @@ public class ProductionUI : BasePanel
                 string.Join(" · ", recipe.requiredMaterials.Select(cost => $"{cost.item?.itemName} ×{cost.amount * amount}"));
         }
 
-        itemUI.makeOrderButton.interactable = hasMaterials && hasStorage;
+        itemUI.makeOrderButton.interactable = hasMaterials;
 
         var buttonText = itemUI.makeOrderButton.GetComponentInChildren<TextMeshProUGUI>();
         if (buttonText != null)
         {
-            buttonText.text = !hasMaterials ? "재료 부족" : hasStorage ? "제작 시작" : "보관 공간 부족";
+            buttonText.text = !hasMaterials ? "재료 부족" : hasStorage ? "제작 시작" : "제작 시작 (보관소 꽉 참 — 바닥에 둠)";
         }
     }
 

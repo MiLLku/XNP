@@ -57,6 +57,7 @@ public class HaulOrder : IWorkTarget
     /// <summary>아이템이 여전히 유효하고 예약되지 않은 경우 true.</summary>
     public bool IsWorkAvailable()
         => !completed && item != null && item.gameObject != null && item.isActiveAndEnabled
+           && EquipmentStorageManager.HasRoomForCraft(item.itemData, item.quantity)
            && CanReachStockpileFromItem();
 
     /// <summary>
