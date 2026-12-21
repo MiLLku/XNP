@@ -316,6 +316,11 @@ public class MiningTaskSelector
         var positions = GetPotentialWorkPositions(taskTile, context, mining);
         foreach (var pos in positions)
         {
+            // 캐고 나면 돌아올 길이 끊기는 자리는 다 캔 뒤 EmployeeWork가 거부한다 — 미리 빼지 않으면
+            // 직원들이 같은 칸을 끝까지 파고 버리기를 번갈아 끝없이 되풀이했다 (돌 한 칸 못 얻고 며칠)
+            if (mining != null && !mining.KeepsReturnPath(context.pathfinder, pos))
+                continue;
+
             if (pos == context.footTile)
                 return true;
 

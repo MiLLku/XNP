@@ -13,6 +13,7 @@ using UnityEngine;
 public class TilePathfinder
 {
     private GameMap gameMap;
+    private readonly Vector2Int? removedTerrain;
     private const int EMPLOYEE_HEIGHT = 2;
 
     // 물리로 움직이는 적은 낙하 진입로와 도약할 머리 위 공간이 필요하다.
@@ -182,8 +183,14 @@ public class TilePathfinder
     // ────────────────────────────────────────────────────────────────────
 
     public TilePathfinder(GameMap map)
+        : this(map, null)
+    {
+    }
+
+    internal TilePathfinder(GameMap map, Vector2Int? removedTerrain)
     {
         gameMap = map;
+        this.removedTerrain = removedTerrain;
     }
 
     /// <summary>PathOptions 없이 탐색 (기존 호환용).</summary>
@@ -519,7 +526,7 @@ public class TilePathfinder
         if (allowDestruction && BreachMode && IsBreachable(tile)) return true;
         if (allowDestruction && DigMode && IsDiggable(tile)) return true;
 
-        int tileId = gameMap.TileGrid[x, y];
+        int tileId = removedTerrain == tile ? 0 : gameMap.TileGrid[x, y];
         if (tileId == 0)
         {
             if (gameMap.DoesTileBlockMovement(x, y)) return false;
@@ -554,7 +561,10 @@ public class TilePathfinder
     private bool HasFooting(int x, int y)
     {
         var ground = new Vector2Int(x, y - 1);
-        return gameMap.IsSolidGround(x, y - 1) || IsLadder(new Vector2Int(x, y)) || IsLadder(ground);
+        bool hasGround = removedTerrain == ground
+            ? gameMap.IsFloorSupport(x, y - 1) || FloorTile.HasFloorTileAt(ground)
+            : gameMap.IsSolidGround(x, y - 1);
+        return hasGround || IsLadder(new Vector2Int(x, y)) || IsLadder(ground);
     }
 
     internal bool IsLadder(Vector2Int tile)
@@ -563,7 +573,7 @@ public class TilePathfinder
         var floor = FloorTile.GetFloorTileAt(tile);
         return (floor != null && floor.AllowsVerticalMovement()) ||
                Building.AllowsVerticalMovementAt(tile) ||
-               gameMap.IsLadder(tile.x, tile.y);
+               (removedTerrain != tile && gameMap.IsLadder(tile.x, tile.y));
     }
 
     internal bool HasBodyClearance(Vector2Int foot)
