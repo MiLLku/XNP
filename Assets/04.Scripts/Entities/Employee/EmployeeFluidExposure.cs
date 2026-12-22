@@ -21,11 +21,6 @@ public class EmployeeFluidExposure : MonoBehaviour
     private EmployeeStatsController statsController;
     private float tickTimer;
     private float heldBreath; // 숨을 참은 시간(초)
-    private float surfaceRetryAt;
-
-    private const float SURFACE_AT_BREATH_USED = 0.75f; // 숨을 이만큼 쓰면 물 밖으로 나간다
-    private const float SURFACE_RETRY_SECONDS = 3f;
-    private const int SURFACE_SEARCH_RADIUS = 12;
 
     /// <summary>머리까지 물에 잠겨 있는지</summary>
     public bool IsSubmerged { get; private set; }
@@ -91,41 +86,7 @@ public class EmployeeFluidExposure : MonoBehaviour
             heldBreath += deltaTime;
             if (heldBreath >= fluids.BreathSeconds)
                 statsController.ModifyHealth(-fluids.DrownDamagePerSecond * deltaTime);
-            if (heldBreath >= fluids.BreathSeconds * SURFACE_AT_BREATH_USED) TrySurface(fluids, foot);
         }
         else heldBreath = Mathf.Max(0f, heldBreath - deltaTime * BREATH_RECOVERY);
-    }
-
-    /// <summary>
-    /// 숨이 다해 가면 하던 일을 내려놓고 가장 가까운 물 밖 칸으로 올라갑니다.
-    /// 이게 없으면 물에 잠긴 칸의 작업(채굴·운반 등)을 붙잡고 숨이 다한 뒤에도 계속 일하다 익사했습니다.
-    /// 소집된 직원은 플레이어 지시를 따르므로 건드리지 않습니다.
-    /// </summary>
-    private void TrySurface(FluidManager fluids, Vector3Int foot)
-    {
-        if (Time.time < surfaceRetryAt || employee.IsIncapacitated || employee.IsDrafted) return;
-        surfaceRetryAt = Time.time + SURFACE_RETRY_SECONDS;
-
-        var reach = ReachabilityMap.Current;
-        var movement = employee.GetComponent<EmployeeMovement>();
-        if (reach == null || movement == null) return;
-
-        var from = new Vector2Int(foot.x, foot.y);
-        Vector2Int? best = null;
-        int bestDist = int.MaxValue;
-        for (int dx = -SURFACE_SEARCH_RADIUS; dx <= SURFACE_SEARCH_RADIUS; dx++)
-        for (int dy = -SURFACE_SEARCH_RADIUS; dy <= SURFACE_SEARCH_RADIUS; dy++)
-        {
-            int d = Mathf.Abs(dx) + Mathf.Abs(dy);
-            if (d >= bestDist) continue;
-            var p = new Vector2Int(foot.x + dx, foot.y + dy);
-            if (fluids.IsSubmerged(p.x, p.y) || !reach.CanStandAtPosition(p) || !reach.IsReachable(from, p)) continue;
-            best = p;
-            bestDist = d;
-        }
-        if (best == null) return;
-
-        employee.CancelWork();
-        movement.MoveTo(new Vector3(best.Value.x + 0.5f, best.Value.y, 0f));
     }
 }
