@@ -90,10 +90,9 @@ public class EquipmentStorageManager : DestroySingleton<EquipmentStorageManager>
     public int PooledCount => pool.Count;
 
     /// <summary>
-    /// 이 산출물을 만들 자리가 있는지. 장비가 아니면 항상 true.
-    ///
-    /// 보관 칸은 <b>새로 만드는 것만 막습니다</b> — 시작 지급·장착 해제·세이브 복원으로 들어오는 장비는
-    /// 칸이 모자라도 받아 줍니다(장비가 사라지면 안 되므로). 그만큼 넘친 동안에는 제작이 막힙니다.
+    /// 이 산출물이 들어갈 칸이 있는지. 장비가 아니면 항상 true.
+    /// 제작을 막지는 않는다 — 칸이 없으면 완성품을 제작대 옆 바닥에 둔다(TryAddCraftOutput의 dropPos).
+    /// 제작 창 안내 문구와 바닥 장비 운반 판단에만 쓴다.
     /// </summary>
     public static bool HasRoomForCraft(ItemData output, int amount)
     {
@@ -314,12 +313,31 @@ public class EquipmentStorageManager : DestroySingleton<EquipmentStorageManager>
     /// qualityScore가 0 이상이면 개마다 품질을 굴리고 제작 완료 레터를 띄운다 (음수 = 제작이 아닌 입고, 평범함).
     /// 1회용 장비(다용도구)에는 품질이 없다.
     /// </summary>
-    public static bool TryAddCraftOutput(ItemData item, int amount, float qualityScore = -1f)
+    public static bool TryAddCraftOutput(ItemData item, int amount, float qualityScore = -1f, Vector3? dropPos = null)
     {
         if (instance == null || item == null || GameDatabase.Instance == null) return false;
 
         var equipData = GameDatabase.Instance.GetEquipmentData(item.itemID, logMissing: false);
         if (equipData == null) return false;
+
+        // 보관소가 꽉 찼으면 제작 완성품은 제작대 옆 바닥에 둔다 (사용자 결정 — 소각은 나중에).
+        // 칸이 생기면 바닥 운반(HaulOrder)이 창고로 옮기고, 그때 AddItem → 여기(dropPos 없음)로 보관소에 들어온다.
+        // shortcut: 바닥 아이템은 수량만 가져 품질은 운반 뒤 '평범함'이 된다 — 장비형 바닥 아이템이 생기면 인스턴스째 둘 것
+        if (dropPos.HasValue && instance.FreeSlots < amount && DroppedItemManager.instance != null)
+        {
+            int toDrop = amount - instance.FreeSlots;
+            for (int i = 0; i < toDrop; i++)
+                DroppedItemManager.instance.SpawnItem(item, 1, dropPos.Value + new Vector3(Random.Range(-0.4f, 0.4f), 0f, 0f));
+            NotificationManager.instance?.PushLetter(new Letter
+            {
+                title = "장비 보관소 가득 참",
+                body = $"{item.itemName} {toDrop}개를 제작대 옆 바닥에 두었습니다. 보관소에 자리가 나면 창고로 옮깁니다.",
+                type = LetterType.Neutral
+            });
+            Debug.Log($"[EquipmentStorage] 보관소 가득 — {item.itemName} x{toDrop} 바닥에 둠");
+            amount -= toDrop;
+            if (amount <= 0) return true;
+        }
 
         bool rolled = qualityScore >= 0f && !equipData.IsConsumable;
         var names = new List<string>();

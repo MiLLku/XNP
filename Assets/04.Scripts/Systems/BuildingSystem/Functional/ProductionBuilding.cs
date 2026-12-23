@@ -280,13 +280,6 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
             return;
         }
 
-        // 장비는 보관소에 자리가 있어야 만든다 (재료를 쓰기 전에 막는다)
-        if (!EquipmentStorageManager.HasRoomForCraft(recipe.outputItem, amount * recipe.outputAmount))
-        {
-            Debug.LogWarning($"[{GetBuildingName()}] 장비 보관소에 자리가 없어 {recipe.outputItem?.itemName} 제작을 시작하지 못했습니다.");
-            return;
-        }
-
         // 재료 예약 (즉시 소모하지 않고 예약만 걸어둠)
         int reservationId = ReserveMaterials(recipe, amount);
         if (reservationId < 0)
@@ -763,7 +756,7 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
 
         // 장비 품질 = 만든 직원의 제작 적성 + 이 건물의 단계 + 같은 방 부속
         float qualityScore = EquipmentQualities.Score(_currentOrder != null ? _currentOrder.assignedWorker : null, _building);
-        if (EquipmentStorageManager.TryAddCraftOutput(output, totalOutput, qualityScore))
+        if (EquipmentStorageManager.TryAddCraftOutput(output, totalOutput, qualityScore, transform.position))
         {
             Debug.Log($"[{GetBuildingName()}] 제작 완료! {output.itemName} x{totalOutput} → 장비 보관소 (예약 #{reservationId} 소모)");
             return;

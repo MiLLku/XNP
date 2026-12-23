@@ -43600,7 +43600,7 @@ MonoBehaviour:
   - {x: 5, y: 1}
   - {x: 8, y: 2}
   - {x: 12, y: 3}
-  tunnelPointsPerEnemy: 16
+  tunnelPointsPerEnemy: 22
   breachPointsPerEnemy: 16
   maxEnemiesTechnical: 20
   normalWeight: 60
@@ -43636,7 +43636,7 @@ MonoBehaviour:
   spawnerDistance: {x: 15, y: 30}
   disguiseWeight: 10
   erodedHumansWeight: 12
-  erodedHumanPointsPerEnemy: 15
+  erodedHumanPointsPerEnemy: 28
   splitWeight: 15
   splitThreatFactor: 0.8
   splitPointCount: {x: 3, y: 4}

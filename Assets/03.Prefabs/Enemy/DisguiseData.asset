@@ -40,7 +40,7 @@ MonoBehaviour:
     maxHealth: 250
     defense: 0.1
     attackSpeed: 1.25
-    attackDamage: 18
+    attackDamage: 11
     attackRange: 1.5
     meleeErosionOnHit: 10
     size: 1

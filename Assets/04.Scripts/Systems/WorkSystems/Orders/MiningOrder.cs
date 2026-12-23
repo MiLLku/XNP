@@ -74,6 +74,40 @@ public class MiningOrder : IWorkTarget
         return true;
     }
 
+    internal bool KeepsReturnPath(EmployeeMovement worker)
+    {
+        var foot = worker.GetFootTile();
+        return KeepsReturnPath(worker.Pathfinder, new Vector2Int(foot.x, foot.y));
+    }
+
+    /// <summary>from에 서서 이 칸을 캐고 나서도 창고로 걸어 돌아갈 수 있는지 (작업 고르기에서 미리 보는 용도)</summary>
+    internal bool KeepsReturnPath(TilePathfinder before, Vector2Int from)
+    {
+        var map = MapGenerator.instance?.GameMapInstance;
+        var stockpiles = StockpileManager.instance;
+        var removed = new Vector2Int(position.x, position.y);
+        if (map == null || stockpiles == null || before == null ||
+            !before.IsValidPosition(removed + Vector2Int.up)) return true;
+
+        var after = new TilePathfinder(map, removed);
+        bool hadReturnPath = false;
+        foreach (var stockpile in stockpiles.All)
+        {
+            if (stockpile == null || !stockpile.IsOperational) continue;
+            var goal = Vector2Int.FloorToInt(stockpile.GetWithdrawPosition());
+            if (!before.IsValidPosition(goal)) continue;
+
+            if (after.IsValidPosition(from) && after.FindPath(from, goal, PathOptions.Default,
+                    allowGoalFallback: false, logFailure: false) != null) return true;
+            if (!hadReturnPath && ReachabilityMap.Current?.IsReachable(from, goal) != false)
+                hadReturnPath = before.FindPath(from, goal, PathOptions.Default,
+                    allowGoalFallback: false, logFailure: false) != null;
+        }
+
+        // 이미 갱도에 갇힌 직원은 길을 새로 내는 채광을 할 수 있다.
+        return !hadReturnPath;
+    }
+
     /// <inheritdoc/>
     public void CompleteWork(Employee worker)
     {
