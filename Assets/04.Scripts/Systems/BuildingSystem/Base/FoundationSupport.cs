@@ -55,7 +55,8 @@ public static class FoundationSupport
             map.OnCellChanged += HandleCellChanged;
             map.OnBulkChanged += MarkAllDirty;
             _subscribed = map;
-            _dirtyAll = true;
+            _wasLoading = true;
+            return; // 바닥 타일은 Start에서 등록된다 — 같은 프레임에 보면 멀쩡한 시작 건물이 받침을 잃은 것으로 나온다
         }
 
         bool loading = (SaveManager.instance != null && SaveManager.instance.IsLoading) || map.IsBulkChanging;
