@@ -150,7 +150,7 @@ public partial class InteractionManager
         var building = FindHit<Building>(hits);
         var construction = FindHit<ConstructionSite>(hits);
         var patient = FindHit<Employee>(hits, e => e.IsDowned) ?? FindHit<Employee>(hits);
-        Employee rescuer = null;
+        Employee rescuer = null, hauler = null;
         var cache = FindHit<ExplorationCache>(hits);
         var labels = new HashSet<string>();
         foreach (var order in _workSystemManager.AllOrders)
@@ -159,6 +159,10 @@ public partial class InteractionManager
                 foreach (var task in order.taskQueue.AssignedTasks)
                     if (task.target is RescueOrder assignedRescue && assignedRescue.patient == patient)
                         rescuer = task.assignedWorker;
+            if (building != null && order.workType == WorkType.Hauling)
+                foreach (var task in order.taskQueue.AssignedTasks)
+                    if (task.target is BuildingHaulOrder assignedHaul && BuildingOf(assignedHaul.source) == building)
+                        hauler = task.assignedWorker;
 
             if (order.IsForcedOnly || !order.CanAssignWorker() || !_workSystemManager.CanForceWork(employee, order.workType))
                 continue;
@@ -174,6 +178,9 @@ public partial class InteractionManager
                         (cache != null && demolish.cache == cache),
                     RescueOrder rescue => patient != null && rescue.patient == patient,
                     TreatOrder treat => patient != null && treat.patient == patient,
+                    BuildingHaulOrder output => building != null && BuildingOf(output.source) == building,
+                    WithdrawOrder supply when building != null && BuildingOf(supply.request?.receiver) == building => true,
+                    CookOrder cook => building != null && BuildingOf(cook.station) == building,
                     _ => Vector3Int.FloorToInt(task.GetPosition()) == cell
                 };
                 if (!matches || !task.CanBeAssignedTo(employee)) continue;
@@ -188,6 +195,8 @@ public partial class InteractionManager
                     BuildingRepairOrder => "수리",
                     BuildOrder => "건설",
                     HaulOrder => "운반",
+                    BuildingHaulOrder output => output.source is WashStation ? "세척대 운반" : "산출물 운반",
+                    WithdrawOrder supply when BuildingOf(supply.request?.receiver) != null => $"재료 보급 ({supply.request.itemData.itemName})",
                     DemolishOrder demolition => demolition.cache != null ? "보물상자 철거" : "철거",
                     HarvestOrder harvest => harvest.weed ? "제초" : (plant is ChoppableTree ? "벌목" : "수확"),
                     _ => order.orderName
@@ -200,6 +209,15 @@ public partial class InteractionManager
 
         if (rescuer != null)
             actions.Add(($"구조 중 · {rescuer.DisplayName}", null));
+        if (hauler != null)
+            actions.Add(($"운반 중 · {hauler.DisplayName}", null));
+    }
+
+    /// <summary>작업의 산출물·재료 주인이 속한 건물 (건설 예정지처럼 건물이 아니면 null)</summary>
+    private static Building BuildingOf(object host)
+    {
+        var component = host is ItemSupply supply ? supply.Owner : host as Component;
+        return component != null ? component.GetComponentInParent<Building>() : null;
     }
 
     /// <summary>
