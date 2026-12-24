@@ -127,7 +127,12 @@ public partial class EnemyNavigator : MonoBehaviour
     {
         _xenops = GetComponent<Xenops>();
         _rb = GetComponent<Rigidbody2D>();
-        if (_rb != null) _baseGravity = _rb.gravityScale;
+        if (_rb != null)
+        {
+            _baseGravity = _rb.gravityScale;
+            // 직원·떨어진 아이템과 같은 방식 — 기본(Discrete)이면 높은 곳에서 떨어질 때 지형 칸 안에 박힌다
+            _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        }
         _repathTimer = Random.Range(0f, REPATH_INTERVAL); // 개체마다 계산 시점을 흩뜨린다
     }
 
@@ -313,6 +318,7 @@ public partial class EnemyNavigator : MonoBehaviour
     /// <summary>
     /// 높이 1칸 틈에 낀 적이 머리 위 지형을 판다. 다른 적이 머리 위 칸에 발판을 깔면 몸은 들어가도
     /// 길찾기로는 설 수 없는 칸이 되어, 습격이 끝날 때까지 그 자리에 서 있었다.
+    /// 지형 칸 안에 박힌 적(예전 저장)은 제 칸부터 판다.
     /// </summary>
     private void TryClearHeadroom()
     {
@@ -320,7 +326,8 @@ public partial class EnemyNavigator : MonoBehaviour
             _xenops == null || _xenops.Data == null || !_xenops.Data.canDigTerrain) return;
         var foot = Foot;
         var head = foot + Vector2Int.up;
-        if (_walkFinder.HasFooting(foot) && _digFinder.IsDiggable(head)) DigOut(head);
+        if (!_walkFinder.IsSpaceClear(foot.x, foot.y, allowDestruction: false) && _digFinder.IsDiggable(foot)) DigOut(foot);
+        else if (_walkFinder.HasFooting(foot) && _digFinder.IsDiggable(head)) DigOut(head);
     }
 
     private bool _searchedFar;
