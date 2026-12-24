@@ -316,7 +316,7 @@ public class EmployeeAI : MonoBehaviour
         if (employee.State == EmployeeState.MentalBreak)   return;
         if (draft != null && draft.IsDrafted)
         {
-            InterruptForcedWorkForRest();
+            InterruptForcedWorkWhenExhausted();
             return;
         }
         if (IsRespondingToThreat) return; // 적에게 반격·회피 중 — 새 일을 잡지 않는다
@@ -425,19 +425,17 @@ public class EmployeeAI : MonoBehaviour
 
     #region 행동 결정
 
-    private void InterruptForcedWorkForRest()
+    /// <summary>직접 시킨 일은 수면·오락 일정이 와도 끝까지 한다 — 피로가 바닥났을 때만 쉬러 간다</summary>
+    private void InterruptForcedWorkWhenExhausted()
     {
         if (Time.deltaTime <= 0f || SaveManager.instance?.IsLoading == true ||
             draft.ForcedWorkType is not WorkType type ||
-            employee.GetWorkPriority(type) < employee.GetWorkPriority(WorkType.Resting)) return;
-
-        bool exhausted = employee.Needs.fatigue <= 0f;
-        var activity = schedule != null ? schedule.GetCurrentActivity() : ScheduleActivity.Anything;
-        if (!exhausted && (!IsRestActivity(activity) || !CanExecuteActivity(activity))) return;
+            employee.GetWorkPriority(type) < employee.GetWorkPriority(WorkType.Resting) ||
+            employee.Needs.fatigue > 0f) return;
 
         draft.SetDrafted(false);
-        recoveringFromDraftExhaustion = exhausted;
-        ExecuteActivity(exhausted ? ScheduleActivity.Sleep : activity);
+        recoveringFromDraftExhaustion = true;
+        ExecuteActivity(ScheduleActivity.Sleep);
     }
 
     private void MakeDecision()
