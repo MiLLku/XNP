@@ -728,12 +728,8 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     {
         if (employee == null) return;
         
-        // 현재 작업 Task가 있으면 할당 해제
-        if (employeeToTaskMap.TryGetValue(employee, out WorkTask task))
-        {
-            task.Unassign();
-            employeeToTaskMap.Remove(employee);
-        }
+        // task.Unassign()을 여기서 먼저 부르면 담당자가 비어 큐가 못 찾고 배정된 채로 묶인다 — 아래 order.UnassignWorker가 되돌린다
+        employeeToTaskMap.Remove(employee);
         
         if (employeeToOrderMap.TryGetValue(employee, out WorkOrder order))
         {
@@ -1190,7 +1186,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
 
             // 함정 재장전만 담은 작업물은 저장하지 않는다 — 해제된 함정이 불러온 뒤 새로 건다 (빈 작업물이 남지 않게)
             if (orderData.pendingTasks.Count == 0 && orderData.assignedTasks.Count == 0
-                && order.targets.Count > 0 && order.targets.TrueForAll(t => t is TrapRearmOrder || t is RescueOrder || t is TreatOrder || t is BuildingRepairOrder))
+                && order.targets.Count > 0 && order.targets.TrueForAll(t => t is TrapRearmOrder || t is RescueOrder || t is TreatOrder || t is BuildingRepairOrder || t is IncinerateOrder))
                 continue;
 
             // 저장할 수 없는 일(다용도구 던지기 등)만 담은 강제 작업물
@@ -1443,7 +1439,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         {
             return null; // 던지기·혈청은 잠깐이라 저장하지 않는다
         }
-        else if (task.target is TrapRearmOrder || task.target is RescueOrder || task.target is TreatOrder || task.target is BuildingRepairOrder)
+        else if (task.target is TrapRearmOrder || task.target is RescueOrder || task.target is TreatOrder || task.target is BuildingRepairOrder || task.target is IncinerateOrder)
         {
             return null; // 저장하지 않는다 — 해제된 함정이 불러온 뒤 재장전 작업을 새로 건다
         }

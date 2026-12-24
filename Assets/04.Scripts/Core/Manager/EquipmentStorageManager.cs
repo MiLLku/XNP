@@ -267,6 +267,7 @@ public class EquipmentStorageManager : DestroySingleton<EquipmentStorageManager>
         if (previous == requester) return true;
         if (previous != null && previous.GetComponent<Employee>() != expectedOwner) return false;
 
+        GetPoolInstance(instanceId).markedForBurn = false; // 장착 지시가 소각보다 우선
         reservations[instanceId] = requester;
         if (previous != null) previous.CancelEquipChange();
         return true;
@@ -290,6 +291,21 @@ public class EquipmentStorageManager : DestroySingleton<EquipmentStorageManager>
             GameMessageBus.Publish(new EquipmentPoolChangedMessage());
         }
         return inst;
+    }
+
+    /// <summary>소각 체크를 켜고 끕니다. 보관소에 있고 장착 예약이 없는 장비만 켤 수 있습니다.</summary>
+    public void MarkForBurn(EquipmentInstance inst, bool on)
+    {
+        if (inst == null || (on && (!pool.Contains(inst) || GetReservedEmployee(inst.instanceId) != null))) return;
+        inst.markedForBurn = on;
+    }
+
+    /// <summary>장비를 보관소에서 영구히 없앱니다 (소각).</summary>
+    public void DestroyInstance(EquipmentInstance inst)
+    {
+        if (!pool.Remove(inst)) return;
+        reservations.Remove(inst.instanceId);
+        GameMessageBus.Publish(new EquipmentPoolChangedMessage());
     }
 
     /// <summary>풀 전체 (읽기 전용)</summary>
@@ -320,7 +336,7 @@ public class EquipmentStorageManager : DestroySingleton<EquipmentStorageManager>
         var equipData = GameDatabase.Instance.GetEquipmentData(item.itemID, logMissing: false);
         if (equipData == null) return false;
 
-        // 보관소가 꽉 찼으면 제작 완성품은 제작대 옆 바닥에 둔다 (사용자 결정 — 소각은 나중에).
+        // 보관소가 꽉 찼으면 제작 완성품은 제작대 옆 바닥에 둔다 (사용자 결정 — 필요 없는 장비는 소각로에서 없앤다).
         // 칸이 생기면 바닥 운반(HaulOrder)이 창고로 옮기고, 그때 AddItem → 여기(dropPos 없음)로 보관소에 들어온다.
         // shortcut: 바닥 아이템은 수량만 가져 품질은 운반 뒤 '평범함'이 된다 — 장비형 바닥 아이템이 생기면 인스턴스째 둘 것
         if (dropPos.HasValue && instance.FreeSlots < amount && DroppedItemManager.instance != null)

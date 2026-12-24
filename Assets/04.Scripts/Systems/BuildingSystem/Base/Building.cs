@@ -216,6 +216,7 @@ public class Building : MonoBehaviour, IHeatSource
         _powerConsumer = GetComponent<PowerConsumer>();
         _powerProducer = GetComponent<PowerProducer>();
         _production = GetComponent<ProductionBuilding>();
+        _incinerator = GetComponent<Incinerator>();
         _climateUnit = GetComponent<ClimateControlUnit>();
 
         RegisterToGameMap();
@@ -754,6 +755,7 @@ private void ReturnPartialResources()
 
             // 제련소·대장간 같은 생산 건물은 제작 중일 때만, 발전기는 연료를 태울 때만 열을 낸다
             if (_production != null && !_production.IsOperating) return false;
+            if (_incinerator != null && !_incinerator.IsOperating) return false;
             if (_powerProducer != null && _powerProducer.CurrentOutput <= 0) return false;
 
             return true;
@@ -782,6 +784,7 @@ private void ReturnPartialResources()
     private PowerConsumer _powerConsumer;
     private PowerProducer _powerProducer;
     private ProductionBuilding _production;
+    private Incinerator _incinerator;
 
     /// <summary>냉난방기 컴포넌트 캐시 (없으면 null — 목표 온도를 BuildingData에서 읽는다)</summary>
     private ClimateControlUnit _climateUnit;

@@ -181,6 +181,7 @@ public partial class InteractionManager
                     BuildingHaulOrder output => building != null && BuildingOf(output.source) == building,
                     WithdrawOrder supply when building != null && BuildingOf(supply.request?.receiver) == building => true,
                     CookOrder cook => building != null && BuildingOf(cook.station) == building,
+                    IncinerateOrder burn => building != null && BuildingOf(burn.Incinerator) == building,
                     _ => Vector3Int.FloorToInt(task.GetPosition()) == cell
                 };
                 if (!matches || !task.CanBeAssignedTo(employee)) continue;

@@ -771,47 +771,8 @@ public class EmployeeManagePanel : BasePanel
     /// </summary>
     private void OnCellInfo(EquipmentEntry entry)
     {
-        if (entry == null || entry.data == null || entry.data.itemData == null) return;
-
-        var lines = new List<string>();
-        var quality = entry.instance.quality;
-        float qm = entry.instance.QualityMultiplier;
-        if (!entry.data.IsConsumable)
-            lines.Add($"품질 {EquipmentQualities.Label(quality)} (성능·내구도 ×{qm:0.##})"
-                      + (EmployeeEquipment.CanRepair(entry.instance) ? " · 수선 가능" : ""));
-        if (!string.IsNullOrWhiteSpace(entry.data.description)) lines.Add(entry.data.description);
-        if (entry.data.slot == EquipmentSlot.Weapon && entry.data.Damage > 0f) lines.Add($"피해 {entry.data.Damage * qm:F1}");
-        if (entry.data.ErosionTolerance > 0) lines.Add($"견딜 수 있는 침식 {Mathf.RoundToInt(entry.data.ErosionTolerance * qm)} (착용 장비 합산)");
-        if (entry.data.heatTolerance > 0) lines.Add($"견딜 수 있는 온도 +{Mathf.RoundToInt(entry.data.heatTolerance * qm)}도 (맨몸 기준에 합산)");
-        if (entry.data.coldProtectionLevel > 0) lines.Add($"방한 +{entry.data.coldProtectionLevel}");
-        if (entry.data.passiveEffects != null)
-        {
-            if (entry.data.DamageReduction > 0f) lines.Add($"피해 감소 {entry.data.DamageReduction * qm:F0}% (착용 장비 합산)");
-            if (entry.data.passiveEffects.workTypeModifiers != null)
-                foreach (var m in entry.data.passiveEffects.workTypeModifiers)
-                    lines.Add($"{WorkTypeCategory.GetDisplayName(m.workType)} 속도 {m.speedModifier:+0;-0}%");
-            if (entry.data.passiveEffects.ignoreWaterSlow) lines.Add("물속 감속 무시");
-        }
-        if (entry.data.statModifier.moveSpeedModifier != 0f) lines.Add($"이동 속도 {entry.data.statModifier.moveSpeedModifier:+0;-0}%");
-        if (entry.data.IsConsumable)
-        {
-            var c = entry.data.consumable;
-            string when = c.trigger == ConsumableTrigger.LowHealth ? $"체력 {c.threshold * 100f:F0}% 이하일 때" : $"침식이 유지 수치+{c.threshold:F0} 이상일 때";
-            string what = (c.healthRestore > 0f ? $"체력 +{c.healthRestore:F0} " : "") + (c.erosionReduce > 0f ? $"침식 -{c.erosionReduce:F0}" : "");
-            lines.Add($"1회용 — {when} 저절로 사용 ({what.Trim()})");
-        }
-        if (!entry.data.indestructible)
-            lines.Add($"내구도 {Mathf.CeilToInt(entry.instance.durability)}/{Mathf.CeilToInt(entry.instance.MaxDurability(entry.data))}");
-
-        var storage = EquipmentStorageManager.instance;
-        lines.Add(entry.IsWorn
-            ? $"착용 중: {entry.wearer.DisplayName}"
-            : $"보관 위치: {(storage != null ? storage.GetStorageName(entry.instance) : "보관소")}");
-        if (entry.reservedEmployee != null) lines.Add($"예약 직원: {entry.reservedEmployee.DisplayName}");
-
         EquipmentCell cell = cells.Find(c => c != null && c.Entry == entry);
-        if (cell != null)
-            ItemInfoPopup.ShowForRect(entry.data.itemData, (RectTransform)cell.transform, string.Join("\n", lines));
+        if (cell != null) EquipmentListing.ShowInfo(entry, (RectTransform)cell.transform);
     }
 
     #endregion

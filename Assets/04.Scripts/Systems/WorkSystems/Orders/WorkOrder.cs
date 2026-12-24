@@ -16,6 +16,8 @@ using System.Linq;
 public class WorkOrder
 {
     internal bool IsForcedOnly { get; set; }
+    /// <summary>직원 지정이 필요한 작업 종류여도 자격 있는 직원이 알아서 가져가게 한다 (소각)</summary>
+    internal bool AllowAutoPickup { get; set; }
     #region 필드 및 설정
 
     [Header("작업 기본 정보")]
@@ -219,7 +221,7 @@ public class WorkOrder
     /// true면 자격 직원이 자유롭게 작업을 가져갈 수 있고, maxAssignedWorkers 제한을 받지 않습니다.
     /// false면 플레이어가 명시적으로 지정한 직원만 작업할 수 있습니다 (연구/제작 등 침식 노출 작업).
     /// </summary>
-    public bool IsAutoPickup => WorkTypeCategory.IsAutoPickup(workType);
+    public bool IsAutoPickup => AllowAutoPickup || WorkTypeCategory.IsAutoPickup(workType);
 
     /// <summary>
     /// 전용 직원 할당이 필요한지 여부 (자동 픽업의 반대).

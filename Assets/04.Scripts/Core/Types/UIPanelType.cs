@@ -65,4 +65,7 @@ public enum UIPanelType
 
     /// <summary>보관함 창 (창고·장비 보관소의 내용물, 이름 변경)</summary>
     StorageUI,
+
+    /// <summary>소각로 — 태울 장비 체크 창</summary>
+    IncineratorUI,
 }

@@ -19,6 +19,9 @@ public class EquipmentInstance
     /// <summary>제작 품질 (없던 세이브는 0 = 평범함)</summary>
     public EquipmentQuality quality;
 
+    /// <summary>소각로에서 태우기로 체크한 장비 (보관소에 있는 동안만)</summary>
+    public bool markedForBurn;
+
     /// <summary>품질 배율 — 성능과 최대 내구도에 곱한다</summary>
     public float QualityMultiplier => EquipmentQualities.Multiplier(quality);
 

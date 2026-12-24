@@ -64,6 +64,50 @@ public static class EquipmentListing
         return list;
     }
 
+    /// <summary>장비 정보 창 — 능력치·내구도·지금 있는 곳을 그 칸 옆에 띄웁니다.</summary>
+    public static void ShowInfo(EquipmentEntry entry, RectTransform cell)
+    {
+        if (entry == null || entry.data == null || entry.data.itemData == null) return;
+
+        var lines = new List<string>();
+        var quality = entry.instance.quality;
+        float qm = entry.instance.QualityMultiplier;
+        if (!entry.data.IsConsumable)
+            lines.Add($"품질 {EquipmentQualities.Label(quality)} (성능·내구도 ×{qm:0.##})"
+                      + (EmployeeEquipment.CanRepair(entry.instance) ? " · 수선 가능" : ""));
+        if (!string.IsNullOrWhiteSpace(entry.data.description)) lines.Add(entry.data.description);
+        if (entry.data.slot == EquipmentSlot.Weapon && entry.data.Damage > 0f) lines.Add($"피해 {entry.data.Damage * qm:F1}");
+        if (entry.data.ErosionTolerance > 0) lines.Add($"견딜 수 있는 침식 {Mathf.RoundToInt(entry.data.ErosionTolerance * qm)} (착용 장비 합산)");
+        if (entry.data.heatTolerance > 0) lines.Add($"견딜 수 있는 온도 +{Mathf.RoundToInt(entry.data.heatTolerance * qm)}도 (맨몸 기준에 합산)");
+        if (entry.data.coldProtectionLevel > 0) lines.Add($"방한 +{entry.data.coldProtectionLevel}");
+        if (entry.data.passiveEffects != null)
+        {
+            if (entry.data.DamageReduction > 0f) lines.Add($"피해 감소 {entry.data.DamageReduction * qm:F0}% (착용 장비 합산)");
+            if (entry.data.passiveEffects.workTypeModifiers != null)
+                foreach (var m in entry.data.passiveEffects.workTypeModifiers)
+                    lines.Add($"{WorkTypeCategory.GetDisplayName(m.workType)} 속도 {m.speedModifier:+0;-0}%");
+            if (entry.data.passiveEffects.ignoreWaterSlow) lines.Add("물속 감속 무시");
+        }
+        if (entry.data.statModifier.moveSpeedModifier != 0f) lines.Add($"이동 속도 {entry.data.statModifier.moveSpeedModifier:+0;-0}%");
+        if (entry.data.IsConsumable)
+        {
+            var c = entry.data.consumable;
+            string when = c.trigger == ConsumableTrigger.LowHealth ? $"체력 {c.threshold * 100f:F0}% 이하일 때" : $"침식이 유지 수치+{c.threshold:F0} 이상일 때";
+            string what = (c.healthRestore > 0f ? $"체력 +{c.healthRestore:F0} " : "") + (c.erosionReduce > 0f ? $"침식 -{c.erosionReduce:F0}" : "");
+            lines.Add($"1회용 — {when} 저절로 사용 ({what.Trim()})");
+        }
+        if (!entry.data.indestructible)
+            lines.Add($"내구도 {Mathf.CeilToInt(entry.instance.durability)}/{Mathf.CeilToInt(entry.instance.MaxDurability(entry.data))}");
+
+        var storage = EquipmentStorageManager.instance;
+        lines.Add(entry.IsWorn
+            ? $"착용 중: {entry.wearer.DisplayName}"
+            : $"보관 위치: {(storage != null ? storage.GetStorageName(entry.instance) : "보관소")}");
+        if (entry.reservedEmployee != null) lines.Add($"예약 직원: {entry.reservedEmployee.DisplayName}");
+
+        ItemInfoPopup.ShowForRect(entry.data.itemData, cell, string.Join("\n", lines));
+    }
+
     private static void Add(List<EquipmentEntry> list, EquipmentInstance inst, Employee wearer, GameDatabase db,
         Employee reservedEmployee = null)
     {
@@ -109,8 +153,8 @@ public class EquipmentCell : MonoBehaviour
         if (infoButton != null) infoButton.onClick.AddListener(() => onInfo?.Invoke());
     }
 
-    /// <summary>칸을 채웁니다. entry가 null이면 빈 칸.</summary>
-    public void Bind(EquipmentEntry entry, bool interactable, Action onClick, Action onInfo)
+    /// <summary>칸을 채웁니다. entry가 null이면 빈 칸. burn이면 착용 표시 자리에 '소각'.</summary>
+    public void Bind(EquipmentEntry entry, bool interactable, Action onClick, Action onInfo, bool burn = false)
     {
         Entry = entry;
         this.onClick = onClick;
@@ -132,18 +176,18 @@ public class EquipmentCell : MonoBehaviour
             nameLabel.gameObject.SetActive(has && sprite == null);
         }
 
-        SetStatus(has && entry.IsWorn, has && entry.reservedEmployee != null);
+        SetStatus(has && entry.IsWorn, has && entry.reservedEmployee != null, burn);
     }
 
-    private void SetStatus(bool worn, bool reserved)
+    private void SetStatus(bool worn, bool reserved, bool burn)
     {
-        if (wornMark != null) wornMark.SetActive(worn || reserved);
+        if (wornMark != null) wornMark.SetActive(worn || reserved || burn);
         bool hasIcon = wornIcon != null && wornIcon.sprite != null;
         if (wornIcon != null) wornIcon.enabled = worn && hasIcon;
         if (wornText != null)
         {
-            wornText.text = reserved ? "예약" : "착용";
-            wornText.gameObject.SetActive(reserved || (worn && !hasIcon));
+            wornText.text = burn ? "소각" : reserved ? "예약" : "착용";
+            wornText.gameObject.SetActive(burn || reserved || (worn && !hasIcon));
         }
     }
 }
