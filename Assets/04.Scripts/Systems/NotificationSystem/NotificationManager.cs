@@ -26,10 +26,6 @@ public class NotificationManager : DestroySingleton<NotificationManager>
     [SerializeField] private WashStationFullAlertConfig washStationFullConfig = new WashStationFullAlertConfig();
     [SerializeField] private RoomErosionAlertConfig roomErosionConfig = new RoomErosionAlertConfig();
 
-    [Header("레터")]
-    [Tooltip("메시지 로그에 유지할 최대 레터 수(초과 시 가장 오래된 일반 레터부터 제거).")]
-    [SerializeField] private int maxLetters = 8;
-
     private readonly List<IAlertEvaluator> _evaluators = new List<IAlertEvaluator>();
     private readonly List<Letter> _letters = new List<Letter>();
     private readonly List<AlertReport> _activeAlerts = new List<AlertReport>();
@@ -137,7 +133,7 @@ public class NotificationManager : DestroySingleton<NotificationManager>
 
     #region 레터
 
-    /// <summary>어디서든 호출 가능한 레터 송출 API.</summary>
+    /// <summary>어디서든 호출 가능한 레터 송출 API. 많이 쌓이면 지우지 않고 MessageLogUI가 접어 보여 준다.</summary>
     public Letter PushLetter(Letter letter)
     {
         if (letter == null) return null;
@@ -146,16 +142,6 @@ public class NotificationManager : DestroySingleton<NotificationManager>
         letter.createdGameTime = Time.time;
         _letters.Add(letter);
         GameMessageBus.Publish(new LetterAddedMessage(letter));
-
-        // 최대치 초과 시 가장 오래된 "일반" 레터부터 제거(정지 유지 레터는 남김)
-        while (_letters.Count > maxLetters)
-        {
-            int idx = _letters.FindIndex(l => !l.pauseUntilRead);
-            if (idx < 0) break;
-            var old = _letters[idx];
-            _letters.RemoveAt(idx);
-            GameMessageBus.Publish(new LetterRemovedMessage(old));
-        }
 
         return letter;
     }

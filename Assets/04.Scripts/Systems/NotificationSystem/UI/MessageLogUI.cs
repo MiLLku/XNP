@@ -6,6 +6,7 @@ using MessagePipe;
 /// <summary>
 /// 메시지 로그(HUD). 레터 추가/제거 메시지를 구독해
 /// 레터 버튼을 쌓는다. 우측 스트립 하단(명령 바 위)에 배치 — 새 레터가 아래로 쌓인다.
+/// 많이 쌓이면 오래된 것은 '알림 n개'로 접고, 보이는 것을 지우면 접힌 것이 내려온다.
 ///
 /// 계층:
 ///   MessageLog [VerticalLayoutGroup, ContentSizeFitter]
@@ -22,8 +23,12 @@ public class MessageLogUI : MonoBehaviour
     [SerializeField] private Color positiveColor = new Color(0.30f, 0.70f, 0.30f, 1f);
     [SerializeField] private Color threatColor   = new Color(0.80f, 0.20f, 0.20f, 1f);
 
-    private readonly Dictionary<Letter, MessageLogItem> _items = new Dictionary<Letter, MessageLogItem>();
-    private readonly Stack<MessageLogItem> _spare = new Stack<MessageLogItem>();
+    [Header("접기")]
+    [Tooltip("펼쳐 보여 줄 최근 레터 수. 나머지는 맨 위에 '알림 n개' 한 줄로 접는다.")]
+    [SerializeField, Min(1)] private int maxVisible = 5;
+
+    /// <summary>위에서 아래 순서 — 접힌 줄(있으면), 그다음 오래된 레터부터</summary>
+    private readonly List<MessageLogItem> _items = new List<MessageLogItem>();
 
     /// <summary>레터 추가/제거 메시지 구독 핸들</summary>
     private IDisposable _subscriptions;
@@ -31,51 +36,47 @@ public class MessageLogUI : MonoBehaviour
     private void OnEnable()
     {
         _subscriptions = DisposableBag.Create(
-            GameMessageBus.Subscribe<LetterAddedMessage>(m => AddItem(m.letter)),
-            GameMessageBus.Subscribe<LetterRemovedMessage>(m => RemoveItem(m.letter)));
+            GameMessageBus.Subscribe<LetterAddedMessage>(_ => Refresh()),
+            GameMessageBus.Subscribe<LetterRemovedMessage>(_ => Refresh()));
 
-        // 구독 전에 쌓인 레터 복원 (AddItem이 중복을 걸러낸다)
-        var nm = NotificationManager.instance;
-        if (nm != null)
-        {
-            foreach (var l in nm.Letters) AddItem(l);
-        }
+        Refresh();
     }
 
     private void OnDisable()
     {
         _subscriptions?.Dispose();
         _subscriptions = null;
-
-        foreach (var letter in new List<Letter>(_items.Keys))
-        {
-            RemoveItem(letter);
-        }
     }
 
-    private void AddItem(Letter letter)
+    private void Refresh()
     {
-        if (itemTemplate == null || letter == null || _items.ContainsKey(letter)) return;
+        if (itemTemplate == null) return;
+        IReadOnlyList<Letter> letters = NotificationManager.instance != null
+            ? NotificationManager.instance.Letters : Array.Empty<Letter>();
 
-        MessageLogItem item = _spare.Count > 0
-            ? _spare.Pop()
-            : Instantiate(itemTemplate, itemTemplate.transform.parent);
-
-        item.transform.SetAsLastSibling();   // 새 레터가 아래로
-        item.Bind(letter, ColorFor(letter.type), OnLetterClicked);
-        _items[letter] = item;
-    }
-
-    private void RemoveItem(Letter letter)
-    {
-        if (letter == null) return;
-        if (_items.TryGetValue(letter, out var item))
+        int hidden = Mathf.Max(0, letters.Count - maxVisible);
+        int row = 0;
+        if (hidden > 0)
         {
-            item.gameObject.SetActive(false);
-            _spare.Push(item);
-            _items.Remove(letter);
+            var type = LetterType.Neutral;
+            for (int i = 0; i < hidden; i++)
+                if (letters[i].type == LetterType.Threat) type = LetterType.Threat;
+            ItemAt(row++).Bind(new Letter { title = $"알림 {hidden}개" }, ColorFor(type), null, null);
         }
+        for (int i = hidden; i < letters.Count; i++)
+            ItemAt(row++).Bind(letters[i], ColorFor(letters[i].type), OnLetterClicked, OnLetterRightClicked);
+
+        for (; row < _items.Count; row++) _items[row].gameObject.SetActive(false);
     }
+
+    private MessageLogItem ItemAt(int row)
+    {
+        if (row == _items.Count) _items.Add(Instantiate(itemTemplate, itemTemplate.transform.parent));
+        return _items[row];
+    }
+
+    /// <summary>열어 보지 않고 확인한 것으로 처리 — 팝업의 확인과 같다</summary>
+    private void OnLetterRightClicked(Letter letter) => NotificationManager.instance?.DismissLetter(letter);
 
     private void OnLetterClicked(Letter letter)
     {
