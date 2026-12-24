@@ -171,6 +171,8 @@ public partial class EnemyNavigator : MonoBehaviour
             var wp = _path[0];
             bool reachedX = Mathf.Abs(wp.x + 0.5f - transform.position.x) <= WAYPOINT_REACH_X;
             if (wp != foot && (!reachedX || wp.y > foot.y)) break;
+            // 아래로 파 내려가는 중 — 다 파기 전에 지우면 팔 칸을 잊고 그 자리에 멈춘다
+            if (wp.y < foot.y && PendingDig.HasValue) break;
             _lastPathCell = wp;
             _path.RemoveAt(0);
             _stillFrom = transform.position;
@@ -615,6 +617,8 @@ public partial class EnemyNavigator : MonoBehaviour
         for (int i = 0; i < _path.Count; i++)
             if (Building.GetBuildingAt(_path[i]) == b || Building.GetBuildingAt(_path[i] + Vector2Int.up) == b)
             {
+                // 뛰어올라야 하는 첫 칸의 머리 위가 그 건물이면 그 칸은 남긴다 — 아래에 서서는 손이 닿지 않아 끝없이 멈춰 있었다
+                if (i == 0 && _path[0].y > _lastPathCell.y && Building.GetBuildingAt(_path[0]) != b) i++;
                 _path.RemoveRange(i, _path.Count - i);
                 return;
             }
