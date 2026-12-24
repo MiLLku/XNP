@@ -10,13 +10,6 @@ using UnityEngine;
 [System.Serializable]
 public class WorkTaskQueue
 {
-    #region 상수
-
-    /// <summary>위치 일치 판정 거리 (타일 단위)</summary>
-    private const float POSITION_MATCH_THRESHOLD = 0.5f;
-
-    #endregion
-
     #region 필드 및 설정
 
     [Header("큐 상태")]
@@ -378,7 +371,7 @@ public class WorkTaskQueue
     }
 
     /// <summary>
-    /// 특정 위치에 작업이 존재하는지 확인합니다.
+    /// 특정 칸에 작업이 존재하는지 확인합니다 (운반 제외).
     /// </summary>
     /// <param name="position">확인할 그리드 좌표</param>
     /// <returns>해당 위치 작업 존재 여부</returns>
@@ -388,10 +381,11 @@ public class WorkTaskQueue
 
     public bool HasTaskAtPosition(Vector3Int position)
     {
-        Vector3 posFloat = new Vector3(position.x, position.y, 0);
+        // 운반은 칸 자체를 바꾸는 일이 아니다 — 세면 떨어진 물건 때문에 그 칸을 캘 수 없었다
+        bool Matches(WorkTask t) => t.target != null && t.target.GetWorkType() != WorkType.Hauling &&
+            Vector3Int.FloorToInt(t.GetPosition()) == position;
 
-        return pendingTasks.Any(t => Vector3.Distance(t.GetPosition(), posFloat) < POSITION_MATCH_THRESHOLD) ||
-               assignedTasks.Any(t => Vector3.Distance(t.GetPosition(), posFloat) < POSITION_MATCH_THRESHOLD);
+        return pendingTasks.Any(Matches) || assignedTasks.Any(Matches);
     }
 
     #endregion

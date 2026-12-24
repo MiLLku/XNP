@@ -1043,7 +1043,7 @@ public partial class InteractionManager : DestroySingleton<InteractionManager>
     ///   벌목: 다 자란 나무
     ///   제초: 모든 식생물 (성장 단계 무관)
     /// 같은 식물에 주문이 겹쳐도 먼저 끝난 쪽이 대상을 바꾸면 나머지는 무효가 되어 정리된다.
-    /// (칸 단위 IsTileUnderWork는 운반 작업까지 잡으므로 쓰지 않는다)
+    /// (칸 단위 IsTileUnderWork는 같은 칸의 다른 작업까지 잡으므로 쓰지 않는다)
     /// </summary>
     private bool IsSelectableForCurrentMode(GameObject obj)
     {
