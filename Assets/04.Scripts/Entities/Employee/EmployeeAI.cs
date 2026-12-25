@@ -82,7 +82,7 @@ public class EmployeeAI : MonoBehaviour
 
     [Header("요양")]
     [Tooltip("체력이 최대치의 이 비율 미만이면 요양 대기 (작업 우선순위의 '요양'에 따라 요양 시설로 감)")]
-    [SerializeField, Range(0f, 1f)] private float recuperateStartRatio = 0.5f;
+    [SerializeField, Range(0f, 1f)] private float recuperateStartRatio = 0.7f;
 
     [Tooltip("요양 중 체력이 최대치의 이 비율에 닿으면 요양을 마침")]
     [SerializeField, Range(0f, 1f)] private float recuperateEndRatio = 1f;
