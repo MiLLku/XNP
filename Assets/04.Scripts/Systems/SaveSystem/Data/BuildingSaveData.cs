@@ -22,6 +22,9 @@ public class BuildingSaveData
     /// <summary>현재 체력</summary>
     public int currentHealth;
 
+    /// <summary>저장할 때의 최대 체력 — 데이터에서 최대치가 바뀌어도 같은 비율로 되돌린다 (구 세이브 0)</summary>
+    public int maxHealth;
+
     /// <summary>기능 활성화 여부</summary>
     public bool isFunctional;
 

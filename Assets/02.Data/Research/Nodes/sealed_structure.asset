@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83535215e47ea5a449d6fc58e4677367, type: 3}
+  m_Name: sealed_structure
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchNodeData
+  nodeId: sealed_structure
+  nodeName: "\uBC00\uD3D0 \uAD6C\uC870"
+  description: "\uC548\uC815\uC131 \xB7 \uC5F4\uACFC \uCE68\uC2DD\uC774 \uC804\uD600 \uC0C8\uC9C0 \uC54A\uB294 \uBC00\uD3D0\uBCBD\uC744 \uC9C0\uC744 \uC218 \uC788\uAC8C \uB429\uB2C8\uB2E4."
+  icon: {fileID: 0}
+  prerequisiteNodeIds:
+  - ironworking
+  - reinforced_construction
+  resourceCosts:
+  - item: {fileID: 11400000, guid: 91eb2b89c66e63c41ba47a4afbadf4f5, type: 2}
+    amount: 5
+  - item: {fileID: 11400000, guid: d83e7d160ee630a4e86a1121294c93a1, type: 2}
+    amount: 3
+  researchPointCost: 1500
+  unlockEffects:
+  - {fileID: 11400000, guid: c8688c03bcb6f624e9467fc387ba5b89, type: 2}
+  treePosition: {x: -4, y: -4}

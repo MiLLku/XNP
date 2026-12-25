@@ -65,6 +65,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8b38c0a23a29656438a5455684928875, type: 2}
   - {fileID: 11400000, guid: 27064b133ef04c842859535c87a679cd, type: 2}
   - {fileID: 11400000, guid: b44b0d738fb8492a9b5357959b546ecd, type: 2}
+  - {fileID: 11400000, guid: 905b08e81bf78774c8da3a2e90f5a0f6, type: 2}
   floorTiles:
   - {fileID: 11400000, guid: 5cfb40947a06d6044948abe49f88b449, type: 2}
   - {fileID: 11400000, guid: 5f1a5cbc14e85494f9f6e30f2106bfe4, type: 2}
@@ -77,6 +78,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 05bbf0fc5af44524889b4aeb8a1110a3, type: 2}
   - {fileID: 11400000, guid: 0d42bb9bb5ed6eb4f997adfa1873619c, type: 2}
   - {fileID: 11400000, guid: 13db563aeb732c44e8b3700ad22f0089, type: 2}
+  - {fileID: 11400000, guid: ef906fb564460444b9cfc1534d1dee67, type: 2}
   strata:
   - {fileID: 11400000, guid: a06cfad2f8a33884e984149c7a193bc0, type: 2}
   - {fileID: 11400000, guid: c7ad36dc626f1f4458d111442464e9f5, type: 2}

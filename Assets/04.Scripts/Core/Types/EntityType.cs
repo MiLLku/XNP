@@ -59,6 +59,9 @@ public enum EntityType
     /// <summary>은 타일</summary>
     SilverFloor = 2016,
 
+    /// <summary>밀폐벽</summary>
+    SealedWall = 2017,
+
     /// <summary>쌀 — 작물 — 야생에서 자라며 밭·수경재배기에서 재배</summary>
     Rice = 2020,
 

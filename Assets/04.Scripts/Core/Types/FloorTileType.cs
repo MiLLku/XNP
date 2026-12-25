@@ -43,4 +43,7 @@ public enum FloorTileType
 
     /// <summary>금 타일</summary>
     GoldFloor = 10,
+
+    /// <summary>밀폐벽</summary>
+    SealedWall = 11,
 }

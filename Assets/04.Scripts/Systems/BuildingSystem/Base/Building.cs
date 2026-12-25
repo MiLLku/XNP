@@ -272,6 +272,7 @@ public class Building : MonoBehaviour, IHeatSource
             gridX = Mathf.FloorToInt(transform.position.x),
             gridY = Mathf.FloorToInt(transform.position.y),
             currentHealth = _currentHealth,
+            maxHealth = buildingData.maxHealth,
             isFunctional = _isFunctional,
             broken = _broken,
             repairWork = RepairWorkDone,
@@ -281,11 +282,32 @@ public class Building : MonoBehaviour, IHeatSource
     }
 
     /// <summary>맵 개체로 복원되는 건물(시작 방 문 등)의 깎인 체력만 되돌린다</summary>
-    public void RestoreHealth(int health, float repairWork)
+    public void RestoreHealth(int health, int savedMax, float repairWork)
     {
-        if (buildingData != null) _currentHealth = Mathf.Clamp(health, 1, buildingData.maxHealth);
+        if (buildingData != null) _currentHealth = Mathf.Max(1, ScaleSavedHealth(health, savedMax));
         RestoreRepairWork(repairWork);
     }
+
+    /// <summary>저장 뒤 최대 체력이 바뀐 건물은 같은 비율로 옮긴다 — 멀쩡하던 벽이 통째로 '수리 필요'가 되지 않게</summary>
+    private int ScaleSavedHealth(int health, int savedMax)
+    {
+        int max = buildingData != null ? buildingData.maxHealth : 0;
+        if (savedMax <= 0) savedMax = LegacyMaxHealth(buildingData != null ? buildingData.buildingID : 0, max);
+        if (max <= 0 || savedMax <= 0 || savedMax == max || health <= 0) return health;
+        return Mathf.Clamp(Mathf.CeilToInt((float)health / savedMax * max), 1, max);
+    }
+
+    /// <summary>최대 체력을 저장하지 않던 세이브 — 벽 단계를 나누기 전의 값</summary>
+    private static int LegacyMaxHealth(int buildingId, int current) => buildingId switch
+    {
+        2006 or 3002 => 80,
+        3001 or 3010 => 100,
+        3003 => 150,
+        3004 => 200,
+        3009 => 120,
+        3011 => 140,
+        _ => current
+    };
 
     /// <summary>
     /// 저장된 데이터로 상태를 복원합니다.
@@ -295,7 +317,7 @@ public class Building : MonoBehaviour, IHeatSource
     public void RestoreState(BuildingSaveData saveData)
     {
         _instanceId = saveData.instanceId;
-        _currentHealth = saveData.currentHealth;
+        _currentHealth = ScaleSavedHealth(saveData.currentHealth, saveData.maxHealth);
         _customName = saveData.customName ?? "";
 
         if (saveData.broken)

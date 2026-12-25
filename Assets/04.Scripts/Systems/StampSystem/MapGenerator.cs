@@ -1673,6 +1673,7 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
                 variantId         = def.id,
                 remainingResource = growth,
                 buildingHealth    = building != null && building.buildingData != null ? building.CurrentHealth : 0,
+                buildingMaxHealth = building != null && building.buildingData != null ? building.buildingData.maxHealth : 0,
                 buildingRepairWork = building != null ? building.RepairWorkDone : 0f
             });
         }
@@ -1800,7 +1801,7 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
                 Mathf.FloorToInt(t.transform.position.y) == saved.y &&
                 t.GetComponentInChildren<Building>() != null);
             if (identity != null)
-                identity.GetComponentInChildren<Building>().RestoreHealth(saved.buildingHealth, saved.buildingRepairWork);
+                identity.GetComponentInChildren<Building>().RestoreHealth(saved.buildingHealth, saved.buildingMaxHealth, saved.buildingRepairWork);
         }
     }
 

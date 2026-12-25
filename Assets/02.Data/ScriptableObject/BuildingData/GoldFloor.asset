@@ -16,7 +16,7 @@ MonoBehaviour:
   buildingName: "\uAE08 \uD0C0\uC77C"
   icon: {fileID: 2568134342056920066, guid: 38d6d178faeb62c4a971c654729e1aa6, type: 3}
   category: 3
-  description: "\uAE08\uC73C\uB85C \uB9CC\uB4E0 \uD0C0\uC77C. \uC704\uB97C \uAC78\uC744 \uC218 \uC788\uACE0, \uC606\uC73C\uB85C\uB294 \uB9C9\uD600 \uBC29\uC758 \uBCBD\uC774 \uB429\uB2C8\uB2E4."
+  description: "\uAE08\uC73C\uB85C \uB9CC\uB4E0 \uD0C0\uC77C. \uC704\uB97C \uAC78\uC744 \uC218 \uC788\uACE0, \uC606\uC73C\uB85C\uB294 \uB9C9\uD600 \uBC29\uC758 \uBCBD\uC774 \uB429\uB2C8\uB2E4.\n\uBCBD 5\uB2E8\uACC4 \u2014 \uC740\uACFC \uAC19\uC740 \uB2E8\uC5F4\xB7\uB0B4\uAD6C\uC5D0 \uCE68\uC2DD\uC744 \uB354 \uC798 \uB9C9\uC2B5\uB2C8\uB2E4."
   buildingPrefab: {fileID: 1000, guid: b7541334c7fc7604a86101b7a5eb0404, type: 3}
   size: {x: 1, y: 1}
   pivot: {x: 0, y: 0}
@@ -24,7 +24,7 @@ MonoBehaviour:
   requiredResources:
   - item: {fileID: 11400000, guid: 506b5c22796be494bb67a91c9bd7802f, type: 2}
     amount: 2
-  maxHealth: 100
+  maxHealth: 350
   blocksMovement: 1
   requiresFloorSupport: 0
   movementSpeedMultiplier: 1
@@ -32,9 +32,10 @@ MonoBehaviour:
   destructionDrops: []
   paybackRatio: 0.5
   heatOutput: 0
-  heatConductivity: 0.8
+  heatConductivity: 0.2
   erosionPermeability: 0.05
   requiredTileBelow: 0
+  requiredStrataCode: 
   useHeatTarget: 0
   heatTargetTemperature: 22
   climateIdleWatts: 60
