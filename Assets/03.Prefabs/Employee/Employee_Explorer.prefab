@@ -265,5 +265,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ade479e91f358d64080a732ea4c6a2a0, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  recuperateStartRatio: 0.7
   decisionInterval: 2
   enableAutonomousBehavior: 1
