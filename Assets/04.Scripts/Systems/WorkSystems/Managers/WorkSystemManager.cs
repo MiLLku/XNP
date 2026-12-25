@@ -546,15 +546,6 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return AssignForcedWork(worker, order, task, 0f);
     }
 
-    /// <summary>불러오는 중(PostRestore)에 소집 강제 작업을 다시 건다 — 불러오는 중엔 TryAssignForcedWork가 막혀서
-    /// 소집 상태로 하던 바닥 소생이 불러온 뒤 멈춰 있었다</summary>
-    internal bool ResumeForcedTask(Employee worker, WorkOrder order, WorkTask task)
-    {
-        if (order == null || task == null || worker == null || worker.Draft?.CanStartForcedWork != true ||
-            !HasWorkOrder(order)) return false;
-        return AssignForcedWork(worker, order, task, 0f);
-    }
-
     private bool AssignForcedWork(Employee worker, WorkOrder order, WorkTask task, float progress)
     {
         if (!order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
@@ -577,9 +568,11 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         return true;
     }
 
-    internal bool TryStartForcedWork(Employee worker, string label, IWorkTarget target)
+    /// <param name="resuming">불러오는 중(PostRestore)에 하던 일을 다시 건다 — 이때 CanForceWork는 막혀 있다</param>
+    internal bool TryStartForcedWork(Employee worker, string label, IWorkTarget target, bool resuming = false)
     {
-        if (target == null || !CanForceWork(worker, target.GetWorkType()) || !target.IsWorkAvailable() ||
+        bool canStart = resuming ? worker?.Draft?.CanStartForcedWork == true : CanForceWork(worker, target?.GetWorkType() ?? WorkType.None);
+        if (target == null || !canStart || !target.IsWorkAvailable() ||
             worker.ZoneAssignment?.AllowsOrderTo(target.GetWorkPosition()) == false) return false;
         foreach (var existing in allOrders)
             if (existing.IsForcedOnly && existing.targets.Contains(target)) return false;
@@ -587,7 +580,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
         var order = CreateWorkOrder(label, target.GetWorkType(), 1);
         order.IsForcedOnly = true;
         order.AddTarget(target);
-        if (order.taskQueue.PendingCount > 0 && TryAssignForcedWork(worker, order, order.taskQueue.PendingTasks[0])) return true;
+        if (order.taskQueue.PendingCount > 0 && AssignForcedWork(worker, order, order.taskQueue.PendingTasks[0], 0f)) return true;
         RemoveWorkOrder(order, isCancellation: false);
         return false;
     }

@@ -336,7 +336,7 @@ public class EmployeeAI : MonoBehaviour
         if (isSleeping)
         {
             if (employee.State != EmployeeState.Resting) StopSleeping(); // 다른 이유로 깨움(징집·정신 이상 등)
-            else if (!recoveringFromDraftExhaustion && TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일(쓰러진 동료 소생 등)이 생기면 깨어 한다
+            else if (!recoveringFromDraftExhaustion && TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일이 생기면 깨어 한다
             else if (employee.Needs.hunger <= SLEEP_WAKE_HUNGER)
             {
                 hungerCheckTimer -= Time.deltaTime;

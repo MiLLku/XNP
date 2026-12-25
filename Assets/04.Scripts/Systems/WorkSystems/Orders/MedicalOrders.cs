@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// 소생 — 쓰러진 직원을 침대(본인 침대 또는 의료 침대)로 옮겨 소생시킨다 ('치료' 작업, 사용자 결정).
+/// 소생 — 쓰러진 직원을 침대(본인 침대 또는 의료 침대)로 옮겨 소생시킨다 (플레이어가 소집 직원에게 시킬 때만, 사용자 결정).
 /// 실제 흐름(가서 들기 → 침대로 옮기기 → 소생)은 EmployeeWork.RescueWorkAsync가 한다.
-/// 저장하지 않는다 — 불러온 뒤 MedicalManager가 다시 건다.
+/// 작업물은 저장하지 않는다 — 불러온 뒤 MedicalManager가 하던 직원에게 다시 시킨다.
 /// </summary>
 public class RescueOrder : IWorkTarget, IExpiringWorkTarget
 {

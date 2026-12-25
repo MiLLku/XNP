@@ -183,7 +183,6 @@ public partial class InteractionManager
                     BuildingRepairOrder repair => building != null && repair.TargetBuilding == building,
                     DemolishOrder demolish => (building != null && demolish.building == building) ||
                         (cache != null && demolish.cache == cache),
-                    RescueOrder rescue => patient != null && rescue.patient == patient,
                     TreatOrder treat => patient != null && treat.patient == patient,
                     BuildingHaulOrder output => building != null && BuildingOf(output.source) == building,
                     WithdrawOrder supply when building != null && BuildingOf(supply.request?.receiver) == building => true,
@@ -192,11 +191,6 @@ public partial class InteractionManager
                     _ => Vector3Int.FloorToInt(task.GetPosition()) == cell
                 };
                 if (!matches || !task.CanBeAssignedTo(employee)) continue;
-                if (target is RescueOrder rescueTarget)
-                {
-                    AddRescueActions(actions, labels, employee, rescueTarget.patient);
-                    continue;
-                }
                 string label = target switch
                 {
                     MiningOrder => "채광",
@@ -216,6 +210,9 @@ public partial class InteractionManager
             }
         }
 
+        if (rescuer == null && patient != null && patient.IsDowned && _workSystemManager.CanForceWork(employee, WorkType.Treatment))
+            AddRescueActions(actions, employee, patient);
+
         if (rescuer != null)
             actions.Add(($"구조 중 · {rescuer.DisplayName}", null));
         if (hauler != null)
@@ -233,24 +230,17 @@ public partial class InteractionManager
     /// 쓰러진 직원 소생 — '즉시 소생 진행'(그 자리 바닥, 3배 시간)과 '이송해 소생 진행'(침대로 옮겨서).
     /// 이송할 수 있는 침대가 없으면 즉시 소생과 안내를 표시한다.
     /// </summary>
-    private void AddRescueActions(List<(string label, Action execute)> actions, HashSet<string> labels,
-        Employee employee, Employee patient)
+    private void AddRescueActions(List<(string label, Action execute)> actions, Employee employee, Employee patient)
     {
         var medical = FindAnyObjectByType<MedicalManager>();
         if (medical == null || patient == null) return;
         bool reachable = CanReach(employee, new RescueOrder(patient));
-        if (labels.Add("즉시 소생 진행"))
-            AddReachable(actions, "즉시 소생 진행", reachable, () => medical.OrderRescue(patient, employee, floor: true));
+        AddReachable(actions, "즉시 소생 진행", reachable, () => medical.OrderRescue(patient, employee, floor: true));
         if (!reachable)
-        {
-            if (labels.Add("이송해 소생 진행")) AddReachable(actions, "이송해 소생 진행", false, null);
-        }
+            AddReachable(actions, "이송해 소생 진행", false, null);
         else if (RescueOrder.FindBed(patient, employee, out _, out _, out _))
-        {
-            if (labels.Add("이송해 소생 진행"))
-                actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
-        }
-        else if (labels.Add("사용 가능한 침대 없음"))
+            actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
+        else
             actions.Add(("사용 가능한 침대 없음", null));
     }
 

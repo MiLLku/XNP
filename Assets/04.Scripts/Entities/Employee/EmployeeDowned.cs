@@ -7,9 +7,9 @@ using UnityEngine;
 ///   - 움직이지 못하고 작업·욕구 행동이 멈춘다 (욕구도 멈춘다).
 ///   - 쓰러진 채로 피해를 입을 때마다 <see cref="DEATH_CHANCE"/> 확률로 사망.
 ///   - 2게임시간 안에 소생 치료를 받지 못하면 같은 확률로 사망, 살아남으면 다시 2시간을 센다. 업혀 가는 동안은 세지 않는다.
-///   - '치료' 담당이 침대(본인 침대 또는 의료 침대)로 옮겨 소생시키면 체력 <see cref="REVIVE_HEALTH_RATIO"/>로 깨어난다.
+///   - 플레이어가 소집 직원에게 시켜 그 자리에서, 또는 침대(본인 침대 또는 의료 침대)로 옮겨 소생시키면 체력 <see cref="REVIVE_HEALTH_RATIO"/>로 깨어난다.
 ///
-/// 소생 작업물은 <see cref="MedicalManager"/>가 걸고, 옮기기·소생은 EmployeeWork(RescueOrder)가 한다.
+/// 소생은 <see cref="MedicalManager"/>.OrderRescue로 시키고, 옮기기·소생은 EmployeeWork(RescueOrder)가 한다.
 /// Employee.Awake가 없으면 붙인다 (프리팹 수정 없음).
 /// </summary>
 [DisallowMultipleComponent]
@@ -53,8 +53,8 @@ public class EmployeeDowned : MonoBehaviour
         NotificationManager.instance?.PushLetter(new Letter
         {
             title = "직원 쓰러짐",
-            body = $"{Josa.I(employee.DisplayName)} 쓰러졌습니다. '치료'를 맡은 직원이 침대로 옮겨 소생시켜야 합니다.\n" +
-                   $"{CHECK_GAME_HOURS:F0}시간 안에 치료하지 못하거나 쓰러진 채 공격받으면 사망할 수 있습니다.",
+            body = $"{Josa.I(employee.DisplayName)} 쓰러졌습니다. 직원을 소집한 뒤 쓰러진 동료를 우클릭해 소생을 시키세요. 저절로 구하러 가지 않습니다.\n" +
+                   $"{CHECK_GAME_HOURS:F0}시간 안에 소생하지 못하거나 쓰러진 채 공격받으면 사망할 수 있습니다.",
             type = LetterType.Threat,
             pauseUntilRead = true,
             onClick = () => DownedEmployeeAlertEvaluator.FocusEmployee(employee)
