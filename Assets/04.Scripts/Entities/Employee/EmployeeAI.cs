@@ -335,7 +335,8 @@ public class EmployeeAI : MonoBehaviour
         // 수면은 순수하게 일정대로 — 수면 시간대가 끝나야(MakeDecision) 깬다. 그 전엔 욕구 판단도 하지 않는다
         if (isSleeping)
         {
-            if (employee.State != EmployeeState.Resting) StopSleeping(); // 다른 이유로 깨움(징집·정신 이상 등)
+            if (sleepingIn != null && !sleepingIn.IsFunctional) WakeUp(); // 침대가 물에 잠기거나 받침을 잃음
+            else if (employee.State != EmployeeState.Resting) StopSleeping(); // 다른 이유로 깨움(징집·정신 이상 등)
             else if (!recoveringFromDraftExhaustion && TickRestWorkCheck()) return; // 휴식보다 앞에 둔 일이 생기면 깨어 한다
             else if (employee.Needs.hunger <= SLEEP_WAKE_HUNGER)
             {
@@ -813,7 +814,7 @@ public class EmployeeAI : MonoBehaviour
 
         CancelCurrentAction();
         var bed = SleepingBed.FindOwnedBy(employee);
-        if (bed == null || movement == null || zoneAssignment?.Allows(bed.SleepPosition) == false)
+        if (bed == null || !bed.IsFunctional || movement == null || zoneAssignment?.Allows(bed.SleepPosition) == false)
         {
             StartSleeping(null);
             return;
@@ -821,7 +822,7 @@ public class EmployeeAI : MonoBehaviour
 
         employee.SetState(EmployeeState.Moving);
         movement.MoveTo(bed.SleepPosition,
-            onComplete: () => StartSleeping(bed),
+            onComplete: () => StartSleeping(bed != null && bed.IsFunctional ? bed : null),
             onFailed:   () => StartSleeping(null));
     }
 
@@ -829,6 +830,7 @@ public class EmployeeAI : MonoBehaviour
     {
         if (draft?.IsDrafted == true) return;
         isSleeping = true;
+        sleepingIn = bed;
         var stats = employee.StatsController;
         if (stats != null)
         {
@@ -849,12 +851,13 @@ public class EmployeeAI : MonoBehaviour
     /// <summary>맞아서 깬 뒤 다시 잠들지 않는 시간 (게임 시간, 시)</summary>
     private const float WAKE_NO_SLEEP_HOURS = 2f;
     private float noSleepUntil;
+    private SleepingBed sleepingIn; // 바닥에서 자면 null
 
     /// <summary>
-    /// 자다가 체력 피해를 받으면 깬다 (Employee.TakeDamage에서 호출 — 침식 오라·굶주림은 해당 없음).
+    /// 자다가 체력 피해를 받거나(Employee.TakeDamage에서 호출 — 침식 오라·굶주림은 해당 없음) 자던 침대가 사용 불가가 되면 깬다.
     /// 깬 뒤 행동은 평소 판단 그대로, 짧은 시간 동안만 다시 잠들지 않는다.
     /// </summary>
-    public void WakeFromDamage()
+    public void WakeUp()
     {
         if (!isSleeping) return;
         StopSleeping();

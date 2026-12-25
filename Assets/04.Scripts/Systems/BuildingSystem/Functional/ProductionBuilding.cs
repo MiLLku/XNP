@@ -650,6 +650,7 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     // 제작을 끈 직원을 다시 보내면 도착 즉시 취소되는 왕복을 끝없이 반복한다 → 제작 가능한 한가한 직원만
     private bool CanResumeCrafting(Employee e, Vector3 craftingPosition)
     {
+        if (_building != null && !_building.IsFunctional) return false;
         if (e == null || e.State != EmployeeState.Idle || e.IsDrafted || e.IsIncapacitated || !e.CanPerformWork(WorkType.Crafting)) return false;
         if (e.ZoneAssignment?.Allows(WorkPosition) == false) return false;
 
@@ -864,16 +865,18 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     #region IBuildingFunction 인터페이스
 
     /// <summary>
-    /// 건물이 비활성화될 때 호출됩니다 (기반 파괴 등).
-    /// 진행 중인 모든 제작을 취소합니다.
+    /// 건물이 비활성화될 때 호출됩니다 (받침 잃음·물에 잠김).
+    /// 주문은 취소하지 않고 멈춘다 — 담당만 떼고, 되살아나면 ResumeCraftingLoopAsync가 같은 진행도에서 잇는다.
+    /// 재료 운반은 IsRequestStillValid가 막아 큐에 보류된다.
     /// </summary>
     public virtual void OnBuildingDisabled()
     {
-        if (_currentOrder != null || _pendingRecipe != null)
-        {
-            CancelProduction();
-            Debug.Log($"[{GetBuildingName()}] 건물이 비활성화되어 제작이 취소되었습니다.");
-        }
+        if (_currentOrder == null) return;
+        var worker = _currentOrder.assignedWorker;
+        if (worker != null && worker.TryGetComponent(out EmployeeWork work) && ReferenceEquals(work.CurrentWorkTarget, _currentOrder))
+            worker.CancelWork();
+        StopWorkingEffect();
+        Debug.Log($"[{GetBuildingName()}] 건물이 비활성화되어 제작이 멈췄습니다.");
     }
 
     /// <summary>
@@ -881,6 +884,7 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     /// </summary>
     public virtual void OnBuildingEnabled()
     {
+        if (_currentOrder != null) StartWorkingEffect();
         Debug.Log($"[{GetBuildingName()}] 건물이 다시 활성화되었습니다.");
     }
 

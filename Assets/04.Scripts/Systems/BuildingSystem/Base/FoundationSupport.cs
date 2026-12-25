@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 받침(발밑 땅) 감시 — 받침이 사라진 건물은 '사용 불가', 땅이 돌아오면 복구 (사용자 결정 2026-11-24).
+/// 물에 잠긴 건물도 같은 '사용 불가'로 둔다 (사용자 결정 2026-12-25) — 게임 시간 1초마다 전부 잰다.
 /// 짓는 중인 현장도 같은 규칙으로 멈췄다가 이어 간다.
 ///
 /// 규칙은 짓는 조건(ConstructionManager.CanPlaceAt)과 같다:
@@ -22,6 +23,8 @@ public static class FoundationSupport
     private static GameMap _subscribed;
     private static bool _dirtyAll = true;
     private static bool _wasLoading;
+    private const float FLOOD_INTERVAL = 1f;
+    private static float _nextFlood;
     private static readonly HashSet<int> _dirtyColumns = new HashSet<int>();
     private static readonly HashSet<Building> _scratch = new HashSet<Building>();
 
@@ -31,6 +34,7 @@ public static class FoundationSupport
         _subscribed = null;
         _dirtyAll = true;
         _wasLoading = false;
+        _nextFlood = 0f;
         _dirtyColumns.Clear();
         _scratch.Clear();
     }
@@ -64,6 +68,8 @@ public static class FoundationSupport
         if (loading) { _wasLoading = true; return; }
         if (_wasLoading) { _wasLoading = false; _dirtyAll = true; }
 
+        TickFlood();
+
         if (!_dirtyAll && _dirtyColumns.Count == 0) return;
 
         _scratch.Clear();
@@ -89,6 +95,31 @@ public static class FoundationSupport
 
         _dirtyAll = false;
         _dirtyColumns.Clear();
+    }
+
+    private static void TickFlood()
+    {
+        var fluid = FluidManager.instance;
+        if (fluid == null || Time.time < _nextFlood) return;
+        _nextFlood = Time.time + FLOOD_INTERVAL;
+
+        _scratch.Clear();
+        Building.CollectAll(_scratch);
+        int count = 0;
+        Building first = null;
+        foreach (var b in _scratch)
+            if (b.TickFlood(fluid) && count++ == 0) first = b;
+        _scratch.Clear();
+        if (count == 0) return;
+
+        Vector3 at = first.transform.position;
+        NotificationManager.instance?.PushLetter(new Letter
+        {
+            title = $"{first.DisplayName}{(count > 1 ? $" 외 {count - 1}채" : "")} 물에 잠겨 사용 불가",
+            body = "물에 잠긴 시설은 쓸 수 없습니다. 물을 빼면 되살아납니다.",
+            type = LetterType.Neutral,
+            onClick = () => CameraController.Instance?.FocusOn(at)
+        });
     }
 
     private static void HandleCellChanged(int x, int y) => _dirtyColumns.Add(x);

@@ -469,7 +469,7 @@ public class Employee : MonoBehaviour
 
         // 자다가 맞으면 깬다
         if (currentState != EmployeeState.Dead && statsController != null && statsController.IsSleeping)
-            GetComponent<EmployeeAI>()?.WakeFromDamage();
+            GetComponent<EmployeeAI>()?.WakeUp();
     }
 
     /// <summary>

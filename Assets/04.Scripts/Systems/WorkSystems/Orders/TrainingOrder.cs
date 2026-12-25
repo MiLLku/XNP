@@ -16,7 +16,8 @@ public class TrainingOrder : IWorkTarget, IProgressiveWork
 
     public float GetWorkTime() => GetWorkAmount();
 
-    public bool IsWorkAvailable() => station != null && trainee != null && station.Trainee == trainee && trainee.State != EmployeeState.Dead;
+    public bool IsWorkAvailable() => station != null && trainee != null && station.Trainee == trainee && trainee.State != EmployeeState.Dead
+        && (!station.TryGetComponent(out Building building) || building.IsFunctional);
 
     public void CompleteWork(Employee worker)
     {

@@ -13,7 +13,7 @@ using System.Linq;
 ///
 /// 상태 흐름:
 ///   Initialize → Functional (정상)
-///                  ↓ OnFoundationDestroyed() — 받침(발밑 땅)이 사라짐 (FoundationSupport가 감시)
+///                  ↓ OnFoundationDestroyed() — 받침(발밑 땅)이 사라짐 / TickFlood() — 물에 잠김 (FoundationSupport가 감시)
 ///               Disabled (비활성) → RestoreFoundation() → Functional
 ///                  ↓ TakeDamage() (체력 0)
 ///               DestroyBuilding() → 오브젝트 제거
@@ -277,6 +277,7 @@ public class Building : MonoBehaviour, IHeatSource
             currentHealth = _currentHealth,
             maxHealth = buildingData.maxHealth,
             isFunctional = _isFunctional,
+            flooded = _flooded,
             broken = _broken,
             repairWork = RepairWorkDone,
             customName = _customName,
@@ -329,10 +330,11 @@ public class Building : MonoBehaviour, IHeatSource
         }
         else
         {
-            // 부서짐이 아닌 '사용 불가'는 받침을 잃은 경우뿐이다 — 받침 잃음으로 복원하고,
+            // 부서짐이 아닌 '사용 불가'는 받침을 잃었거나 물에 잠긴 경우다 — 받침 잃음으로 복원하고,
             // 불러오기가 끝나면 FoundationSupport가 지금 지형으로 다시 계산해 받침이 있으면 되살린다
             if (!saveData.isFunctional) OnFoundationDestroyed(silent: true);
         }
+        if (saveData.flooded) { _flooded = true; Disable(); } // 물이 빠졌으면 TickFlood가 되살린다
 
         RestoreRepairWork(saveData.repairWork);
 
@@ -392,16 +394,7 @@ public class Building : MonoBehaviour, IHeatSource
     {
         if (_foundationLost) return;
         _foundationLost = true;
-
-        SetVisualState(false);
-        if (_isFunctional)
-        {
-            _isFunctional = false;
-            DisableAllFunctions();
-        }
-        if (_collider != null) _collider.enabled = true;
-        // 창고는 꺼내기·보관함 창을 그 스크립트가 하므로 켜 둔다 (넣기는 IsOperational이 막는다) — 부서짐과 같은 처리
-        if (TryGetComponent(out Stockpile stockpile)) stockpile.enabled = true;
+        Disable();
 
         if (silent || buildingData == null) return;
         Debug.Log($"[Building] {buildingData.buildingName}의 받침이 사라져 사용 불가 상태가 됩니다.");
@@ -422,16 +415,57 @@ public class Building : MonoBehaviour, IHeatSource
         RepairFoundation();
     }
 
+    private const int FLOOD_CONFIRM_TICKS = 3; // 물 높이가 출렁여도 켜졌다 꺼지지 않게 — 이만큼 이어져야 바꾼다
+    private bool _flooded;
+    private int _floodTicks;
+
+    /// <summary>물에 잠겨 사용 불가인 상태 — 받침 잃음·부서짐과 따로 세므로 겹치면 모두 풀려야 되살아난다</summary>
+    public bool IsFlooded => _flooded;
+
     /// <summary>
-    /// 기능을 다시 켭니다 (부서짐 수리·받침 복구 공용).
-    /// 받침이 없거나 아직 부서져 있으면 켜지 않습니다.
+    /// 1초마다 FoundationSupport가 부른다. 맨 아래 줄의 한 칸이라도 직원 머리까지 잠기면 사용 불가, 빠지면 복구.
+    /// 기반시설(문·함정 등)과 받침이 필요 없는 양수기는 제외. 새로 잠겼으면 true.
+    /// </summary>
+    internal bool TickFlood(FluidManager fluid)
+    {
+        if (!NeedsFloorSupport || buildingData.category == BuildingCategory.Infrastructure) return false;
+        int bx = Mathf.FloorToInt(transform.position.x), by = Mathf.FloorToInt(transform.position.y);
+        bool under = false;
+        for (int x = 0; x < buildingData.size.x && !under; x++) under = fluid.IsSubmerged(bx + x, by);
+
+        if (under == _flooded) { _floodTicks = 0; return false; }
+        if (++_floodTicks < FLOOD_CONFIRM_TICKS) return false;
+        _floodTicks = 0;
+        _flooded = under;
+        if (under) Disable();
+        else RepairFoundation();
+        return under;
+    }
+
+    /// <summary>사용 불가로 만든다 (부서짐·받침 잃음·물에 잠김 공용) — 클릭·해체·공격이 되도록 콜라이더는 남긴다</summary>
+    private void Disable()
+    {
+        SetVisualState(false);
+        if (_isFunctional)
+        {
+            _isFunctional = false;
+            DisableAllFunctions();
+        }
+        if (_collider != null) _collider.enabled = true;
+        // 창고 스크립트는 켜 둔다 — 꺼내기·보관함 창·수리 작업물 걸기를 그 스크립트가 한다 (넣기는 IsOperational이 막는다)
+        if (TryGetComponent(out Stockpile stockpile)) stockpile.enabled = true;
+    }
+
+    /// <summary>
+    /// 기능을 다시 켭니다 (부서짐 수리·받침 복구·물 빠짐 공용).
+    /// 받침이 없거나 물에 잠겼거나 아직 부서져 있으면 켜지 않습니다.
     /// </summary>
     public void RepairFoundation()
     {
-        if (_isFunctional || _broken || _foundationLost) return;
+        if (_isFunctional || _broken || _foundationLost || _flooded) return;
 
         _isFunctional = true;
-        Debug.Log($"[Building] {buildingData.buildingName}의 기반이 복구되어 다시 사용 가능합니다.");
+        Debug.Log($"[Building] {buildingData.buildingName}이(가) 다시 사용 가능합니다.");
 
         SetVisualState(true);
         _collider.enabled = true;
@@ -482,15 +516,7 @@ public class Building : MonoBehaviour, IHeatSource
     {
         _currentHealth = 0;
         _broken = true;
-        SetVisualState(false);
-        if (_isFunctional)
-        {
-            _isFunctional = false;
-            DisableAllFunctions();
-        }
-        if (_collider != null) _collider.enabled = true;
-        // 창고 스크립트는 켜 둔다 — 꺼내기·보관함 창·수리 작업물 걸기를 그 스크립트가 한다 (넣기는 IsOperational이 막는다)
-        if (TryGetComponent(out Stockpile stockpile)) stockpile.enabled = true;
+        Disable();
 
         if (!silent)
         {
