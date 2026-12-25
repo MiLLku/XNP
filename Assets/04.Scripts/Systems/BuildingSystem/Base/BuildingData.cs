@@ -201,8 +201,14 @@ public class BuildingData : ScriptableObject
     [Tooltip("이 건물이 부속으로 돕는 본 건물 ID 목록 (예: 작업 조명 → 대장간·제련소…). 비우면 부속이 아님")]
     public int[] addonForBuildingIds = new int[0];
 
-    [Tooltip("본 건물 작업 속도 보너스 (0.1 = +10%). 같은 종류 부속은 여러 개여도 하나만 인정")]
+    [Tooltip("본 건물 작업 속도 보너스 (0.1 = +10%). 같은 종류는 maxPerRoom개까지 더한다")]
     [Min(0f)] public float addonWorkSpeedBonus = 0f;
+
+    [Tooltip("이 용도의 방에서만 돕는다 (예: 도구 선반 → 제작소). None이면 어느 방에서나")]
+    public RoomUse addonRoomUse = RoomUse.None;
+
+    [Tooltip("한 방에서 세는 최대 개수 — 더 지어도 넘는 것은 효과가 없다")]
+    [Min(1)] public int maxPerRoom = 1;
 
     #endregion
 }

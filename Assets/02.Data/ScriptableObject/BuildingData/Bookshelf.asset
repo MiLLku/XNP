@@ -16,7 +16,7 @@ MonoBehaviour:
   buildingName: "\uC11C\uAC00"
   icon: {fileID: 21300000, guid: f3cd84e0cf3b5914d9c47a6f93c4e76f, type: 3}
   category: 1
-  description: "\uBD80\uC18D \uAC74\uBB3C \u2014 \uAC19\uC740 \uBC29\uC758 \uC5F0\uAD6C\uB300 \uC791\uC5C5 \uC18D\uB3C4 +10%. \uAC19\uC740 \uC885\uB958\uB294 \uD558\uB098\uB9CC \uC778\uC815."
+  description: "\uBC29 \uC545\uC138\uC0AC\uB9AC \u2014 \uC5F0\uAD6C\uC18C \uC548\uC5D0\uC11C\uB9CC \uC5F0\uAD6C \uC18D\uB3C4 +10%. \uD55C \uBC29\uC5D0 \uCD5C\uB300 3\uAC1C\uAE4C\uC9C0\uB9CC \uC801\uC6A9."
   buildingPrefab: {fileID: 3488678066343277963, guid: 8a6cc4b943c41c840a58ab90f77b3428, type: 3}
   size: {x: 1, y: 1}
   pivot: {x: 0, y: 0}
@@ -35,6 +35,7 @@ MonoBehaviour:
   heatConductivity: 0.8
   erosionPermeability: 0.5
   requiredTileBelow: 0
+  requiredStrataCode: 
   useHeatTarget: 0
   heatTargetTemperature: 22
   climateIdleWatts: 60
@@ -45,3 +46,5 @@ MonoBehaviour:
   requiresResearch: 1
   addonForBuildingIds: a10f0000ab0f0000ac0f0000i
   addonWorkSpeedBonus: 0.1
+  addonRoomUse: 2
+  maxPerRoom: 3

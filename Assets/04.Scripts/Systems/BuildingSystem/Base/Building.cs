@@ -95,6 +95,9 @@ public class Building : MonoBehaviour, IHeatSource
     /// 기능은 꺼지고, 직원이 건설 일로 수리하면(<see cref="BuildingRepairOrder"/>) 체력 가득·사용 가능으로 돌아온다.
     /// </summary>
     public bool IsBroken => _broken;
+
+    /// <summary>철거·파괴되어 곧 사라질 건물인지</summary>
+    public bool IsReleased => _tilesReleased;
     private bool _broken;
     private WorkOrder _repairOrder;
 
@@ -586,6 +589,7 @@ private void ReturnPartialResources()
     /// </summary>
     private void DisableAllFunctions()
     {
+        if (RoomManager.instance != null) RoomManager.instance.MarkProfilesDirty();
         foreach (var function in _buildingFunctions)
         {
             function.OnBuildingDisabled();
@@ -607,6 +611,7 @@ private void ReturnPartialResources()
     /// </summary>
     private void EnableAllFunctions()
     {
+        if (RoomManager.instance != null) RoomManager.instance.MarkProfilesDirty();
         Debug.Log($"[Building] {_allFunctionalScripts.Count}개의 기능 스크립트를 활성화합니다.");
         foreach (var script in _allFunctionalScripts)
         {

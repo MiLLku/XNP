@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -14,57 +15,41 @@ public static class BuildingAddonUtil
         return TemperatureManager.instance.ResolveRoomOf(building.HeatTilePosition, building.HeatFootprint);
     }
 
-    // 작업 속도 배율은 작업 루프가 자주 묻기 때문에 건물마다 1초 캐시
-    private const float SPEED_CACHE_SECONDS = 1f;
-    private static readonly Dictionary<Building, (float time, float mult)> speedCache = new Dictionary<Building, (float, float)>();
+    private static readonly List<BuildingData> addons = new List<BuildingData>();
 
-    /// <summary>
-    /// 같은 방의 부속 건물이 주는 작업 속도 배율 (1 = 부속 없음).
-    /// 부속 BuildingData.addonForBuildingIds에 host ID가 있으면 그 addonWorkSpeedBonus를 더한다 — 종류당 한 번.
-    /// </summary>
+    /// <summary>host를 돕는 같은 방의 부속 — 종류마다 maxPerRoom개까지. 방 종류를 가리는 부속은 그 용도의 방일 때만 센다.</summary>
+    private static List<BuildingData> AddonsOf(Building host)
+    {
+        addons.Clear();
+        if (host == null || host.buildingData == null || RoomManager.instance == null) return addons;
+        var room = RoomManager.instance.GetProfile(GetRoomId(host));
+        if (room == null) return addons;
+
+        int hostId = host.buildingData.buildingID;
+        foreach (var b in room.Buildings)
+        {
+            if (b == null || b == host) continue;
+            var d = b.buildingData;
+            if (d.addonForBuildingIds == null || System.Array.IndexOf(d.addonForBuildingIds, hostId) < 0) continue;
+            if (d.addonRoomUse != RoomUse.None && d.addonRoomUse != room.Use) continue;
+
+            int same = 0;
+            foreach (var a in addons) if (a == d) same++;
+            if (same < d.maxPerRoom) addons.Add(d);
+        }
+        return addons;
+    }
+
+    /// <summary>같은 방의 부속 건물이 주는 작업 속도 배율 (1 = 부속 없음). addonWorkSpeedBonus를 개수(최대까지)만큼 더한다.</summary>
     public static float GetWorkSpeedMultiplier(Building host)
     {
-        if (host == null || host.buildingData == null) return 1f;
-        if (speedCache.TryGetValue(host, out var c) && Time.time - c.time < SPEED_CACHE_SECONDS) return c.mult;
-
         float mult = 1f;
-        int room = GetRoomId(host);
-        if (room != RoomManager.OUTDOOR_ID)
-        {
-            int hostId = host.buildingData.buildingID;
-            var counted = new HashSet<int>();
-            foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
-            {
-                var d = b != null ? b.buildingData : null;
-                if (d == null || b == host || d.addonWorkSpeedBonus <= 0f || d.addonForBuildingIds == null) continue;
-                if (System.Array.IndexOf(d.addonForBuildingIds, hostId) < 0 || counted.Contains(d.buildingID)) continue;
-                if (GetRoomId(b) != room) continue;
-                counted.Add(d.buildingID);
-                mult += d.addonWorkSpeedBonus;
-            }
-        }
-
-        speedCache[host] = (Time.time, mult);
+        foreach (var addon in AddonsOf(host)) mult += addon.addonWorkSpeedBonus;
         return mult;
     }
 
-    /// <summary>host를 돕는 부속(addonForBuildingIds에 host가 있는 건물)이 같은 방에 몇 종류 있는지</summary>
-    public static int CountAddonKinds(Building host)
-    {
-        if (host == null || host.buildingData == null) return 0;
-        int room = GetRoomId(host);
-        if (room == RoomManager.OUTDOOR_ID) return 0;
-
-        int hostId = host.buildingData.buildingID;
-        var kinds = new HashSet<int>();
-        foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
-        {
-            var d = b != null ? b.buildingData : null;
-            if (d == null || b == host || d.addonForBuildingIds == null || System.Array.IndexOf(d.addonForBuildingIds, hostId) < 0) continue;
-            if (GetRoomId(b) == room) kinds.Add(d.buildingID);
-        }
-        return kinds.Count;
-    }
+    /// <summary>host를 돕는 부속이 같은 방에 몇 종류 있는지</summary>
+    public static int CountAddonKinds(Building host) => AddonsOf(host).Distinct().Count();
 
     /// <summary>host와 같은 방에 있는 buildingID 건물 수 (host 자신 제외)</summary>
     public static int CountInSameRoom(Building host, int addonBuildingId)

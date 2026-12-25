@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -81,12 +82,14 @@ public class CellInfoUI : MonoBehaviour
         builder.Append("<b>").Append(GetCellName(cell)).Append("</b>");
         builder.Append("\n침식 ").Append(erosion.ToString("0.#"));
 
-        // 사육 건물은 상태 문구를 덧붙인다
-        Building husbandry = Building.GetBuildingAt(cell);
-        if (husbandry != null)
+        // 사육 건물은 상태 문구를, 자기 방이 아닌 전용 건물은 안 듣는 이유를 덧붙인다
+        Building building = Building.GetBuildingAt(cell);
+        if (building != null)
         {
-            if (husbandry.TryGetComponent(out Incubator incubator)) builder.Append("\n<color=#C8B4FF>").Append(incubator.DescribeStatus()).Append("</color>");
-            else if (husbandry.TryGetComponent(out Feeder feeder)) builder.Append("\n<color=#C8B4FF>").Append(feeder.DescribeStatus()).Append("</color>");
+            if (building.TryGetComponent(out Incubator incubator)) builder.Append("\n<color=#C8B4FF>").Append(incubator.DescribeStatus()).Append("</color>");
+            else if (building.TryGetComponent(out Feeder feeder)) builder.Append("\n<color=#C8B4FF>").Append(feeder.DescribeStatus()).Append("</color>");
+
+            AppendRoomLimits(building);
         }
 
         FluidType liquid = FluidManager.instance != null ? FluidManager.instance.GetFluid(cell.x, cell.y) : FluidType.None;
@@ -106,6 +109,22 @@ public class CellInfoUI : MonoBehaviour
             builder.Append("\n기능 ").Append(GetRoomFunction(room));
         }
         return builder.ToString();
+    }
+
+    /// <summary>악세사리가 이 방에서 안 듣는 이유 — 다른 종류의 방, 최대 개수 초과</summary>
+    private void AppendRoomLimits(Building building)
+    {
+        BuildingData data = building.buildingData;
+        if (data == null || RoomManager.instance == null) return;
+
+        RoomProfile room = RoomManager.instance.GetProfile(BuildingAddonUtil.GetRoomId(building));
+        if (data.addonRoomUse != RoomUse.None && room?.Use != data.addonRoomUse)
+            builder.Append("\n<color=#FFB070>작업 속도 효과 없음 — ").Append(RoomProfile.NameOf(data.addonRoomUse)).Append(" 안에서만 작동합니다</color>");
+
+        int count = data.addonForBuildingIds != null && data.addonForBuildingIds.Length > 0 && room != null
+            ? room.Buildings.Count(b => b != null && b.buildingData == data) : 0;
+        if (count > data.maxPerRoom)
+            builder.Append("\n<color=#FFB070>이 방에 ").Append(count).Append("개 — 최대 ").Append(data.maxPerRoom).Append("개까지만 적용</color>");
     }
 
     /// <summary>그 칸에 있는 것의 이름 — 지형 타일, 없으면 건설한 바닥 타일·건물, 그것도 없으면 빈 공간.</summary>
@@ -134,11 +153,10 @@ public class CellInfoUI : MonoBehaviour
         return air != null ? air.Label : "빈 공간";
     }
 
-    // ponytail: 방 기능(연구소·작업소·침실·세척실·조리실 …) 판정은 아직 없다 — 생기면 여기서 그 이름을 돌려줄 것
     private static string GetRoomFunction(Room room)
     {
         var mgr = HusbandryManager.instance;
-        if (mgr == null || !mgr.IsNestRoom(room)) return "없음";
+        if (mgr == null || !mgr.IsNestRoom(room)) return RoomManager.instance.GetProfile(room.Id)?.Label ?? "없음";
         return mgr.FeederIn(room) != null ? "침식체 둥지" : "없음 (먹이통을 두면 침식체 둥지)";
     }
 }

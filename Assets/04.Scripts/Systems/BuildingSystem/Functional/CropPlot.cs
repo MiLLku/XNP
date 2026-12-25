@@ -160,7 +160,12 @@ public class CropPlot : MonoBehaviour, IBuildingExtraSerializable, IBuildingFunc
         tickTimer = TICK;
 
         if (building != null && !building.IsFunctional) return;
-        foreach (var slot in slots) TickSlot(slot);
+        float growth = growthMultiplier * BuildingAddonUtil.GetWorkSpeedMultiplier(building);
+        foreach (var slot in slots)
+        {
+            if (slot.Plant != null) slot.Plant.GrowthMultiplier = growth;
+            TickSlot(slot);
+        }
     }
 
     private void OnDestroy()

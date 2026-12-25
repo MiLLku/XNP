@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: ToolRack
   m_EditorClassIdentifier: Assembly-CSharp::BuildingData
   buildingID: 4007
-  buildingName: "\uACF5\uAD6C \uC120\uBC18"
+  buildingName: "\uB3C4\uAD6C \uC120\uBC18"
   icon: {fileID: 21300000, guid: 2d7955566c2f0f649a252bedf1cc4011, type: 3}
   category: 1
-  description: "\uBD80\uC18D \uAC74\uBB3C \u2014 \uAC19\uC740 \uBC29\uC758 \uB300\uC7A5\uAC04\xB7\uC81C\uB828\uC18C\xB7\uC81C\uC7AC\uC18C\xB7\uC81C\uB189\uC2A4 \uC7A5\uBE44 \uC81C\uC791\uB300 \uC791\uC5C5 \uC18D\uB3C4 +10%. \uAC19\uC740 \uC885\uB958\uB294 \uD558\uB098\uB9CC \uC778\uC815."
+  description: "\uBC29 \uC545\uC138\uC0AC\uB9AC \u2014 \uC81C\uC791\uC18C \uC548\uC5D0\uC11C\uB9CC \uC81C\uC791 \uC18D\uB3C4 +10%. \uD55C \uBC29\uC5D0 \uCD5C\uB300 3\uAC1C\uAE4C\uC9C0\uB9CC \uC801\uC6A9."
   buildingPrefab: {fileID: 3488678066343277963, guid: 6782ec4c5381a68488e58c69c49d06c6, type: 3}
   size: {x: 1, y: 1}
   pivot: {x: 0, y: 0}
@@ -37,6 +37,7 @@ MonoBehaviour:
   heatConductivity: 0.8
   erosionPermeability: 0.5
   requiredTileBelow: 0
+  requiredStrataCode: 
   useHeatTarget: 0
   heatTargetTemperature: 22
   climateIdleWatts: 60
@@ -45,5 +46,7 @@ MonoBehaviour:
   powerConsumption: 0
   allowOverlap: 0
   requiresResearch: 1
-  addonForBuildingIds: e50c0000e40c000065000000ec0c0000i
+  addonForBuildingIds: e40c0000ee0c0000ef0c0000f30c0000e50c0000f40c0000f20c0000ec0c000065000000i
   addonWorkSpeedBonus: 0.1
+  addonRoomUse: 1
+  maxPerRoom: 3

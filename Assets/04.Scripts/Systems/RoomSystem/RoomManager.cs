@@ -71,6 +71,10 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
 
     private int nextRoomId = 1;
 
+    /// <summary>방 번호 → 용도. 물어볼 때 한 번만 다시 만든다</summary>
+    private readonly Dictionary<int, RoomProfile> profiles = new Dictionary<int, RoomProfile>();
+    private bool profilesDirty = true;
+
     private bool dirty;
     private float dirtyTimer;
 
@@ -192,6 +196,20 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
     #endregion
 
     #region 조회
+
+    /// <summary>방의 용도와 건물 목록. 실외면 null입니다.</summary>
+    public RoomProfile GetProfile(int roomId)
+    {
+        if (profilesDirty)
+        {
+            profilesDirty = false;
+            RoomProfile.RebuildAll(this, profiles);
+        }
+        return profiles.TryGetValue(roomId, out var profile) ? profile : null;
+    }
+
+    /// <summary>건물이 고장나거나 고쳐졌을 때 — 생기고 사라질 때는 방이 다시 계산되므로 부르지 않아도 됩니다</summary>
+    public void MarkProfilesDirty() => profilesDirty = true;
 
     /// <summary>해당 칸의 방 번호. 실외이거나 고체면 <see cref="OUTDOOR_ID"/>입니다.</summary>
     public int GetRoomId(int x, int y)
@@ -321,6 +339,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
             InheritState(room, previousGrid, previousRooms);
 
         RebuildDoorLinks();
+        profilesDirty = true;
 
         stopwatch.Stop();
         LastRebuildMs = (float)stopwatch.Elapsed.TotalMilliseconds;

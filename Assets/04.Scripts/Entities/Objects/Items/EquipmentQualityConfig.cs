@@ -19,7 +19,7 @@ public class EquipmentQualityConfig : ScriptableObject
     [Header("제작 점수 P = 제작 적성 레벨(1~10) + 건물 단계 보너스 + 부속 보너스")]
     [Tooltip("장비를 만드는 건물의 단계 보너스 — 목록에 없는 건물은 0")]
     public List<StationTier> stationTiers = new List<StationTier>();
-    [Tooltip("같은 방 부속 건물 종류당 (공구 선반·작업 조명 등)")]
+    [Tooltip("같은 방 부속 건물 종류당 (도구 선반·작업 조명 등)")]
     public float addonBonusPerKind = 2f;
     public float maxAddonBonus = 4f;
     [Tooltip("확률 보간의 상한 점수")]
