@@ -21,8 +21,8 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
     private const float SPEED_SCALE = 0.1f;
     private const float SYNC_INTERVAL = 2f;
     private const float ROOM_EROSION_PER_SECOND = 0.4f;
-    private const float STAFF_EROSION_PER_SECOND = 0.3f;
-    private const float STAFF_RANGE = 2f;
+    private const float STAFF_EROSION_PER_SECOND = 0.4f;
+    private const float STAFF_RANGE = 3f;
     private const float ROOM_WARNING_THRESHOLD = 60f;   // RoomErosionAlertConfig.cautionThreshold 기본값과 같게
     private const float LOW_MOOD = 30f;
     private const float CHECK_INTERVAL = 60f;
