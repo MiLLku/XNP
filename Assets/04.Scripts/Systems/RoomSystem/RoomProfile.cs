@@ -66,6 +66,7 @@ public class RoomProfile
 
     private const float NATURAL_WALL = -3f;
     private const float STARTER_WALL = 3f; // 시작 방 구조물은 건물 데이터가 없다
+    private const int FULL_FURNITURE_CELLS = 40; // 가구 점수를 온전히 받는 방 크기
 
     // 점수가 이 값 이상이면 그 등급
     private static readonly (float min, string label, int mood)[] Grades =
@@ -88,8 +89,10 @@ public class RoomProfile
 
     /// <summary>방을 두른 칸의 평균 점수 (칸마다 한 번, 문 제외)</summary>
     private float WallScore => wallScore ?? (wallScore = JudgeWalls()).Value;
+    // 방이 FULL_FURNITURE_CELLS보다 크면 넓은 만큼 옅어진다 — 문 없이 이어진 기지가 장식 몇 개로 '좋음'이 되지 않게
     private float FurnitureScore => Buildings.Where(b => b != null).GroupBy(b => b.buildingData)
-        .Sum(g => Mathf.Min(g.Count(), g.Key.maxPerRoom) * g.Key.environmentValue);
+        .Sum(g => Mathf.Min(g.Count(), g.Key.maxPerRoom) * g.Key.environmentValue)
+        * Mathf.Min(1f, (float)FULL_FURNITURE_CELLS / Mathf.Max(1, room.CellCount));
     private (float min, string label, int mood) Grade { get { float score = WallScore + FurnitureScore; return Grades.First(g => score >= g.min); } }
 
     /// <summary>이 방이 주는 정신력</summary>
