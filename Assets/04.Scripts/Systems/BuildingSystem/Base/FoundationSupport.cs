@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 받침(발밑 땅) 감시 — 받침이 사라진 건물은 '사용 불가', 땅이 돌아오면 복구 (사용자 결정 2026-11-24).
+/// 짓는 중인 현장도 같은 규칙으로 멈췄다가 이어 간다.
 ///
 /// 규칙은 짓는 조건(ConstructionManager.CanPlaceAt)과 같다:
 ///   requiresFloorSupport 건물만, 맨 아래 줄 모든 칸의 gridY-1이 GameMap.IsSolidGround여야 한다.
@@ -70,7 +71,7 @@ public static class FoundationSupport
         foreach (var b in _scratch)
         {
             if (b == null || !b.NeedsFloorSupport) continue;
-            if (!_dirtyAll && !TouchesDirtyColumn(b)) continue;
+            if (!_dirtyAll && !TouchesDirtyColumn(b.transform.position, b.buildingData)) continue;
 
             bool supported = b.HasFloorSupport(map);
             if (!supported && !b.IsFoundationLost) b.OnFoundationDestroyed();
@@ -78,17 +79,24 @@ public static class FoundationSupport
         }
         _scratch.Clear();
 
+        if (ConstructionManager.instance != null)
+            foreach (var site in ConstructionManager.instance.ActiveConstructionSites)
+            {
+                if (site == null || site.BuildingData == null || !site.BuildingData.requiresFloorSupport || site.BuildingData.allowOverlap) continue;
+                if (_dirtyAll || TouchesDirtyColumn(site.GridPosition, site.BuildingData))
+                    site.SetFoundationLost(!Building.HasFloorSupport(map, site.BuildingData, site.GridPosition));
+            }
+
         _dirtyAll = false;
         _dirtyColumns.Clear();
     }
 
     private static void HandleCellChanged(int x, int y) => _dirtyColumns.Add(x);
 
-    private static bool TouchesDirtyColumn(Building b)
+    private static bool TouchesDirtyColumn(Vector3 origin, BuildingData data)
     {
-        int bx = Mathf.FloorToInt(b.transform.position.x);
-        int w = b.buildingData.size.x;
-        for (int x = 0; x < w; x++)
+        int bx = Mathf.FloorToInt(origin.x);
+        for (int x = 0; x < data.size.x; x++)
             if (_dirtyColumns.Contains(bx + x)) return true;
         return false;
     }

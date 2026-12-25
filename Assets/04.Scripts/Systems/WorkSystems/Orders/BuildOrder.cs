@@ -75,7 +75,7 @@ public class BuildOrder : IWorkTarget, IProgressiveWork
         if (completed || constructionSite == null || constructionSite.IsCompleted)
             return false;
         // 칸에 걸친 나무·풀을 먼저 뽑아야 짓는다 (ConstructionSite가 제초를 지시)
-        return constructionSite.IsMaterialsReady && !constructionSite.HasBlockingPlants;
+        return constructionSite.IsMaterialsReady && !constructionSite.IsFoundationLost && !constructionSite.HasBlockingPlants;
     }
 
     /// <summary>

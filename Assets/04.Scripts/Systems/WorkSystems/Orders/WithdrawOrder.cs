@@ -70,7 +70,7 @@ public class WithdrawOrder : IWorkTarget
         // 창고는 모두 전역 인벤토리의 접근점 — 가동 중인 창고가 하나라도 있으면 전역 재고 전체를 쓸 수 있다
         int inStockpile = GetStockCount();
         if (request.receiver is ConstructionSite site)
-            return request.receiver.IsRequestStillValid() &&
+            return request.receiver.IsRequestStillValid() && !site.IsFoundationLost &&
                    site.HasReachableMaterials(request.itemData, request.amount, inStockpile);
 
         int outside     = MaterialSourceRegistry.instance != null

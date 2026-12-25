@@ -371,12 +371,15 @@ public class Building : MonoBehaviour, IHeatSource
     public bool NeedsFloorSupport => buildingData != null && buildingData.requiresFloorSupport && !buildingData.allowOverlap && !_tilesReleased;
 
     /// <summary>발판 칸(맨 아래 줄) 바로 아래가 모두 단단한 땅인지 — ConstructionManager.CanPlaceAt과 같은 규칙</summary>
-    public bool HasFloorSupport(GameMap map)
+    public bool HasFloorSupport(GameMap map) => HasFloorSupport(map, buildingData, transform.position);
+
+    /// <summary>같은 규칙을 아직 짓는 중인 현장에도 쓴다</summary>
+    internal static bool HasFloorSupport(GameMap map, BuildingData data, Vector3 origin)
     {
-        if (map == null || buildingData == null) return true;
-        int bx = Mathf.FloorToInt(transform.position.x), gy = Mathf.FloorToInt(transform.position.y) - 1;
+        if (map == null || data == null) return true;
+        int bx = Mathf.FloorToInt(origin.x), gy = Mathf.FloorToInt(origin.y) - 1;
         if (gy < 0) return false;
-        for (int x = 0; x < buildingData.size.x; x++)
+        for (int x = 0; x < data.size.x; x++)
             if (!map.IsSolidGround(bx + x, gy)) return false;
         return true;
     }

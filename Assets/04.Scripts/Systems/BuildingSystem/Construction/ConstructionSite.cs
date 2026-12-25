@@ -45,10 +45,21 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
 
     private const float REACH_CHECK_INTERVAL = 2f;
     private float _reachCheckTimer;
-    private GameObject _unreachableMarker;
+    private TextMesh _problemMarker;
 
     /// <summary>자재 전달 위치에 어느 창고에서도 닿을 수 없음 — 자재가 영영 오지 않는다</summary>
     public bool IsUnreachable { get; private set; }
+
+    /// <summary>발밑 땅이 사라져 공사와 자재 운반을 멈춘 상태 — FoundationSupport가 켜고 끈다</summary>
+    public bool IsFoundationLost { get; private set; }
+
+    internal void SetFoundationLost(bool value)
+    {
+        if (IsFoundationLost == value) return;
+        IsFoundationLost = value;
+        RefreshProblemMarker();
+        if (value) Debug.Log($"[ConstructionSite] 받침 없음: {buildingData?.buildingName} {gridPosition} — 공사를 멈춥니다");
+    }
 
     // 컴포넌트
     private SpriteRenderer spriteRenderer;
@@ -446,7 +457,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
         if (state != ConstructionState.Blueprint) return;
 
         state = ConstructionState.InProgress;
-        spriteRenderer.color = inProgressColor;
+        spriteRenderer.color = CurrentColor;
 
         Debug.Log($"[ConstructionSite] 건설 시작: {buildingData.buildingName}");
     }
@@ -740,7 +751,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
 
     private void Update()
     {
-        if (state != ConstructionState.Completed && _awaitingClear) { UpdateAwaitingClear(); return; }
+        if (state != ConstructionState.Completed && _awaitingClear) { if (!IsFoundationLost) UpdateAwaitingClear(); return; }
         if (state == ConstructionState.Completed || IsMaterialsReady) { SetUnreachable(false); return; }
         _reachCheckTimer -= Time.deltaTime;
         if (_reachCheckTimer > 0f) return;
@@ -762,28 +773,34 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
     {
         if (IsUnreachable == value) return;
         IsUnreachable = value;
-        spriteRenderer.color = CurrentColor;
-
-        if (value && _unreachableMarker == null)
-        {
-            _unreachableMarker = new GameObject("UnreachableMarker");
-            _unreachableMarker.transform.SetParent(transform, false);
-            Vector2 size = buildingData != null ? (Vector2)buildingData.size : Vector2.one;
-            _unreachableMarker.transform.localPosition = new Vector3(size.x * 0.5f, size.y + 0.4f, 0f);
-            var tm = _unreachableMarker.AddComponent<TextMesh>();
-            tm.text = "!";
-            tm.color = Color.red;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.characterSize = 0.15f;
-            tm.fontSize = 64;
-            tm.fontStyle = FontStyle.Bold;
-            _unreachableMarker.GetComponent<MeshRenderer>().sortingOrder = BLUEPRINT_SORTING_ORDER + 1;
-        }
-        if (_unreachableMarker != null) _unreachableMarker.SetActive(value);
+        RefreshProblemMarker();
         if (value) Debug.Log($"[ConstructionSite] 접근 불가: {buildingData?.buildingName} — 자재 전달 위치에 창고에서 닿을 수 없음");
     }
 
-    private Color CurrentColor => IsUnreachable ? unreachableColor
+    private void RefreshProblemMarker()
+    {
+        spriteRenderer.color = CurrentColor;
+        bool show = IsUnreachable || IsFoundationLost;
+        if (show && _problemMarker == null)
+        {
+            var marker = new GameObject("ProblemMarker");
+            marker.transform.SetParent(transform, false);
+            Vector2 size = buildingData != null ? (Vector2)buildingData.size : Vector2.one;
+            marker.transform.localPosition = new Vector3(size.x * 0.5f, size.y + 0.4f, 0f);
+            _problemMarker = marker.AddComponent<TextMesh>();
+            _problemMarker.color = Color.red;
+            _problemMarker.anchor = TextAnchor.MiddleCenter;
+            _problemMarker.fontSize = 64;
+            _problemMarker.fontStyle = FontStyle.Bold;
+            marker.GetComponent<MeshRenderer>().sortingOrder = BLUEPRINT_SORTING_ORDER + 1;
+        }
+        if (_problemMarker == null) return;
+        _problemMarker.text = IsFoundationLost ? "받침 없음" : "!";
+        _problemMarker.characterSize = IsFoundationLost ? 0.06f : 0.15f;
+        _problemMarker.gameObject.SetActive(show);
+    }
+
+    private Color CurrentColor => IsUnreachable || IsFoundationLost ? unreachableColor
         : state == ConstructionState.InProgress ? inProgressColor : blueprintColor;
 
     public bool IsRequestStillValid()
