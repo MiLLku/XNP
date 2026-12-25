@@ -49,6 +49,8 @@ public class MaterialSourceRegistry : DestroySingleton<MaterialSourceRegistry>
 
     /// <summary>
     /// 창고 밖에 있는 해당 자재의 총량. 파괴된 소스는 훑는 김에 정리합니다.
+    /// accept를 주면 그 판정만 따릅니다 — 창고와 끊긴 곳의 더미도 쓸 수 있는지는 부르는 쪽이 정합니다
+    /// (건설 현장: 더미에서 현장까지, 맡을 직원에게서 더미까지 길이 있는지).
     /// </summary>
     public int GetTotalAvailable(ItemData item, System.Predicate<IMaterialSource> accept = null)
     {
@@ -59,7 +61,7 @@ public class MaterialSourceRegistry : DestroySingleton<MaterialSourceRegistry>
         {
             var src = _sources[i];
             if (!IsAlive(src)) { _sources.RemoveAt(i); continue; }
-            if (!src.IsSourceAvailable || !IsReachablePile(src)) continue;
+            if (!src.IsSourceAvailable || (accept == null && !IsReachablePile(src))) continue;
 
             int stored = src.GetStoredAmount(item);
             if (stored > 0 && (accept == null || accept(src))) total += stored;

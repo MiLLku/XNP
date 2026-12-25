@@ -47,7 +47,7 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
     private float _reachCheckTimer;
     private TextMesh _problemMarker;
 
-    /// <summary>자재 전달 위치에 어느 창고에서도 닿을 수 없음 — 자재가 영영 오지 않는다</summary>
+    /// <summary>자재 전달 위치에 어느 창고에서도 닿을 수 없고 닿는 더미도 모자람 — 자재가 영영 오지 않는다</summary>
     public bool IsUnreachable { get; private set; }
 
     /// <summary>발밑 땅이 사라져 공사와 자재 운반을 멈춘 상태 — FoundationSupport가 켜고 끈다</summary>
@@ -765,8 +765,12 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
             SetUnreachable(!TryGetStandableDeliveryTile(out _));
             return;
         }
-        SetUnreachable(!TryGetStockpileDeliveryPosition(out _));
+        SetUnreachable(!TryGetStockpileDeliveryPosition(out _) && !HasDeliveryUnderway());
     }
+
+    /// <summary>창고와 끊긴 곳이라도 근처 더미로 자재가 오고 있거나 올 수 있는지</summary>
+    private bool HasDeliveryUnderway() => _withdrawWorkOrder != null &&
+        (_withdrawWorkOrder.assignedWorkers.Count > 0 || _withdrawWorkOrder.targets.Exists(t => t.IsWorkAvailable()));
 
     /// <summary>접근 불가 표시 — 청사진을 붉게 칠하고 머리 위에 '!'</summary>
     private void SetUnreachable(bool value)
