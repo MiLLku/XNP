@@ -147,6 +147,12 @@ public class EmployeeCombat : MonoBehaviour
     internal bool CanOrderAttack(Xenops enemy) => draft != null && draft.IsDrafted &&
         !draft.BlocksAutonomousCombat && !employee.IsIncapacitated && !NonViolent && IsHostile(enemy);
 
+    /// <summary>길도 없고 쏠 자리도 없으면 false (우클릭 메뉴용)</summary>
+    internal bool CanReachToAttack(Xenops enemy) => CanHit(enemy) ||
+        (IsRangedWeapon
+            ? TryFindFiringPosition(enemy.transform, new PathOptions(), out _)
+            : movement.TryGetApproachTile(Vector2Int.FloorToInt(enemy.transform.position), out _));
+
     internal void OrderAttack(Xenops enemy)
     {
         if (!CanOrderAttack(enemy)) return;

@@ -30,7 +30,7 @@ public partial class InteractionManager
         var hits = Physics2D.OverlapPointAll(world);
         var enemy = FindHit<Xenops>(hits, e => employee.Combat?.CanOrderAttack(e) == true);
         if (enemy != null)
-            actions.Add(("공격", () => employee.Combat.OrderAttack(enemy)));
+            AddReachable(actions, "공격", employee.Combat.CanReachToAttack(enemy), () => employee.Combat.OrderAttack(enemy));
 
         if (employee.Draft.CanStartForcedWork && _workSystemManager != null &&
             employee.ZoneAssignment?.Allows(world) != false &&
@@ -64,6 +64,13 @@ public partial class InteractionManager
         actions.Add(("이곳으로 이동", () => IssueDraftMove(employee, world)));
         ShowDraftMenu(actions, screen);
     }
+
+    /// <summary>갈 수 없는 대상이면 눌러지지 않는 '(갈 수 없음)' 항목으로 넣는다</summary>
+    private static void AddReachable(List<(string label, Action execute)> actions, string label, bool reachable, Action execute) =>
+        actions.Add(reachable ? (label, execute) : ($"{label} (갈 수 없음)", null));
+
+    private static bool CanReach(Employee employee, IWorkTarget target) =>
+        employee.GetComponent<EmployeeWork>().CanReachTarget(target);
 
     private void IssueDraftMove(Employee employee, Vector3 destination)
     {
@@ -204,7 +211,8 @@ public partial class InteractionManager
                 };
 
                 if (labels.Add(label))
-                    actions.Add((label, () => _workSystemManager.TryAssignForcedWork(employee, order, task)));
+                    AddReachable(actions, label, CanReach(employee, target),
+                        () => _workSystemManager.TryAssignForcedWork(employee, order, task));
             }
         }
 
@@ -230,9 +238,14 @@ public partial class InteractionManager
     {
         var medical = FindAnyObjectByType<MedicalManager>();
         if (medical == null || patient == null) return;
+        bool reachable = CanReach(employee, new RescueOrder(patient));
         if (labels.Add("즉시 소생 진행"))
-            actions.Add(("즉시 소생 진행", () => medical.OrderRescue(patient, employee, floor: true)));
-        if (RescueOrder.FindBed(patient, employee, out _, out _, out _))
+            AddReachable(actions, "즉시 소생 진행", reachable, () => medical.OrderRescue(patient, employee, floor: true));
+        if (!reachable)
+        {
+            if (labels.Add("이송해 소생 진행")) AddReachable(actions, "이송해 소생 진행", false, null);
+        }
+        else if (RescueOrder.FindBed(patient, employee, out _, out _, out _))
         {
             if (labels.Add("이송해 소생 진행"))
                 actions.Add(("이송해 소생 진행", () => medical.OrderRescue(patient, employee, floor: false)));
@@ -258,7 +271,7 @@ public partial class InteractionManager
             AddNewWork(actions, employee, "보물상자 철거",
                 new DemolishOrder { cache = cache, position = cache.transform.position });
         }
-        else if (!actions.Exists(action => action.label == "보물상자 철거"))
+        else if (!actions.Exists(action => action.label.StartsWith("보물상자 철거")))
         {
             var tasks = queued.taskQueue.AssignedTasks;
             var worker = tasks.Count > 0 ? tasks[0].assignedWorker : null;
@@ -279,7 +292,7 @@ public partial class InteractionManager
     private void AddNewWork(List<(string label, Action execute)> actions, Employee employee, string label, IWorkTarget target)
     {
         if (_workSystemManager.CanForceWork(employee, target.GetWorkType()) && target.IsWorkAvailable())
-            actions.Add((label, () =>
+            AddReachable(actions, label, CanReach(employee, target), () =>
             {
                 // 메뉴를 열어둔 사이 다른 직원에게 같은 일이 배정될 수 있다.
                 if (target is MiningOrder mine && !CanMineTile(mine.position.x, mine.position.y)) return;
@@ -289,7 +302,7 @@ public partial class InteractionManager
                     order.targets.Exists(t => t is HarvestOrder existing && ReferenceEquals(existing.target, plant.target) &&
                         (existing.weed == plant.weed || order.IsForcedOnly)))) return;
                 _workSystemManager.TryStartForcedWork(employee, label, target);
-            }));
+            });
     }
 
     private static T FindHit<T>(Collider2D[] hits, Func<T, bool> matches = null) where T : Component

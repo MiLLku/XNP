@@ -618,12 +618,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         // 건설과 수리는 건물 전체를 기준으로 작업 범위/위치를 판정한다.
         Vector2Int buildingSize = GetBuildingWorkSize(target);
 
-        Vector3Int currentFootTile = GetFootTile();
         var mining = target as MiningOrder;
-        bool safePosition = mining == null ||
-            mining.IsSafeWorkPosition(new Vector2Int(currentFootTile.x, currentFootTile.y), movement?.Pathfinder);
-
-        bool inRange = IsPositionInWorkRange(targetTilePos, buildingSize);
 
         // 사정거리 안이더라도 현재 위치가 이동 차단 타일(청사진·건물) 안이면 즉시 작업 불가.
         // 그대로 StartWork를 호출하면 건설 완료 시 건물 내부에 갇히므로 안전한 위치로 이동 후 작업.
@@ -631,8 +626,7 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
         // 추가: 직원의 발/몸통이 건설 대상 타일의 footprint와 겹쳐도 즉시 작업 불가.
         // 이유: 청사진은 blocksMovement=false 이므로 IsCurrentPositionBlocked()가 false를 반환하지만,
         //       건설 완료 시 해당 위치에 건물이 스폰되어 직원이 그 안에 파묻히는 버그가 발생합니다.
-        if (inRange && safePosition && movement?.HasStableFooting == true &&
-            !IsCurrentPositionBlocked() && !IsStandingInsideBuildingFootprint(targetTilePos, target))
+        if (CanWorkFromHere(target, targetTilePos, buildingSize))
         {
             StartWork(target);
         }
@@ -745,6 +739,51 @@ private WorkAbilities CopyAbilities(WorkAbilities source)
                 CancelWork();
             }
         }
+    }
+
+    private bool CanWorkFromHere(IWorkTarget target, Vector3Int targetTile, Vector2Int buildingSize) =>
+        IsPositionInWorkRange(targetTile, buildingSize) &&
+        (!(target is MiningOrder mining) || mining.IsSafeWorkPosition((Vector2Int)GetFootTile(), movement?.Pathfinder)) &&
+        movement?.HasStableFooting == true &&
+        !IsCurrentPositionBlocked() && !IsStandingInsideBuildingFootprint(targetTile, target);
+
+    /// <summary>이 일을 하러 갈 길이 있는지 — 배정받았을 때 실제로 가는 방식과 같은 기준 (우클릭 메뉴용)</summary>
+    internal bool CanReachTarget(IWorkTarget target)
+    {
+        if (movement == null) return false;
+        var tile = Vector3Int.FloorToInt(target.GetWorkPosition());
+
+        bool CanWalkNear(Vector3 position)
+        {
+            var goal = Vector3Int.FloorToInt(position);
+            return IsPositionInWorkRange(goal) || movement.TryGetApproachTile((Vector2Int)goal, out _);
+        }
+
+        switch (target)
+        {
+            case ExplorationCache _:
+                return movement.CanReachExactTile((Vector2Int)tile);
+            case RescueOrder _:
+            case TreatOrder _:
+                return IsPositionInWorkRange(tile) ||
+                    (movement.TryGetApproachTile((Vector2Int)tile, out var near) &&
+                     IsPositionInWorkRangeFrom((Vector3Int)near, tile));
+            case HaulOrder _:
+            case BuildingHaulOrder _:
+                return CanWalkNear(target.GetWorkPosition());
+            case WithdrawOrder supply:
+                var request = supply.request;
+                if (request?.receiver == null) return false;
+                bool delivers = request.receiver is ConstructionSite site
+                    ? site.TryGetDeliveryPosition(movement.GetFootTile(), out _)
+                    : CanWalkNear(request.receiver.GetDeliveryPosition());
+                return delivers && FindNearestMaterialSource(movement.GetFootTile(), request.itemData, 1, null) != null;
+        }
+
+        var size = GetBuildingWorkSize(target);
+        if (CanWorkFromHere(target, tile, size)) return true;
+        var position = FindWorkablePositionForTarget(tile, size, target as MiningOrder);
+        return position != Vector3.zero && movement.TryGetApproachTile(Vector2Int.FloorToInt(position), out _);
     }
 
     /// <summary>
