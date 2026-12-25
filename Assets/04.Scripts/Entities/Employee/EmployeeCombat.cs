@@ -181,7 +181,7 @@ public class EmployeeCombat : MonoBehaviour
         aimTimer = 0f;
     }
 
-    private static bool IsHostile(Xenops enemy)
+    internal static bool IsHostile(Xenops enemy)
     {
         if (enemy == null || !enemy.isActiveAndEnabled || enemy.State == XenopsState.Subdued ||
             enemy.Data?.xenopsType != XenopsType.Hostile) return false;

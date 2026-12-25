@@ -75,6 +75,9 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
     private readonly Dictionary<int, RoomProfile> profiles = new Dictionary<int, RoomProfile>();
     private bool profilesDirty = true;
 
+    private const float INTRUDER_SCAN_INTERVAL = 1f;
+    private float intruderTimer;
+
     private bool dirty;
     private float dirtyTimer;
 
@@ -184,6 +187,13 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
             return;
         }
 
+        intruderTimer -= Time.deltaTime;
+        if (intruderTimer <= 0f)
+        {
+            intruderTimer = INTRUDER_SCAN_INTERVAL;
+            if (!profilesDirty) RoomProfile.MarkIntruders(this, profiles); // 다시 만들 때는 GetProfile이 함께 표시한다
+        }
+
         if (!dirty) return;
 
         dirtyTimer -= Time.deltaTime;
@@ -204,6 +214,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
         {
             profilesDirty = false;
             RoomProfile.RebuildAll(this, profiles);
+            RoomProfile.MarkIntruders(this, profiles);
         }
         return profiles.TryGetValue(roomId, out var profile) ? profile : null;
     }

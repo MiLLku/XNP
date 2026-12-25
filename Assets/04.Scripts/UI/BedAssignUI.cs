@@ -57,12 +57,23 @@ public class BedAssignUI : BasePanel
         base.OnClose();
     }
 
+    /// <summary>개인 침실인지와 방 환경 한 줄</summary>
+    private string DescribeRoom()
+    {
+        var room = RoomManager.instance != null
+            ? RoomManager.instance.GetProfile(BuildingAddonUtil.GetRoomId(bed.GetComponent<Building>())) : null;
+        if (room == null) return "개인 침실 아님 — 막힌 방이 아닙니다";
+        return (room.PersonalOwner != null ? "개인 침실" : "개인 침실 아님 (침대 하나, 주인 있음, 다른 용도 없음)")
+             + $" · 환경 {room.EnvironmentLabel}";
+    }
+
     private void Rebuild()
     {
         if (bed == null || titleText == null) return;
         titleText.text = $"{bed.BedName} — 주인";
         var owner = bed.Owner;
         ownerText.text = owner != null ? $"주인: {owner.DisplayName}" : "주인: 없음 — 아래에서 직원을 고르세요";
+        ownerText.text += "\n" + DescribeRoom();
 
         Clear(listRoot);
         if (owner != null) Btn(listRoot, "비우기", 0, () => { bed.SetOwner(null); Rebuild(); }, BTN_OFF);

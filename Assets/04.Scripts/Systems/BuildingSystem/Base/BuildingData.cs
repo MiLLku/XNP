@@ -195,6 +195,14 @@ public class BuildingData : ScriptableObject
 
     #endregion
 
+    #region 방 환경
+
+    [Header("방 환경")]
+    [Tooltip("방 환경 점수. 가구·장식은 방에 있으면 더해지고(종류마다 maxPerRoom개까지), 기반시설 타일은 방을 두른 칸의 평균에 들어간다")]
+    public float environmentValue = 0f;
+
+    #endregion
+
     #region 부속 건물
 
     [Header("부속 건물 (같은 방 안의 본 건물을 돕는다)")]

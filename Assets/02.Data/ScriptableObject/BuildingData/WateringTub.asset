@@ -16,7 +16,7 @@ MonoBehaviour:
   buildingName: "\uAE09\uC218\uD1B5"
   icon: {fileID: 21300000, guid: 221928efb4b8a1440ae46d1d4adeeb35, type: 3}
   category: 1
-  description: "\uBC29 \uC545\uC138\uC0AC\uB9AC \u2014 \uC7AC\uBC30\uC2E4 \uC548\uC5D0\uC11C\uB9CC \uC791\uBB3C \uC131\uC7A5 \uC18D\uB3C4 +10%. \uD55C \uBC29\uC5D0 \uCD5C\uB300 3\uAC1C\uAE4C\uC9C0\uB9CC \uC801\uC6A9."
+  description: "\uBC29 \uC545\uC138\uC0AC\uB9AC \u2014 \uC7AC\uBC30\uC2E4 \uC548\uC5D0\uC11C\uB9CC \uC791\uBB3C \uC131\uC7A5 \uC18D\uB3C4 +10%. \uD55C \uBC29\uC5D0 \uCD5C\uB300 3\uAC1C\uAE4C\uC9C0\uB9CC \uC801\uC6A9. \uBC29 \uD658\uACBD +1."
   buildingPrefab: {fileID: 3488678066343277963, guid: cf8be67694710bd49b075c00e71ec9d5, type: 3}
   size: {x: 1, y: 1}
   pivot: {x: 0, y: 0}
@@ -44,6 +44,7 @@ MonoBehaviour:
   powerConsumption: 0
   allowOverlap: 0
   requiresResearch: 0
+  environmentValue: 1
   addonForBuildingIds: e70c0000e80c0000ed0c0000i
   addonWorkSpeedBonus: 0.1
   addonRoomUse: 4

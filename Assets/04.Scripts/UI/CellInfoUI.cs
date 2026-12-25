@@ -107,6 +107,7 @@ public class CellInfoUI : MonoBehaviour
             builder.Append("\n\n<b>방</b>  <color=#9AA0AA>").Append(room.CellCount).Append("칸</color>");
             builder.Append("\n온도 ").Append(temperature.ToString("0.#")).Append("도");
             builder.Append("\n기능 ").Append(GetRoomFunction(room));
+            builder.Append("\n환경 ").Append(RoomManager.instance.GetProfile(room.Id)?.EnvironmentLabel);
         }
         return builder.ToString();
     }
@@ -121,7 +122,8 @@ public class CellInfoUI : MonoBehaviour
         if (data.addonRoomUse != RoomUse.None && room?.Use != data.addonRoomUse)
             builder.Append("\n<color=#FFB070>작업 속도 효과 없음 — ").Append(RoomProfile.NameOf(data.addonRoomUse)).Append(" 안에서만 작동합니다</color>");
 
-        int count = data.addonForBuildingIds != null && data.addonForBuildingIds.Length > 0 && room != null
+        bool isAccessory = data.environmentValue > 0f || (data.addonForBuildingIds != null && data.addonForBuildingIds.Length > 0);
+        int count = isAccessory && room != null
             ? room.Buildings.Count(b => b != null && b.buildingData == data) : 0;
         if (count > data.maxPerRoom)
             builder.Append("\n<color=#FFB070>이 방에 ").Append(count).Append("개 — 최대 ").Append(data.maxPerRoom).Append("개까지만 적용</color>");

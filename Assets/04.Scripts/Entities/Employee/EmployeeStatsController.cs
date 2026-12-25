@@ -662,6 +662,7 @@ public class EmployeeStatsController : MonoBehaviour
         traitMoodTimer -= deltaTime;
         if (traitMoodTimer > 0f) return;
         traitMoodTimer = TRAIT_MOOD_INTERVAL;
+        UpdateRoomMoods();
 
         SetConditionalMental(MentalReason.TRAIT, cachedSelfMoodLabel ?? "타고난 기질", cachedSelfMood,
             !Mathf.Approximately(cachedSelfMood, 0f));
@@ -684,6 +685,27 @@ public class EmployeeStatsController : MonoBehaviour
                 !Mathf.Approximately(mood, 0f));
         }
         else SetConditionalMental(MentalReason.EROSION_LOVE, null, 0f, false);
+    }
+
+    /// <summary>방 환경이 거는 상태형 무드 2종 — 지금 있는 방, 개인 침실</summary>
+    private void UpdateRoomMoods()
+    {
+        var rooms = RoomManager.instance;
+        if (rooms == null || employee == null) return;
+
+        // 문 칸은 방이 아니다 — 지나는 동안은 직전 방의 무드를 그대로 둔다
+        var foot = employee.GetFootTile();
+        if (rooms.IsAirCell(foot.x, foot.y))
+        {
+            var room = rooms.GetProfile(rooms.GetRoomId(foot.x, foot.y));
+            int mood = room?.Mood ?? 0;
+            SetConditionalMental(MentalReason.ROOM, "방 환경" + room?.MoodCause, mood, mood != 0);
+        }
+
+        var bed = SleepingBed.FindOwnedBy(employee);
+        var bedroom = bed != null ? rooms.GetProfile(BuildingAddonUtil.GetRoomId(bed.GetComponent<Building>())) : null;
+        int bedMood = bedroom != null && bedroom.PersonalOwner == employee ? bedroom.Mood : 0;
+        SetConditionalMental(MentalReason.BEDROOM, "내 침실" + bedroom?.MoodCause, bedMood, bedMood != 0);
     }
 
     /// <summary>
@@ -842,7 +864,7 @@ public class EmployeeStatsController : MonoBehaviour
                 remainingTime = -1f      // 음수 = 상태형
             });
         }
-        else if (!Mathf.Approximately(existing.value, value))
+        else if (!Mathf.Approximately(existing.value, value) || (displayName != null && existing.displayName != displayName))
         {
             existing.value = value;
             existing.remainingTime = -1f;

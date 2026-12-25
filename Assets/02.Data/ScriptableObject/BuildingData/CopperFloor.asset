@@ -44,5 +44,8 @@ MonoBehaviour:
   powerConsumption: 0
   allowOverlap: 0
   requiresResearch: 1
+  environmentValue: 3.5
   addonForBuildingIds: 
   addonWorkSpeedBonus: 0
+  addonRoomUse: 0
+  maxPerRoom: 1

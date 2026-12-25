@@ -105,6 +105,12 @@ public static class MentalReason
     /// <summary>침식 선호 — 침식 수치에 비례하는 무드 (상태형)</summary>
     public const string EROSION_LOVE = "erosion_love";
 
+    /// <summary>방 환경 — 지금 있는 방의 환경 등급 (상태형)</summary>
+    public const string ROOM = "room";
+
+    /// <summary>내 침실 — 개인 침실의 환경 등급, 주인이 어디에 있든 (상태형)</summary>
+    public const string BEDROOM = "bedroom";
+
     /// <summary>요리사의 요리를 먹음 (시간형). 뒤에 아이템 ID가 붙는다</summary>
     public const string CHEF_FOOD_PREFIX = "chef_food_";
 
