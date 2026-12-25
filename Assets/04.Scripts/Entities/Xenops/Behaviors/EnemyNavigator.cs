@@ -330,6 +330,22 @@ public partial class EnemyNavigator : MonoBehaviour
         else if (_walkFinder.HasFooting(foot) && _digFinder.IsDiggable(head)) DigOut(head);
     }
 
+    /// <summary>몸이 지형 칸 안에 들어가 있으면 맞닿은 설 수 있는 칸으로 옮긴다 (위 먼저). 없으면 TryClearHeadroom이 판다.</summary>
+    private void FreeFromTerrain()
+    {
+        var foot = Foot;
+        if (_walkFinder.IsValidPosition(foot) || foot.x < 0 || foot.y < 0 || foot.x >= GameMap.MAP_WIDTH || foot.y >= GameMap.MAP_HEIGHT
+            || _finderMap.TileGrid[foot.x, foot.y] == 0) return;
+        foreach (var d in new[] { Vector2Int.up, Vector2Int.left, Vector2Int.right, new Vector2Int(-1, 1), new Vector2Int(1, 1) })
+        {
+            var c = foot + d;
+            if (!_walkFinder.IsValidPosition(c)) continue;
+            transform.position = new Vector3(c.x + 0.5f, c.y + 0.3f, transform.position.z);
+            if (_rb != null) _rb.linearVelocity = Vector2.zero;
+            return;
+        }
+    }
+
     private bool _searchedFar;
 
     /// <summary>닿지 못한 목표 — 실패한 탐색은 반복 상한까지 돌므로(수백 ms) 적들이 나눠 쓰고 잠시 다시 찾지 않는다</summary>
@@ -365,6 +381,7 @@ public partial class EnemyNavigator : MonoBehaviour
     {
         if (!EnsureFinders() || EmployeeManager.instance == null) return;
 
+        FreeFromTerrain();
         // 공중이라 설 칸을 못 찾으면 지금 길을 유지하고 곧 다시
         var stand = StandCell();
         if (!stand.HasValue)
@@ -765,20 +782,34 @@ public partial class EnemyNavigator : MonoBehaviour
     /// </summary>
     private void OnCollisionEnter2D(Collision2D c)
     {
-        var other = c.collider;
-        if (other is TilemapCollider2D || other is CompositeCollider2D) return;
-        if (other.attachedRigidbody != null && other.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) return;
+        if (PassesThrough(c.collider)) Physics2D.IgnoreCollision(c.otherCollider, c.collider);
+    }
+
+    private const float SPAWN_OVERLAP_RADIUS = 0.6f; // 가장 큰 적의 몸보다 조금 넓게
+
+    /// <summary>
+    /// 나타난(불러온) 자리에 이미 겹친 나무·식물은 첫 물리 스텝 전에 충돌을 끈다.
+    /// OnCollisionEnter2D는 한 번 밀려난 뒤에 불려서, 그 한 번에 땅속으로 들어갔다.
+    /// </summary>
+    private void Start()
+    {
+        if (!TryGetComponent(out Collider2D own) || !EnsureFinders()) return;
+        foreach (var other in Physics2D.OverlapCircleAll(transform.position, SPAWN_OVERLAP_RADIUS))
+            if (other != own && !other.isTrigger && PassesThrough(other)) Physics2D.IgnoreCollision(own, other);
+    }
+
+    private static bool PassesThrough(Collider2D other)
+    {
+        if (other is TilemapCollider2D || other is CompositeCollider2D) return false;
+        if (other.attachedRigidbody != null && other.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) return false;
         var floorTile = other.GetComponentInParent<FloorTile>();
-        if (floorTile != null && floorTile.AllowsVerticalMovement()) { Physics2D.IgnoreCollision(c.otherCollider, other); return; } // 사다리는 타고 지나간다
-        if (floorTile != null || other.GetComponentInParent<Door>() != null) return;
+        if (floorTile != null) return floorTile.AllowsVerticalMovement(); // 사다리는 타고 지나간다
+        if (other.GetComponentInParent<Door>() != null) return false;
 
         var b = other.GetComponentInParent<Building>();
-        if (b != null && _finderMap != null)
-        {
-            var cell = FootOf(b.transform.position);
-            if (_finderMap.DoesTileBlockMovement(cell.x, cell.y) || _finderMap.IsFloorSupport(cell.x, cell.y)) return;
-        }
-        Physics2D.IgnoreCollision(c.otherCollider, other);
+        if (b == null || _finderMap == null) return true;
+        var cell = FootOf(b.transform.position);
+        return !_finderMap.DoesTileBlockMovement(cell.x, cell.y) && !_finderMap.IsFloorSupport(cell.x, cell.y);
     }
 
 }
