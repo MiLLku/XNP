@@ -286,6 +286,13 @@ public class EmployeeMovement : MonoBehaviour
         return pathfinder.GetPathCost(from, to, allowGoalFallback: !exactGoal, options: ApplyAssignedZone(null)) / Mathf.Max(0.1f, tileTransitionSpeed);
     }
 
+    /// <summary>걸어서 닿는 가장 가까운(길 비용 기준) 구역 칸</summary>
+    internal bool TryFindWayInto(Zone zone, out Vector2Int tile)
+    {
+        tile = default;
+        return pathfinder != null && !isFalling && pathfinder.TryFindNearest(GetFootTile(), zone.ContainsTile, out tile);
+    }
+
     internal bool CanReachExactTile(Vector2Int goal, PathOptions options = null)
     {
         return !isFalling && CanReachExactTileFrom(GetFootTile(), goal, options);
@@ -334,9 +341,11 @@ public class EmployeeMovement : MonoBehaviour
 
     private void KeepPhysicalMovementInZone()
     {
-        var zone = employee?.ZoneAssignment?.AssignedZone;
+        var assignment = employee?.ZoneAssignment;
+        var zone = assignment?.HomeZone;
         if (zone == null)
         {
+            assignment?.UpdateOutside(default);
             lastPositionInZone = null;
             return;
         }
@@ -344,12 +353,16 @@ public class EmployeeMovement : MonoBehaviour
         if (zone.ContainsTile(GetFootTile()))
         {
             lastPositionInZone = transform.position;
+            assignment.UpdateOutside(GetFootTile());
             return;
         }
 
-        // 새 구역 밖에서 배정받은 직원은 강제로 순간이동하지 않는다.
+        // 구역 밖에서 배정받은 직원은 순간이동하지 않고 걸어 들어온다 (EmployeeAI.TickReturnToZone).
         if (!lastPositionInZone.HasValue || !zone.ContainsTile(WorldToFootTile(lastPositionInZone.Value)))
+        {
+            assignment.UpdateOutside(GetFootTile());
             return;
+        }
 
         transform.position = lastPositionInZone.Value;
         if (rb != null) rb.linearVelocity = Vector2.zero;

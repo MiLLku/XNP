@@ -320,6 +320,7 @@ public class EmployeeAI : MonoBehaviour
             return;
         }
         if (IsRespondingToThreat) return; // 적에게 반격·회피 중 — 새 일을 잡지 않는다
+        if (TickReturnToZone()) return;
 
         if (recoveringFromDraftExhaustion &&
             (!isSleeping && employee.State != EmployeeState.Moving ||
@@ -438,9 +439,49 @@ public class EmployeeAI : MonoBehaviour
         ExecuteActivity(ScheduleActivity.Sleep);
     }
 
+    private const float ZONE_RETRY_INTERVAL = 5f;
+    private float zoneRetryAt;
+    private Action onArrivedInZone;
+
+    /// <summary>
+    /// 배정된 구역 밖이면 작업·식사·수면·오락보다 먼저 구역으로 걸어 들어간다 (사용자 결정). 들어가는 중이면 true.
+    /// 길이 없으면 구역이 없는 것처럼 지내며 몇 초마다 다시 찾는다.
+    /// </summary>
+    private bool TickReturnToZone()
+    {
+        if (zoneAssignment == null || movement == null) return false;
+        if (!zoneAssignment.IsOutside)
+        {
+            zoneRetryAt = 0f;
+            return false;
+        }
+        if (onArrivedInZone != null && movement.IsMovingFor(onArrivedInZone)) return true;
+        if (Time.time < zoneRetryAt) return !zoneAssignment.HasNoWayIn;
+        // 들고 있던 짐이나 동료는 마저 옮긴다
+        var work = employee.GetComponent<EmployeeWork>();
+        if (work != null && work.HasAssignedWork && (work.CurrentWork == WorkType.Treatment || work.CarriedPile?.Count > 0)) return false;
+        if (movement.IsFalling) return true;
+
+        zoneRetryAt = Time.time + ZONE_RETRY_INTERVAL;
+        zoneAssignment.HasNoWayIn = !movement.TryFindWayInto(zoneAssignment.HomeZone, out var tile);
+        if (zoneAssignment.HasNoWayIn) return false;
+
+        CancelCurrentAction();
+        recoveringFromDraftExhaustion = false;
+        employee.SetState(EmployeeState.Moving);
+        onArrivedInZone = () => employee.SetState(EmployeeState.Idle);
+        movement.MoveToExactTile(new Vector3(tile.x + 0.5f, tile.y, 0f), PathOptions.Default, onArrivedInZone, () =>
+        {
+            zoneRetryAt = Time.time + 0.5f;
+            employee.SetState(EmployeeState.Idle);
+        });
+        return true;
+    }
+
     private void MakeDecision()
     {
-        if (recoveringFromDraftExhaustion || draft?.IsDrafted == true || IsRespondingToThreat) return;
+        if (draft?.IsDrafted == true || IsRespondingToThreat || TickReturnToZone()) return;
+        if (recoveringFromDraftExhaustion) return;
         if (finishEquipmentMove != null && movement.IsMovingFor(finishEquipmentMove)) return;
 
         // 스케줄 활동 결정
@@ -533,7 +574,7 @@ public class EmployeeAI : MonoBehaviour
         if (employee.State == EmployeeState.Resting || employee.State == EmployeeState.Moving)
             employee.SetState(EmployeeState.Idle);
 
-        int zoneId = zoneAssignment != null ? zoneAssignment.AssignedZoneId : -1;
+        int zoneId = zoneAssignment != null ? zoneAssignment.ActiveZoneId : -1;
         if (employee.State == EmployeeState.Idle && wsm.TryAssignWorkToEmployee(employee, zoneId, rest))
             return true;
 
@@ -664,7 +705,7 @@ public class EmployeeAI : MonoBehaviour
             if (NeedsRecuperation())
             {
                 int recPriority = employee.GetWorkPriority(WorkType.Recuperation);
-                int zoneId = zoneAssignment != null ? zoneAssignment.AssignedZoneId : -1;
+                int zoneId = zoneAssignment != null ? zoneAssignment.ActiveZoneId : -1;
 
                 if (!resumeRecuperation && autoAssignWork &&
                     (WorkSystemManager.instance?.TryAssignWorkToEmployee(employee, zoneId, recPriority) ?? false))
@@ -685,7 +726,7 @@ public class EmployeeAI : MonoBehaviour
                 return;
             }
 
-            int workZoneId = zoneAssignment != null ? zoneAssignment.AssignedZoneId : -1;
+            int workZoneId = zoneAssignment != null ? zoneAssignment.ActiveZoneId : -1;
 
             if (showDebugLogs)
                 Debug.Log($"[AI] {employee.DisplayName}: 자동 작업 할당 시도 (workZoneId={workZoneId})");

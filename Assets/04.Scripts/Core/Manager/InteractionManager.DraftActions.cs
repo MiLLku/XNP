@@ -33,7 +33,7 @@ public partial class InteractionManager
             AddReachable(actions, "공격", employee.Combat.CanReachToAttack(enemy), () => employee.Combat.OrderAttack(enemy));
 
         if (employee.Draft.CanStartForcedWork && _workSystemManager != null &&
-            employee.ZoneAssignment?.Allows(world) != false &&
+            employee.ZoneAssignment?.AllowsOrderTo(world) != false &&
             FogOfWarManager.instance?.IsExplored(cell.x, cell.y) == true)
         {
             AddQueuedWorkActions(actions, employee, cell, hits);

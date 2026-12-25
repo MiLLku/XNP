@@ -423,6 +423,7 @@ public class EmployeeManagePanel : BasePanel
                              + (equip != null && equip.GetTotalDamageReduction() > 0f ? $" · 피해 감소 {equip.GetTotalDamageReduction():F0}%" : "");
 
             statsText.text =
+                (selected.ZoneAssignment?.HasNoWayIn == true ? "<color=#FFB070>구역으로 갈 길 없음</color>\n" : "") +
                 $"체력  {stats.health:F0} / {stats.maxHealth:F0}\n" +
                 $"정신  {stats.mental:F0} / {stats.maxMental:F0}{BuildMentalDetail()}\n" +
                 $"침식  {selected.ErosionLevel:F0} / 200  ({stage})\n" +

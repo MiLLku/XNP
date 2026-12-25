@@ -108,7 +108,7 @@ public class EmployeeDraft : MonoBehaviour
     internal void CommandMoveTo(Vector3 worldPosition, Action onFailed)
     {
         if (!isDrafted || employee == null || employee.IsIncapacitated || IsWaitingAfterForcedWork) return;
-        if (employee.ZoneAssignment?.Allows(worldPosition) == false)
+        if (employee.ZoneAssignment?.AllowsOrderTo(worldPosition) == false)
         {
             onFailed?.Invoke();
             return;

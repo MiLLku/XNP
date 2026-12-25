@@ -9,6 +9,7 @@ using UnityEngine;
 ///
 /// 동작 규칙:
 ///   - 배정된 구역이 있으면 <b>모든 활동</b>(작업·취침·오락·세척)을 그 구역 안에서 해결
+///   - 구역 밖에 있는 동안은 제한을 풀어 두고, 무엇보다 먼저 구역으로 걸어 들어간다 (EmployeeAI.TickReturnToZone)
 ///   - 미배정(-1)은 '일반' 상태 — 맵 전체를 자유롭게 씀 (기본값, 해제 불가능한 기본 선택지)
 ///
 /// 여러 직원에게 같은 구역을 배정해 함께 묶을 수 있습니다.
@@ -71,11 +72,23 @@ public class EmployeeZoneAssignment : MonoBehaviour
         }
     }
 
-    /// <summary>구역이 배정되어 있는지 (false = 일반/맵 전체).</summary>
-    public bool HasZoneAssigned => AssignedZoneId >= 0;
+    /// <summary>배정된 구역 밖에 있는지 — 이동 컴포넌트가 매 프레임 갱신. 이 동안 아래의 구역 제한은 걸리지 않는다</summary>
+    public bool IsOutside { get; private set; }
 
-    /// <summary>배정된 구역 객체 (일반이거나 삭제됐으면 null).</summary>
-    public Zone AssignedZone
+    /// <summary>구역 밖인데 걸어 들어갈 길이 없는지 (상태 표시용)</summary>
+    public bool HasNoWayIn { get; internal set; }
+
+    /// <summary>지금 제한이 걸린 구역 ID (일반이거나 구역 밖이면 -1)</summary>
+    public int ActiveZoneId => IsOutside ? GENERAL_ZONE_ID : AssignedZoneId;
+
+    /// <summary>구역 제한이 걸려 있는지 (false = 맵 전체).</summary>
+    public bool HasZoneAssigned => ActiveZoneId >= 0;
+
+    /// <summary>제한이 걸린 구역 객체 (일반·구역 밖·삭제됐으면 null).</summary>
+    public Zone AssignedZone => IsOutside ? null : HomeZone;
+
+    /// <summary>배정된 구역 객체 — 구역 밖에 있어도 (일반이거나 삭제됐으면 null).</summary>
+    public Zone HomeZone
     {
         get
         {
@@ -85,6 +98,13 @@ public class EmployeeZoneAssignment : MonoBehaviour
         }
     }
 
+    internal void UpdateOutside(Vector2Int foot)
+    {
+        var home = HomeZone;
+        IsOutside = home != null && !home.ContainsTile(foot);
+        if (!IsOutside) HasNoWayIn = false;
+    }
+
     /// <summary>구역을 배정합니다. -1을 넘기면 '일반'(맵 전체)으로 되돌립니다.</summary>
     public void AssignZone(int zoneId)
     {
@@ -92,6 +112,7 @@ public class EmployeeZoneAssignment : MonoBehaviour
         if (assignedZoneId == newId) return;
 
         assignedZoneId = newId;
+        UpdateOutside(Vector2Int.FloorToInt(transform.position));
         employee?.CancelWork();
         employee?.GetComponent<EmployeeMovement>()?.StopMoving();
         if (employee != null && employee.State == EmployeeState.Moving && !employee.IsDrafted)
@@ -107,7 +128,7 @@ public class EmployeeZoneAssignment : MonoBehaviour
     /// </summary>
     public PathOptions GetPathOptions()
     {
-        int id = AssignedZoneId;
+        int id = ActiveZoneId;
         if (cachedPathZoneId != id)
         {
             cachedPathZoneId = id;
@@ -118,6 +139,9 @@ public class EmployeeZoneAssignment : MonoBehaviour
 
     public bool Allows(Vector3 position) =>
         GetPathOptions().Allows(Vector2Int.FloorToInt(position));
+
+    /// <summary>플레이어가 직접 가리킨 곳으로 보낼 수 있는지 — 구역 밖에 있어도 목적지는 배정 구역 안이어야 한다</summary>
+    public bool AllowsOrderTo(Vector3 position) => HomeZone?.ContainsTile(Vector2Int.FloorToInt(position)) != false;
 
     /// <summary>
     /// 활동 수행을 위한 시설을 찾습니다.

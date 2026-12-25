@@ -320,6 +320,44 @@ public class TilePathfinder
         return null;
     }
 
+    /// <summary>start에서 걸어갈 수 있는 칸 가운데 조건에 맞는, 길 비용이 가장 적은 칸</summary>
+    internal bool TryFindNearest(Vector2Int start, System.Predicate<Vector2Int> match, out Vector2Int found)
+    {
+        found = default;
+        if (!IsValidPosition(start)) start += Vector2Int.up; // FindPath와 같은 시작 위치 보정
+        if (!IsValidPosition(start)) return false;
+
+        var heap = new MinHeap();
+        var nodes = new Dictionary<Vector2Int, PathNode> { [start] = new PathNode(start) };
+        var closed = new HashSet<Vector2Int>();
+        heap.Push(nodes[start]);
+        while (heap.Count > 0)
+        {
+            var current = heap.Pop();
+            if (match(current.position)) { found = current.position; return true; }
+            closed.Add(current.position);
+            foreach (var next in GetNeighbors(current.position))
+            {
+                if (closed.Contains(next)) continue;
+                float cost = GetMovementCost(current.position, next);
+                if (cost >= float.MaxValue) continue;
+                cost += current.gCost;
+                if (nodes.TryGetValue(next, out var node))
+                {
+                    if (cost >= node.gCost) continue;
+                    node.gCost = cost;
+                    heap.UpdateNode(node);
+                }
+                else
+                {
+                    node = nodes[next] = new PathNode(next) { gCost = cost };
+                    heap.Push(node);
+                }
+            }
+        }
+        return false;
+    }
+
     /// <summary>발판 모드 탐색이 이만큼 돌고도 못 찾으면 목표가 막혔는지 확인한다</summary>
     private const int SEAL_CHECK_AT = 500;
     /// <summary>막힘 확인에서 훑는 최대 칸 수 — 넘으면 트인 곳으로 보고 탐색을 계속한다</summary>

@@ -558,7 +558,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     private bool AssignForcedWork(Employee worker, WorkOrder order, WorkTask task, float progress)
     {
         if (!order.CanAssignWorker() || !order.taskQueue.PendingTasks.Contains(task) ||
-            !task.CanBeAssignedTo(worker) || worker.ZoneAssignment?.Allows(task.GetPosition()) == false) return false;
+            !task.CanBeAssignedTo(worker) || worker.ZoneAssignment?.AllowsOrderTo(task.GetPosition()) == false) return false;
 
         worker.CancelWork();
         if (!order.AssignWorker(worker)) return false;
@@ -580,7 +580,7 @@ public class WorkSystemManager : DestroySingleton<WorkSystemManager>, ISaveModul
     internal bool TryStartForcedWork(Employee worker, string label, IWorkTarget target)
     {
         if (target == null || !CanForceWork(worker, target.GetWorkType()) || !target.IsWorkAvailable() ||
-            worker.ZoneAssignment?.Allows(target.GetWorkPosition()) == false) return false;
+            worker.ZoneAssignment?.AllowsOrderTo(target.GetWorkPosition()) == false) return false;
         foreach (var existing in allOrders)
             if (existing.IsForcedOnly && existing.targets.Contains(target)) return false;
 
