@@ -174,17 +174,15 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
         // UI 위 클릭은 월드로 흘리지 않는다 (OnMouseDown은 EventSystem을 거치지 않는다)
         if (UIManager.PointerOverUI) return;
 
-        if (_building != null && !_building.IsFunctional)
-        {
-            Debug.LogWarning($"[{GetBuildingName()}] 건물이 비활성화 상태입니다. 기반을 복구하세요.");
-            ShowDisabledMessage();
-            return;
-        }
-
-        // 대기 중이거나 진행 중이면 직원 할당 패널, 아니면 생산 UI
+        // 대기 중이거나 진행 중이면 직원 할당 패널, 아니면 생산 UI. 사용 불가여도 멈춘 주문은 취소할 수 있어야 한다
         if (_pendingRecipe != null || _currentOrder != null)
         {
             OpenWorkAssignmentPanel();
+        }
+        else if (_building != null && !_building.IsFunctional)
+        {
+            Debug.LogWarning($"[{GetBuildingName()}] 건물이 비활성화 상태입니다. 기반을 복구하세요.");
+            ShowDisabledMessage();
         }
         else
         {
@@ -570,6 +568,12 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
 
         UIManager.instance.HidePanel(UIPanelType.WorkAssignment);
 
+        if (_building != null && !_building.IsFunctional)
+        {
+            ShowDisabledMessage();
+            return;
+        }
+
         if (DeferWhileHauling(worker)) return;
 
         if (_pendingRecipe != null)
@@ -707,7 +711,7 @@ public abstract class ProductionBuilding : MonoBehaviour, IBuildingFunction, IMa
     protected virtual void OnWorkerAssignmentCancelled()
     {
         UIManager.instance.HidePanel(UIPanelType.WorkAssignment);
-        Debug.Log($"[{GetBuildingName()}] 작업자 배정이 취소되었습니다.");
+        CancelProduction();
     }
 
     #endregion
