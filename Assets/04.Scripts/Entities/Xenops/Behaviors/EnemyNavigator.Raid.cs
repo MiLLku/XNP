@@ -76,33 +76,24 @@ public partial class EnemyNavigator
         // 자연 지형에 갇힌 땅굴 적은 건설물 쪽으로 굴을 낼 수 있다.
         if (_xenops != null && _xenops.Data != null && _xenops.Data.canDigTerrain)
         {
-            var finder = _digFinder;
-            var dig = SearchRaidArea(finder, foot, radius, approach, null, null);
             // 빈 굴 한가운데 발판 위라면 파기만으로도, 발판만으로도 다가갈 수 없다 — 둘을 함께 쓴다.
-            if (dig.approachPath == null && canBuild)
-            {
-                finder = _digBuildFinder;
-                dig = SearchRaidArea(finder, foot, radius, approach, null, null);
-            }
-            var digPath = dig.approachPath;
+            var finders = canBuild ? new[] { _digFinder, _digBuildFinder } : new[] { _digFinder };
+            foreach (var finder in finders)
+                if (TryDigRoute(finder, foot, SearchRaidArea(finder, foot, radius, approach, null, null).approachPath)) return;
             // 부술 수 없는 바닥 바로 밑이면 어느 쪽으로 파도 건설물에서 멀어져 그 자리에 멈췄다 — 멀리 돌아가는 굴이라도 낸다.
-            for (int i = 0; digPath == null && i < farGoals.Count; i++)
-            {
-                finder = _digFinder;
-                digPath = FindForcedPath(finder, foot, farGoals[i]);
-                if (digPath != null || !canBuild) continue;
-                finder = _digBuildFinder;
-                digPath = FindForcedPath(finder, foot, farGoals[i]);
-            }
-            if (digPath != null)
-            {
-                _routeFinder = finder;
-                _path.AddRange(digPath);
-                _digPath = true;
-                TargetBuilding = FirstBlockingBuildingOnPath();
-                if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
-            }
+            foreach (var goal in farGoals)
+                foreach (var finder in finders)
+                    if (TryDigRoute(finder, foot, FindForcedPath(finder, foot, goal))) return;
         }
+    }
+
+    private bool TryDigRoute(TilePathfinder finder, Vector2Int foot, List<Vector2Int> path)
+    {
+        if (path == null) return false;
+        _routeFinder = finder;
+        _path.AddRange(path);
+        _digPath = true;
+        return StopBeforeBlocker(foot);
     }
 
     private RaidSearch SearchRaidArea(TilePathfinder finder, Vector2Int foot, int radius, Vector2 approach,

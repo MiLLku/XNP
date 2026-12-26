@@ -349,31 +349,33 @@ public partial class EnemyNavigator : MonoBehaviour
     private bool _searchedFar;
 
     /// <summary>닿지 못한 목표 — 실패한 탐색은 반복 상한까지 돌므로(수백 ms) 적들이 나눠 쓰고 잠시 다시 찾지 않는다</summary>
-    private static readonly List<(TilePathfinder finder, Vector2Int from, Vector2Int goal, float until, int nav)> FailedGoals
-        = new List<(TilePathfinder, Vector2Int, Vector2Int, float, int)>();
+    private static readonly List<(TilePathfinder finder, Vector2Int from, Vector2Int goal, float until, int nav, bool detour)> FailedGoals
+        = new List<(TilePathfinder, Vector2Int, Vector2Int, float, int, bool)>();
     private const float FAILED_GOAL_SECONDS = 5f; // 실제 시간
     private const float FAILED_GOAL_SECONDS_STATIC = 30f; // 지형·건물이 그대로인 동안 — 다시 찾아도 결과가 같다
     private const int FAILED_GOAL_RADIUS = 2;
     private const int FAILED_FROM_RADIUS = 30;
 
-    /// <summary>돌파·발판 경로 탐색 — 조금 전 가까이에서 실패한 목표는 바로 null</summary>
-    private List<Vector2Int> FindForcedPath(TilePathfinder finder, Vector2Int from, Vector2Int goal)
+    /// <summary>돌파·발판 경로 탐색 — 조금 전 가까이에서 실패한 목표는 바로 null. blockedSteps는 밟지 않을 칸(실패는 같은 출발 칸끼리만 나눠 쓴다)</summary>
+    private List<Vector2Int> FindForcedPath(TilePathfinder finder, Vector2Int from, Vector2Int goal, HashSet<Vector2Int> blockedSteps = null)
     {
+        bool detour = blockedSteps != null;
         if (finder.BuildMode && _blockedFloors.Count > 0)
             return finder.FindPath(from, goal, null, logFailure: false,
-                canUseStep: tile => CanUseFloorStep(finder, tile));
+                canUseStep: tile => CanUseFloorStep(finder, tile) && (!detour || !blockedSteps.Contains(tile)));
 
         FailedGoals.RemoveAll(f => Time.unscaledTime >= f.until
             && (f.nav != _finderMap.NavVersion || Time.unscaledTime >= f.until + FAILED_GOAL_SECONDS_STATIC - FAILED_GOAL_SECONDS));
         foreach (var f in FailedGoals)
-            if (f.finder == finder
+            if (f.finder == finder && f.detour == detour && (!detour || f.from == from)
                 && Mathf.Abs(f.goal.x - goal.x) <= FAILED_GOAL_RADIUS && Mathf.Abs(f.goal.y - goal.y) <= FAILED_GOAL_RADIUS
                 && Mathf.Abs(f.from.x - from.x) <= FAILED_FROM_RADIUS && Mathf.Abs(f.from.y - from.y) <= FAILED_FROM_RADIUS)
                 return null;
 
         _searchedFar = true;
-        var p = finder.FindPath(from, goal, null, logFailure: false);
-        if (p == null) FailedGoals.Add((finder, from, goal, Time.unscaledTime + FAILED_GOAL_SECONDS, _finderMap.NavVersion));
+        var p = finder.FindPath(from, goal, null, logFailure: false,
+            canUseStep: detour ? tile => !blockedSteps.Contains(tile) : null);
+        if (p == null) FailedGoals.Add((finder, from, goal, Time.unscaledTime + FAILED_GOAL_SECONDS, _finderMap.NavVersion, detour));
         return p;
     }
 
@@ -458,9 +460,7 @@ public partial class EnemyNavigator : MonoBehaviour
             _routeFinder = finder;
             TargetEmployee = e;
             _path.AddRange(p);
-            TargetBuilding = FirstBlockingBuildingOnPath();
-            if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
-            return;
+            if (StopBeforeBlocker(foot)) return;
         }
 
         // 3. 걸어서 닿는 가장 가까운 플레이어 건물
@@ -491,9 +491,7 @@ public partial class EnemyNavigator : MonoBehaviour
             _routeFinder = _digFinder;
             _path.AddRange(p);
             _digPath = true;
-            TargetBuilding = FirstBlockingBuildingOnPath();
-            if (TargetBuilding != null) TrimPathBefore(TargetBuilding);
-            return;
+            if (StopBeforeBlocker(foot)) return;
         }
 
         TryBackAwayFromFloor(foot);
@@ -554,9 +552,7 @@ public partial class EnemyNavigator : MonoBehaviour
             if (p == null) continue;
             _routeFinder = finder;
             _path.AddRange(p);
-            TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
-            TrimPathBefore(TargetBuilding);
-            return true;
+            if (StopBeforeBlocker(foot, cands[i])) return true;
         }
         return false;
     }
@@ -588,9 +584,7 @@ public partial class EnemyNavigator : MonoBehaviour
             if (p == null) continue;
             _routeFinder = breach;
             _path.AddRange(p);
-            TargetBuilding = FirstBlockingBuildingOnPath() ?? cands[i];
-            TrimPathBefore(TargetBuilding);
-            return true;
+            if (StopBeforeBlocker(foot, cands[i])) return true;
         }
         return false;
     }
@@ -619,20 +613,68 @@ public partial class EnemyNavigator : MonoBehaviour
 
     private Building FirstBlockingBuildingOnPath()
     {
-        var map = _finderMap;
         foreach (var c in _path)
         {
-            for (int dy = 0; dy <= 1; dy++)
-            {
-                var cell = c + new Vector2Int(0, dy);
-                if (!TilePathfinder.IsBreachable(cell)) continue;
-                var b = Building.GetBuildingAt(cell);
-                bool blocks = map.DoesTileBlockMovement(cell.x, cell.y) || map.TileGrid[cell.x, cell.y] != 0
-                              || (b.GetComponent<Door>() != null && !b.GetComponent<Door>().IsPassable);
-                if (blocks) return b;
-            }
+            var b = BlockingBuildingAt(c);
+            if (b != null) return b;
         }
         return null;
+    }
+
+    /// <summary>그 칸에 서는 몸(두 칸)을 막는, 부술 수 있는 건물</summary>
+    private static Building BlockingBuildingAt(Vector2Int c)
+    {
+        var map = _finderMap;
+        for (int dy = 0; dy <= 1; dy++)
+        {
+            var cell = c + new Vector2Int(0, dy);
+            if (!TilePathfinder.IsBreachable(cell)) continue;
+            var b = Building.GetBuildingAt(cell);
+            bool blocks = map.DoesTileBlockMovement(cell.x, cell.y) || map.TileGrid[cell.x, cell.y] != 0
+                          || (b.GetComponent<Door>() != null && !b.GetComponent<Door>().IsPassable);
+            if (blocks) return b;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 찾은 길을 첫 막는 건물(없으면 fallback) 앞에서 자르고 그 건물을 노린다.
+    /// 이미 그 앞인데 칠 수 없으면 첫걸음을 바꿔 한 번 더 찾는다. 그래도 없으면 길과 목표를 비우고 false.
+    /// </summary>
+    private bool StopBeforeBlocker(Vector2Int foot, Building fallback = null)
+    {
+        for (bool detoured = false; ; detoured = true)
+        {
+            var goal = _path.Count > 0 ? _path[_path.Count - 1] : foot;
+            TargetBuilding = FirstBlockingBuildingOnPath() ?? fallback;
+            if (TargetBuilding == null) return true;
+            TrimPathBefore(TargetBuilding);
+            if (_path.Count > 0 || CanAttackFromHere(TargetBuilding) ||
+                (_targetEmployee != null && CanAttackFromHere(_targetEmployee))) return true;
+
+            var detour = detoured ? null : FindDetour(foot, goal);
+            if (detour != null) { _path.AddRange(detour); continue; }
+            TargetEmployee = null;
+            TargetBuilding = null;
+            _routeFinder = _walkFinder;
+            _digPath = false;
+            return false;
+        }
+    }
+
+    private bool CanAttackFromHere(Component target) =>
+        CanRaidAttackFrom == null || CanRaidAttackFrom(transform.position, target);
+
+    /// <summary>여기서 칠 수 없는 건물에 막힌 첫걸음을 빼고 같은 목표로 다시 찾은 길</summary>
+    private List<Vector2Int> FindDetour(Vector2Int foot, Vector2Int goal)
+    {
+        var blocked = new HashSet<Vector2Int>();
+        foreach (var next in _routeFinder.GetMovementNeighbors(foot))
+        {
+            var b = BlockingBuildingAt(next);
+            if (b != null && !CanAttackFromHere(b)) blocked.Add(next);
+        }
+        return blocked.Contains(goal) ? null : FindForcedPath(_routeFinder, foot, goal, blocked);
     }
 
     /// <summary>부술 건물 앞에서 멈추도록 그 건물 칸부터 뒤는 지운다</summary>
