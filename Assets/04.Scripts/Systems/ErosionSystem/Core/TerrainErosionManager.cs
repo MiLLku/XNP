@@ -333,6 +333,34 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             room.TerrainErosionSaturation = unbounded ? 0f : saturation;
             room.ErosionLeak = room.CellCount > 0 ? permeability / room.CellCount : 0f;
         }
+        ApplyCollectors(manager);
+    }
+
+    /// <summary>돌고 있는 침식 포집기가 방마다 낮추는 고정 침식을 다시 셈합니다 — 멈춘 것은 바로 빠집니다.</summary>
+    private static void ApplyCollectors(RoomManager manager)
+    {
+        foreach (var pair in manager.Rooms)
+        {
+            pair.Value.CollectedErosion = 0f;
+            pair.Value.FixedErosion = pair.Value.StrataErosion;
+        }
+
+        foreach (var collector in ErosionCollector.All)
+        {
+            if (!collector.IsOperating) continue;
+            Room room = collector.CurrentRoom;
+            if (room.StrataCells > 0) room.CollectedErosion += collector.Capacity / room.StrataCells;
+        }
+
+        foreach (var pair in manager.Rooms)
+        {
+            Room room = pair.Value;
+            if (room.CollectedErosion <= 0f) continue;
+
+            float sum = 0f;
+            foreach (var cell in room.Cells) sum += GetFixedErosionAt(room, cell.x, cell.y);
+            room.FixedErosion = sum / room.CellCount;
+        }
     }
 
     #endregion
@@ -358,6 +386,8 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         RoomManager manager = RoomManager.instance;
         if (manager == null) return;
 
+        ApplyCollectors(manager);
+
         var recovery = ErosionManager.instance != null ? ErosionManager.instance.RecoveryConfig : null;
 
         foreach (var source in sources)
@@ -370,7 +400,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
 
             // 포화에 닿은 일반 발원지는 멈춘다. 0 이하는 한계 없음(특수 발원지).
             // 한계는 발원지가 선 칸의 합계(공기 + 고정)로 본다
-            float fixedErosion = GetFixedErosionAt(source.TilePosition.x, source.TilePosition.y);
+            float fixedErosion = GetFixedErosionAt(room, source.TilePosition.x, source.TilePosition.y);
             bool unbounded = source.SaturationLevel <= 0f;
             if (!unbounded && room.AirErosion + fixedErosion >= source.SaturationLevel) continue;
 
@@ -393,7 +423,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (!unbounded && room.Erosion >= room.TerrainErosionSaturation) continue;
 
             float cap = unbounded ? RoomErosionMax : Mathf.Min(room.TerrainErosionSaturation, RoomErosionMax);
-            room.AirErosion = Mathf.Max(room.AirErosion, Mathf.Min(cap - (room.Erosion - room.AirErosion), room.AirErosion + room.TerrainErosionRate * deltaTime));
+            room.AirErosion = Mathf.Max(room.AirErosion, Mathf.Min(cap - room.FixedErosion, room.AirErosion + room.TerrainErosionRate * deltaTime));
         }
 
         // 벽을 통한 스며듦 — 방이 그 자리의 바깥 침식 쪽으로 서서히 끌려간다 (오를 수도, 빠질 수도 있다)
@@ -501,17 +531,18 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
     public float GetRoomErosionAt(int x, int y)
     {
         Room room = RoomManager.instance != null ? RoomManager.instance.GetRoom(x, y) : null;
-        if (room != null) return Mathf.Min(RoomErosionMax, room.AirErosion + GetFixedErosionAt(x, y));
+        if (room != null) return Mathf.Min(RoomErosionMax, room.AirErosion + GetFixedErosionAt(room, x, y));
 
         return GetOutsideErosionAt(x, y);
     }
 
     /// <summary>
-    /// 그 칸의 고정 침식 — 깊이(지층)에서 오며, 지상 공기와 길을 트거나 환기해도 줄지 않습니다.
+    /// 방 안 칸의 고정 침식 — 깊이(지층)에서 오며, 지상 공기와 길을 트거나 환기해도 줄지 않습니다.
+    /// 그 방의 침식 포집기만 낮출 수 있습니다.
     /// 공기에 섞인 침식(<see cref="Room.AirErosion"/>)은 이 위에 더해집니다.
     /// </summary>
-    private static float GetFixedErosionAt(int x, int y)
-        => MapGenerator.instance != null ? MapGenerator.instance.StrataErosionAt(x, y) : 0f;
+    private static float GetFixedErosionAt(Room room, int x, int y)
+        => MapGenerator.instance != null ? Mathf.Max(0f, MapGenerator.instance.StrataErosionAt(x, y) - room.CollectedErosion) : 0f;
 
     /// <summary>
     /// 환풍 — <paramref name="from"/> 칸의 공간에서 <paramref name="to"/> 칸의 공간으로 공기 <paramref name="airCells"/>칸 분량을 옮깁니다.
@@ -561,7 +592,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (source == null || !source.IsActive) continue;
             if (ResolveRoom(manager, source.TilePosition) != room) continue;
             if (source.SaturationLevel > 0f &&
-                room.AirErosion + GetFixedErosionAt(source.TilePosition.x, source.TilePosition.y) >= source.SaturationLevel) continue;
+                room.AirErosion + GetFixedErosionAt(room, source.TilePosition.x, source.TilePosition.y) >= source.SaturationLevel) continue;
 
             count++;
         }

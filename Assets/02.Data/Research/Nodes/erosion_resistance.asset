@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchNodeData
   nodeId: erosion_resistance
   nodeName: "\uCE68\uC2DD \uC800\uD56D \uC5F0\uAD6C"
-  description: "\uC81C\uB189\uC2A4 \xB7 \uCE68\uC2DD \uC800\uD56D\uC744 \uD06C\uAC8C
-    \uAC15\uD654\uD569\uB2C8\uB2E4."
+  description: "\uC81C\uB189\uC2A4 \u00B7 \uCE68\uC2DD \uC800\uD56D\uC744 \uD06C\uAC8C \uAC15\uD654\uD558\uACE0, \uAE4A\uC740 \uBC29\uC758 \uACE0\uC815 \uCE68\uC2DD\uC744 \uB0AE\uCD94\uB294 \uCE68\uC2DD \uD3EC\uC9D1\uAE30\uB97C \uD574\uAE08\uD569\uB2C8\uB2E4."
   icon: {fileID: 0}
   prerequisiteNodeIds:
   - xenops_ecology
@@ -25,4 +24,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: eb84914ac72827f478592726805115d0, type: 2}
   - {fileID: 11400000, guid: a3c89436abde3b548a2efba2c364dce3, type: 2}
   - {fileID: 11400000, guid: 850aa0c62f0f45d9abdf6a6c3d74d5d8, type: 2}
+  - {fileID: 11400000, guid: 0926c4d829d349bd87e796981da3b811, type: 2}
   treePosition: {x: 4, y: -2}

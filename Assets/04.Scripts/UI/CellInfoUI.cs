@@ -82,12 +82,13 @@ public class CellInfoUI : MonoBehaviour
         builder.Append("<b>").Append(GetCellName(cell)).Append("</b>");
         builder.Append("\n침식 ").Append(erosion.ToString("0.#"));
 
-        // 사육 건물은 상태 문구를, 자기 방이 아닌 전용 건물은 안 듣는 이유를 덧붙인다
+        // 사육 건물과 침식 포집기는 상태 문구를, 자기 방이 아닌 전용 건물은 안 듣는 이유를 덧붙인다
         Building building = Building.GetBuildingAt(cell);
         if (building != null)
         {
             if (building.TryGetComponent(out Incubator incubator)) builder.Append("\n<color=#C8B4FF>").Append(incubator.DescribeStatus()).Append("</color>");
             else if (building.TryGetComponent(out Feeder feeder)) builder.Append("\n<color=#C8B4FF>").Append(feeder.DescribeStatus()).Append("</color>");
+            else if (building.TryGetComponent(out ErosionCollector collector)) builder.Append("\n<color=#C8B4FF>").Append(collector.DescribeStatus()).Append("</color>");
 
             AppendRoomLimits(building);
         }

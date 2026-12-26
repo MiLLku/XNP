@@ -86,11 +86,20 @@ public class Room
     /// </summary>
     public float AirErosion;
 
-    /// <summary>이 방 칸들의 고정 침식(지층 침식) 평균. 방이 재계산될 때 갱신됩니다.</summary>
+    /// <summary>이 방 칸들의 고정 침식(지층 침식) 평균 — 포집기가 낮추기 전 값. 방이 재계산될 때 갱신됩니다.</summary>
     public float StrataErosion;
 
+    /// <summary>고정 침식이 있는 칸 수</summary>
+    public int StrataCells;
+
+    /// <summary>침식 포집기가 칸마다 낮추는 고정 침식</summary>
+    public float CollectedErosion;
+
+    /// <summary>포집기가 낮춘 뒤의 고정 침식 평균</summary>
+    public float FixedErosion;
+
     /// <summary>방을 값 하나로 볼 때의 침식 = 공기 침식 + 고정 침식 평균. 칸 하나의 값은 TerrainErosionManager에 물을 것.</summary>
-    public float Erosion => AirErosion + StrataErosion;
+    public float Erosion => AirErosion + FixedErosion;
 
     /// <summary>
     /// 경계 타일이 스스로 뿜는 침식 (초당). 방이 재계산될 때 갱신됩니다.

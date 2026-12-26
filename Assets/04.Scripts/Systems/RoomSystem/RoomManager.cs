@@ -433,9 +433,13 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
         {
             room.AddCell(cell);
             roomIdGrid[cell.x, cell.y] = room.Id;
-            if (MapGenerator.instance != null) room.StrataErosion += MapGenerator.instance.StrataErosionAt(cell.x, cell.y);
+
+            float strata = MapGenerator.instance != null ? MapGenerator.instance.StrataErosionAt(cell.x, cell.y) : 0f;
+            room.StrataErosion += strata;
+            if (strata > 0f) room.StrataCells++;
         }
         room.StrataErosion /= room.CellCount;
+        room.FixedErosion = room.StrataErosion;
         room.BoundaryFaces.AddRange(floodBoundary);
 
         dirtBorderCells.Clear();
@@ -558,7 +562,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
             {
                 representative = room.Representative,
                 temperature = room.Temperature,
-                erosion = room.Erosion
+                erosion = room.AirErosion + room.StrataErosion // 포집기가 낮추기 전 합계
             });
         }
 
