@@ -768,9 +768,13 @@ public class ConstructionSite : MonoBehaviour, IMaterialReceiver
         SetUnreachable(!TryGetStockpileDeliveryPosition(out _) && !HasDeliveryUnderway());
     }
 
-    /// <summary>창고와 끊긴 곳이라도 근처 더미로 자재가 오고 있거나 올 수 있는지</summary>
+    /// <summary>창고와 끊긴 곳이라도 근처 더미로 자재가 오고 있거나, 거기 닿는 직원이 있어 올 수 있는지</summary>
     private bool HasDeliveryUnderway() => _withdrawWorkOrder != null &&
-        (_withdrawWorkOrder.assignedWorkers.Count > 0 || _withdrawWorkOrder.targets.Exists(t => t.IsWorkAvailable()));
+        (_withdrawWorkOrder.assignedWorkers.Count > 0 || _withdrawWorkOrder.targets.Exists(t => t.IsWorkAvailable() && AnyoneCanDeliver(t as WithdrawOrder)));
+
+    /// <summary>막힌 틈 안에 떨어진 더미는 자리까지 이어져 있어도 아무도 가지러 갈 수 없다</summary>
+    private static bool AnyoneCanDeliver(WithdrawOrder order) => EmployeeManager.instance == null || order == null ||
+        EmployeeManager.instance.AllEmployees.Exists(e => e != null && !e.IsIncapacitated && order.CanAssignDeliveryWorker(e));
 
     /// <summary>접근 불가 표시 — 청사진을 붉게 칠하고 머리 위에 '!'</summary>
     private void SetUnreachable(bool value)
