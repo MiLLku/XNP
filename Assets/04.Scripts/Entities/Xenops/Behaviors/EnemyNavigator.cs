@@ -465,14 +465,16 @@ public partial class EnemyNavigator : MonoBehaviour
         if (IsGuarding && staff.Count == 0)
         {
             // 들어온 직원이 없으면 자리로 — 2칸 넘게 벗어났을 때만
-            if (Vector2.Distance(transform.position, GuardAnchor.Value) > 2f)
+            float away = Vector2.Distance(transform.position, GuardAnchor.Value);
+            if (away > 2f)
             {
                 var home = FootOf(GuardAnchor.Value);
                 var p = FindWalkPath(foot, home);
                 if (p != null) _path.AddRange(p);
-                else if (RetaliatesWhenHit && forcedFinder != null && (p = FindForcedPath(forcedFinder, foot, home)) != null)
+                else if (RetaliatesWhenHit && away > GuardRadius && forcedFinder != null && (p = FindForcedPath(forcedFinder, foot, home)) != null)
                 {
                     // 쫓다가 구덩이로 떨어져 걸어서는 못 돌아간다 — 발판을 깔거나 부수며 돌아간다
+                    // 반경 안이면 거기서 지킨다: 자리의 발밑이 사라졌으면 못 찾는 길을 되풀이해 찾아 화면이 끊긴다
                     _routeFinder = forcedFinder;
                     _path.AddRange(p);
                     StopBeforeBlocker(foot);
