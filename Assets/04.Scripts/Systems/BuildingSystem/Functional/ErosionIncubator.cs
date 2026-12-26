@@ -62,7 +62,7 @@ public class ErosionIncubator : MonoBehaviour, IBuildingExtraSerializable, IBuil
         if (room == null || room.Erosion >= targetErosion) return;
         if (!crystalSupply.TryConsume(1)) return;
 
-        room.Erosion = Mathf.Min(targetErosion, room.Erosion + erosionPerCrystal);
+        room.AirErosion += Mathf.Min(erosionPerCrystal, targetErosion - room.Erosion);
     }
 
     /// <summary>자기 칸이 벽 취급이면 방에 속하지 않으므로 위·좌·우 칸의 방을 봅니다.</summary>

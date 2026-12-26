@@ -221,7 +221,7 @@ public class RoomOverlayRenderer : DestroySingleton<RoomOverlayRenderer>
     {
         float erosion = room.Erosion;
         float baseline = TerrainErosionManager.instance != null
-            ? TerrainErosionManager.instance.GetOutsideErosionAt(room.AverageX, room.AverageY)
+            ? TerrainErosionManager.instance.GetOutdoorErosionAt(room.AverageX) + room.StrataErosion
             : 0f;
 
         Color color;

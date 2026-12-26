@@ -225,6 +225,7 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
     private void ApplySeed(int seed)
     {
         ActiveSeed = seed;
+        _strataErosion = null;
 
         _hillOffsetX = SeedOffset(ActiveSeed, 1);
         _hillOffsetY = SeedOffset(ActiveSeed, 2);
@@ -1100,10 +1101,28 @@ public class MapGenerator : DestroySingleton<MapGenerator>, ISaveModule
     /// </summary>
     public float StrataErosionAt(int x, int y)
     {
+        if (_strata == null || x < 0 || y < 0 || x >= GameMap.MAP_WIDTH || y >= GameMap.MAP_HEIGHT) return 0f;
+
+        // 안개·방 재계산이 칸마다 묻는다 — 노이즈를 되풀이하지 않게 한 번 셈한 값을 둔다 (시드가 바뀌면 버림)
+        if (_strataErosion == null)
+        {
+            _strataErosion = new float[GameMap.MAP_WIDTH * GameMap.MAP_HEIGHT];
+            System.Array.Fill(_strataErosion, -1f);
+        }
+        int index = y * GameMap.MAP_WIDTH + x;
+        if (_strataErosion[index] >= 0f) return _strataErosion[index];
+
+        // 경계 흔들림이 맵 맨 아래·맨 위 칸을 층 밖으로 밀면 세로로 가장 가까운 층의 값 (GameplayStrataAt과 같은 규칙)
         StrataSample s = SampleStrata(x, y);
-        if (s.a == null) return 0f;
-        return Mathf.Lerp(s.a.baseErosion, s.b.baseErosion, s.t);
+        for (int d = 1; s.a == null && d <= 32; d++)
+        {
+            s = SampleStrata(x, y + d);
+            if (s.a == null) s = SampleStrata(x, y - d);
+        }
+        return _strataErosion[index] = s.a == null ? 0f : Mathf.Lerp(s.a.baseErosion, s.b.baseErosion, s.t);
     }
+
+    private float[] _strataErosion;
 
     /// <summary>
     /// 칸의 지층과 섞는 비율을 구합니다.

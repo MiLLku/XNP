@@ -80,8 +80,17 @@ public class Room
     /// <summary>온도가 한 번이라도 정해졌는지. false면 TemperatureManager가 주변 온도로 채웁니다.</summary>
     public bool TemperatureInitialized;
 
-    /// <summary>방 침식 수치 (Phase 3). 고정 발원지만 여기에 기여하고, 개체 오라는 타일에만 기여합니다.</summary>
-    public float Erosion;
+    /// <summary>
+    /// 공기에 섞인 침식 — 좌우 그라디언트에서 온 것 + 발원지·직원. 섞이고 환기되고 스며드는 것은 이 값뿐입니다.
+    /// 깊이에서 오는 고정 침식은 칸마다 따로 더해집니다 (<see cref="TerrainErosionManager.GetRoomErosionAt(int,int)"/>).
+    /// </summary>
+    public float AirErosion;
+
+    /// <summary>이 방 칸들의 고정 침식(지층 침식) 평균. 방이 재계산될 때 갱신됩니다.</summary>
+    public float StrataErosion;
+
+    /// <summary>방을 값 하나로 볼 때의 침식 = 공기 침식 + 고정 침식 평균. 칸 하나의 값은 TerrainErosionManager에 물을 것.</summary>
+    public float Erosion => AirErosion + StrataErosion;
 
     /// <summary>
     /// 경계 타일이 스스로 뿜는 침식 (초당). 방이 재계산될 때 갱신됩니다.

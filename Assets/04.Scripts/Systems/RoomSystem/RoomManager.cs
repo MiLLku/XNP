@@ -433,7 +433,9 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
         {
             room.AddCell(cell);
             roomIdGrid[cell.x, cell.y] = room.Id;
+            if (MapGenerator.instance != null) room.StrataErosion += MapGenerator.instance.StrataErosionAt(cell.x, cell.y);
         }
+        room.StrataErosion /= room.CellCount;
         room.BoundaryFaces.AddRange(floodBoundary);
 
         dirtBorderCells.Clear();
@@ -468,9 +470,9 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
 
         // 침식도 온도와 같이 위치를 반영한다 — 기지에서 먼 곳을 새로 밀폐하면
         // 그만큼 더러운 공기를 가둔 채로 출발한다
-        // 지층 자체의 침식(침식 동굴 변종 등)도 더해진다 — 경계에선 두 층 사이 값
+        // 지층 자체의 침식은 공기에 섞이지 않는다 — 칸마다 따로 더해지므로 여기서는 뺀다
         float outdoorErosion = TerrainErosionManager.instance != null
-            ? TerrainErosionManager.instance.GetOutsideErosionAt(room.AverageX, room.AverageY)
+            ? TerrainErosionManager.instance.GetOutdoorErosionAt(room.AverageX)
             : 0f;
 
         float temperatureSum = 0f;
@@ -484,7 +486,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
             if (oldId != OUTDOOR_ID && previousRooms.TryGetValue(oldId, out Room oldRoom))
             {
                 temperatureSum += oldRoom.Temperature;
-                erosionSum     += oldRoom.Erosion;
+                erosionSum     += oldRoom.AirErosion;
             }
             else
             {
@@ -499,7 +501,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
         if (weight == 0) return;
 
         room.Temperature = temperatureSum / weight;
-        room.Erosion     = erosionSum / weight;
+        room.AirErosion  = erosionSum / weight;
         room.TemperatureInitialized = true;
     }
 
@@ -584,7 +586,7 @@ public class RoomManager : DestroySingleton<RoomManager>, ISaveModule
             if (room == null) continue;
 
             room.Temperature = state.temperature;
-            room.Erosion = state.erosion;
+            room.AirErosion = Mathf.Max(0f, state.erosion - room.StrataErosion); // 저장값은 합계 (옛 세이브와 같은 형식)
             room.TemperatureInitialized = true;
             matched++;
         }

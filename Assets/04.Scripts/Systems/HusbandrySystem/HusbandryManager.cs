@@ -259,7 +259,7 @@ public class HusbandryManager : MonoBehaviour, ISaveModule
     private static void Burst(Vector3 pos, float amount, float radius, string source)
     {
         var room = RoomAt(pos);
-        if (room != null) room.Erosion = Mathf.Min(100f, room.Erosion + amount * 0.5f);
+        if (room != null) room.AirErosion += Mathf.Clamp(100f - room.Erosion, 0f, amount * 0.5f);
         if (EmployeeManager.instance == null) return;
         foreach (var emp in EmployeeManager.instance.AllEmployees)
             if (emp != null && emp.State != EmployeeState.Dead && Vector2.Distance(emp.transform.position, pos) <= radius)

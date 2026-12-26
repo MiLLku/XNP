@@ -369,8 +369,10 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (room == null) continue;   // 실외 — 고이지 않는다
 
             // 포화에 닿은 일반 발원지는 멈춘다. 0 이하는 한계 없음(특수 발원지).
+            // 한계는 발원지가 선 칸의 합계(공기 + 고정)로 본다
+            float fixedErosion = GetFixedErosionAt(source.TilePosition.x, source.TilePosition.y);
             bool unbounded = source.SaturationLevel <= 0f;
-            if (!unbounded && room.Erosion >= source.SaturationLevel) continue;
+            if (!unbounded && room.AirErosion + fixedErosion >= source.SaturationLevel) continue;
 
             float added = source.ErosionPerSecond * deltaTime;
             // 침식 식물은 큰 방일수록 천천히 올린다 — 동굴이 뚫렸을 때 버섯 두 포기가 기지 전체를 한 시간 만에 한계까지 올렸다
@@ -378,7 +380,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
                 added /= Mathf.Max(1f, room.CellCount / recovery.plantFullRateCells);
             float cap = unbounded ? RoomErosionMax : Mathf.Min(source.SaturationLevel, RoomErosionMax);
 
-            room.Erosion = Mathf.Min(cap, room.Erosion + added);
+            room.AirErosion = Mathf.Max(room.AirErosion, Mathf.Min(cap - fixedErosion, room.AirErosion + added));
         }
 
         // 지형 타일이 뿜는 침식 — 발원지 개체와 같은 규칙(포화에서 멈춤, 0이면 무한)
@@ -391,7 +393,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (!unbounded && room.Erosion >= room.TerrainErosionSaturation) continue;
 
             float cap = unbounded ? RoomErosionMax : Mathf.Min(room.TerrainErosionSaturation, RoomErosionMax);
-            room.Erosion = Mathf.Min(cap, room.Erosion + room.TerrainErosionRate * deltaTime);
+            room.AirErosion = Mathf.Max(room.AirErosion, Mathf.Min(cap - (room.Erosion - room.AirErosion), room.AirErosion + room.TerrainErosionRate * deltaTime));
         }
 
         // 벽을 통한 스며듦 — 방이 그 자리의 바깥 침식 쪽으로 서서히 끌려간다 (오를 수도, 빠질 수도 있다)
@@ -404,7 +406,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
                 if (room.ErosionLeak <= 0f) continue;
 
                 float pull = 1f - Mathf.Exp(-room.ErosionLeak * seepRate * deltaTime);
-                room.Erosion = Mathf.Clamp(room.Erosion + (GetAmbientErosionFor(room) - room.Erosion) * pull, 0f, RoomErosionMax);
+                room.AirErosion = Mathf.Clamp(room.AirErosion + (GetAmbientErosionFor(room) - room.AirErosion) * pull, 0f, RoomErosionMax);
             }
         }
 
@@ -413,13 +415,13 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
     }
 
     /// <summary>
-    /// 그 방 자리의 '바깥' 침식 — 그 자리의 실효 침식(<see cref="GetOutsideErosionAt"/>).
+    /// 그 방 자리의 '바깥' 공기 침식 — 좌우 그라디언트 (고정 침식은 공기가 아니라 섞이지 않는다).
     /// 벽으로 스며드는 목표치이자, 실외로 난 문이 섞이는 상대값입니다.
     /// </summary>
     public float GetAmbientErosionFor(Room room)
     {
         if (room == null) return OutdoorErosion;
-        return GetOutsideErosionAt(room.AverageX, room.AverageY);
+        return GetOutdoorErosionAt(room.AverageX);
     }
 
     /// <summary>
@@ -440,12 +442,12 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         Room b = manager.GetRoomById(roomIdB);
         if (a == null && b == null) return;
 
-        if (a == null) { b.Erosion += (GetAmbientErosionFor(b) - b.Erosion) * exchangeRate; return; }
-        if (b == null) { a.Erosion += (GetAmbientErosionFor(a) - a.Erosion) * exchangeRate; return; }
+        if (a == null) { b.AirErosion += (GetAmbientErosionFor(b) - b.AirErosion) * exchangeRate; return; }
+        if (b == null) { a.AirErosion += (GetAmbientErosionFor(a) - a.AirErosion) * exchangeRate; return; }
 
-        float mixed = (a.Erosion * a.CellCount + b.Erosion * b.CellCount) / (a.CellCount + b.CellCount);
-        a.Erosion += (mixed - a.Erosion) * exchangeRate;
-        b.Erosion += (mixed - b.Erosion) * exchangeRate;
+        float mixed = (a.AirErosion * a.CellCount + b.AirErosion * b.CellCount) / (a.CellCount + b.CellCount);
+        a.AirErosion += (mixed - a.AirErosion) * exchangeRate;
+        b.AirErosion += (mixed - b.AirErosion) * exchangeRate;
     }
 
     /// <summary>
@@ -490,7 +492,7 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
 
     /// <summary>
     /// 해당 칸의 환경 침식 수치.
-    /// 방 안이면 그 방의 침식, <b>실외면 좌우 그라디언트 + 그 칸 지층 침식</b>입니다(<see cref="GetOutsideErosionAt"/>).
+    /// 방 안이면 <b>그 방의 공기 침식 + 그 칸의 고정 침식</b>, <b>실외면 좌우 그라디언트 + 그 칸 지층 침식</b>입니다(<see cref="GetOutsideErosionAt"/>).
     /// 지표와 뚫린 갱도라도 침식 동굴로 파고들면 그 층만큼 더러워집니다(경계에선 서서히).
     ///
     /// 환경 노출을 읽는 곳이 여기 하나뿐이라(<c>EmployeeErosionController.UpdateAmbientErosion</c>),
@@ -499,14 +501,22 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
     public float GetRoomErosionAt(int x, int y)
     {
         Room room = RoomManager.instance != null ? RoomManager.instance.GetRoom(x, y) : null;
-        if (room != null) return room.Erosion;
+        if (room != null) return Mathf.Min(RoomErosionMax, room.AirErosion + GetFixedErosionAt(x, y));
 
         return GetOutsideErosionAt(x, y);
     }
 
     /// <summary>
+    /// 그 칸의 고정 침식 — 깊이(지층)에서 오며, 지상 공기와 길을 트거나 환기해도 줄지 않습니다.
+    /// 공기에 섞인 침식(<see cref="Room.AirErosion"/>)은 이 위에 더해집니다.
+    /// </summary>
+    private static float GetFixedErosionAt(int x, int y)
+        => MapGenerator.instance != null ? MapGenerator.instance.StrataErosionAt(x, y) : 0f;
+
+    /// <summary>
     /// 환풍 — <paramref name="from"/> 칸의 공간에서 <paramref name="to"/> 칸의 공간으로 공기 <paramref name="airCells"/>칸 분량을 옮깁니다.
     ///
+    /// 옮겨지는 것은 공기에 섞인 침식뿐입니다 — 고정 침식은 환기로 줄지 않습니다.
     /// 옮겨지는 침식 총량은 <c>보내는 쪽 농도 × 공기량</c>이고, 각 방의 수치는 그 총량을 <b>자기 칸 수로 나눈 만큼</b> 변합니다.
     /// 그래서 넓은 방에서 좁은 방으로 밀어 넣으면 받는 쪽이 급격히 치솟습니다(의도된 동작 — 상한은 roomErosionMax뿐).
     ///   · 받는 쪽이 실외면 침식은 사라집니다. 실외보다 깨끗하게도 만들 수 있습니다.
@@ -521,17 +531,17 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         Room target = manager.GetRoom(to);
         if (source == target) return; // 같은 방이거나 둘 다 실외
 
-        float concentration = source != null ? source.Erosion : GetRoomErosionAt(from.x, from.y);
+        float concentration = source != null ? source.AirErosion : GetOutdoorErosionAt(from.x);
         float amount = concentration * airCells; // 침식 × 칸
 
         if (source != null)
         {
-            amount = Mathf.Min(amount, source.Erosion * source.CellCount);
-            source.Erosion = Mathf.Max(0f, source.Erosion - amount / source.CellCount);
+            amount = Mathf.Min(amount, source.AirErosion * source.CellCount);
+            source.AirErosion = Mathf.Max(0f, source.AirErosion - amount / source.CellCount);
         }
 
         if (target != null)
-            target.Erosion = Mathf.Min(RoomErosionMax, target.Erosion + amount / target.CellCount);
+            target.AirErosion = Mathf.Min(RoomErosionMax, target.AirErosion + amount / target.CellCount);
     }
 
     /// <inheritdoc cref="GetRoomErosionAt(int,int)"/>
@@ -550,7 +560,8 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         {
             if (source == null || !source.IsActive) continue;
             if (ResolveRoom(manager, source.TilePosition) != room) continue;
-            if (source.SaturationLevel > 0f && room.Erosion >= source.SaturationLevel) continue;
+            if (source.SaturationLevel > 0f &&
+                room.AirErosion + GetFixedErosionAt(source.TilePosition.x, source.TilePosition.y) >= source.SaturationLevel) continue;
 
             count++;
         }
