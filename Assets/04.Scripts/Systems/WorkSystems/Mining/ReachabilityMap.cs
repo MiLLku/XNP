@@ -21,8 +21,8 @@ using UnityEngine;
 ///      A*가 찾아낼 수 있는 경로는 반드시 같은 성분 안에 들어옵니다.
 ///
 /// ── 구역과의 관계 ────────────────────────────────────────────────
-/// 라벨은 <b>순수 지형</b> 기준입니다. 구역 배정(PathOptions.allowedZoneIds)은 직원마다 달라
-/// 미리 라벨링할 수 없으므로, 그런 질의는 판정을 포기하고 A*에 위임합니다.
+/// 라벨은 <b>순수 지형</b> 기준입니다. 구역 배정(PathOptions.allowedZoneIds)은 갈 수 있는 칸을
+/// 줄이기만 하므로, 지형으로 끊긴 곳은 구역이 있어도 끊긴 곳입니다. 같은 성분 안의 구역 제한은 A*가 봅니다.
 /// 따라서 구역이 바뀌어도 재빌드가 필요 없습니다 — 지형(NavVersion)만 보면 됩니다.
 /// </summary>
 public class ReachabilityMap
@@ -203,14 +203,11 @@ public class ReachabilityMap
     /// false면 경로가 확실히 없습니다 — A*를 돌리지 마세요.
     /// true는 "성분이 같다"는 뜻일 뿐 경로를 보장하지 않습니다. 실제 경로는 A*가 판단합니다.
     ///
-    /// 판정할 수 없는 상황(라벨 없는 타일, 구역 한정 경로)에서는
+    /// 판정할 수 없는 상황(라벨 없는 타일)에서는
     /// 안전하게 true를 반환해 A*로 넘깁니다.
     /// </summary>
     public bool IsReachable(Vector2Int from, Vector2Int to, PathOptions options)
     {
-        // 구역 한정 경로는 직원마다 달라 미리 라벨링할 수 없다 → A*에 위임
-        if (options != null && options.allowedZoneIds != null) return true;
-
         EnsureBuilt();
 
         if (!InBounds(from) || !InBounds(to)) return true;
