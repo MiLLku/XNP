@@ -276,11 +276,13 @@ public class TilePathfinder
 
             closedSet.Add(current.position);
 
-            foreach (Vector2Int neighbor in GetNeighbors(current.position))
+            var steps = GetSteps(current.position);
+            for (int i = 0; i < steps.to.Count; i++)
             {
+                Vector2Int neighbor = steps.to[i];
                 if (closedSet.Contains(neighbor) || canUseStep?.Invoke(neighbor) == false) continue;
 
-                float moveCost = GetMovementCost(current.position, neighbor, options);
+                float moveCost = AllowsStep(current.position, neighbor, options) ? steps.cost[i] : float.MaxValue;
                 if (moveCost >= float.MaxValue) continue; // 완전 차단 타일 건너뜀
 
                 float tentativeG = current.gCost + moveCost;
@@ -431,6 +433,34 @@ public class TilePathfinder
         float h = Mathf.Abs(to.x - from.x) + Mathf.Abs(to.y - from.y);
         // 굴착 모드는 거의 모든 칸이 지나갈 수 있어 탐색이 넓게 퍼진다 — 목표 쪽으로 기울여(최적은 포기) 빨리 찾는다
         return DigMode ? h * DIG_COST : h;
+    }
+
+    // 한 프레임에 길을 수백 번 찾아도 칸마다 이웃·비용을 한 번만 셈한다. 용암·물은 NavVersion에 안 잡혀 프레임이 바뀌면 버린다.
+    private static readonly Dictionary<Vector2Int, (List<Vector2Int> to, float[] cost)> stepCache =
+        new Dictionary<Vector2Int, (List<Vector2Int> to, float[] cost)>();
+    private static (GameMap map, int frame, int navVersion) stepCacheKey;
+
+    /// <summary>이 칸에서 갈 수 있는 이웃 칸과 걸음 비용 (구역 제한 미적용). 돌려준 목록을 고치지 말 것</summary>
+    private (List<Vector2Int> to, float[] cost) GetSteps(Vector2Int pos)
+    {
+        // 이동 규칙이 다른 탐색(적·캐낸 뒤 가정)은 기억을 함께 쓰지 않는다
+        bool shared = !RequirePhysicalClearance && !BreachMode && !BuildMode && !DigMode && removedTerrain == null;
+        if (shared)
+        {
+            var key = (gameMap, Time.frameCount, gameMap.NavVersion);
+            if (!key.Equals(stepCacheKey))
+            {
+                stepCache.Clear();
+                stepCacheKey = key;
+            }
+            else if (stepCache.TryGetValue(pos, out var known)) return known;
+        }
+
+        var to = GetNeighbors(pos);
+        var cost = new float[to.Count];
+        for (int i = 0; i < cost.Length; i++) cost[i] = GetMovementCost(pos, to[i]);
+        if (shared) stepCache[pos] = (to, cost);
+        return (to, cost);
     }
 
     private List<Vector2Int> GetNeighbors(Vector2Int pos)
