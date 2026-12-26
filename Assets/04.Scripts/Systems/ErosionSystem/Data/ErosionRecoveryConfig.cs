@@ -91,6 +91,10 @@ public class ErosionRecoveryConfig : ScriptableObject
              "실제 속도 = 이 값 × (벽 접촉면들의 침식 투과율 합 ÷ 방 칸 수). 0이면 벽으로는 스며들지 않습니다.")]
     [Min(0f)] public float wallSeepRate = 0.003f;
 
+    [Header("방 침식 유입 — 침식 식물")]
+    [Tooltip("침식 식물이 제 속도로 올리는 방의 최대 칸 수. 이보다 큰 방은 칸 수에 비례해 느리게 오릅니다 (500칸이면 5배 느림). 한계 수치는 같습니다.")]
+    [Min(1f)] public float plantFullRateCells = 100f;
+
     #endregion
 
     #region 전파 오라

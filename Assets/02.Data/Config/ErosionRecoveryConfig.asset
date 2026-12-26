@@ -27,4 +27,5 @@ MonoBehaviour:
   employeeEmitPerSecond: 0.03
   doorErosionExchangeRate: 0.05
   wallSeepRate: 0.003
+  plantFullRateCells: 100
   propagationCheckInterval: 8

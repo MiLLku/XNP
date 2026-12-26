@@ -358,6 +358,8 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         RoomManager manager = RoomManager.instance;
         if (manager == null) return;
 
+        var recovery = ErosionManager.instance != null ? ErosionManager.instance.RecoveryConfig : null;
+
         foreach (var source in sources)
         {
             if (source == null || !source.IsActive) continue;
@@ -371,6 +373,9 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
             if (!unbounded && room.Erosion >= source.SaturationLevel) continue;
 
             float added = source.ErosionPerSecond * deltaTime;
+            // 침식 식물은 큰 방일수록 천천히 올린다 — 동굴이 뚫렸을 때 버섯 두 포기가 기지 전체를 한 시간 만에 한계까지 올렸다
+            if (recovery != null && source is TerrainErosionEmitter emitter && emitter.TryGetComponent<ErosionPlantEntity>(out _))
+                added /= Mathf.Max(1f, room.CellCount / recovery.plantFullRateCells);
             float cap = unbounded ? RoomErosionMax : Mathf.Min(source.SaturationLevel, RoomErosionMax);
 
             room.Erosion = Mathf.Min(cap, room.Erosion + added);
@@ -390,7 +395,6 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
         }
 
         // 벽을 통한 스며듦 — 방이 그 자리의 바깥 침식 쪽으로 서서히 끌려간다 (오를 수도, 빠질 수도 있다)
-        var recovery = ErosionManager.instance != null ? ErosionManager.instance.RecoveryConfig : null;
         float seepRate = recovery != null ? recovery.wallSeepRate : 0f;
         if (seepRate > 0f)
         {
