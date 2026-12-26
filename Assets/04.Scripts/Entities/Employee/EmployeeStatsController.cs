@@ -203,8 +203,20 @@ public class EmployeeStatsController : MonoBehaviour
     /// <summary>캐시된 받는 물리 피해 배율 (0.8 = 20% 감소)</summary>
     public float CachedDamageTakenMult => cachedDamageTakenMult;
 
-    /// <summary>캐시된 받는 침식 피해 배율</summary>
-    public float CachedErosionDamageMult => cachedErosionDamageMult;
+    /// <summary>
+    /// 받는 침식 피해 배율 — 특성(캐시) × 연구 침식 저항. 모든 침식 경로(오라·자연·피격)에 적용된다.
+    /// 연구는 캐시하지 않고 읽는다: 불러올 때 직원이 연구보다 먼저 복원되어 캐시하면 직전 게임의 연구가 걸린다.
+    /// </summary>
+    public float ErosionDamageMult
+    {
+        get
+        {
+            var researchTree = ResearchTreeManager.instance;
+            float resist = researchTree != null ? researchTree.GetStatBonus(ResearchStatType.ErosionResistanceBonus) : 0f;
+            // 0.9 상한으로 완전 무효화는 막는다
+            return cachedErosionDamageMult * Mathf.Clamp(1f - resist, 0.1f, 1f);
+        }
+    }
 
     /// <summary>캐시된 정신력 감소 속도 배율</summary>
     public float CachedMentalDecayMult => cachedMentalDecayMult;
@@ -568,15 +580,6 @@ public class EmployeeStatsController : MonoBehaviour
         cachedFatigueRateModifier      = 1f;
         cachedErosionIgnoreBonus       = 0f;
         cachedSkillGainRateModifier    = 1f;
-
-        // 연구 침식 저항 — 모든 침식 경로(오라·자연·피격)에 일괄 적용된다.
-        // '제놉스 관리' 연구 라인이 여기서 실효를 갖는다. 0.9 하한으로 완전 무효화는 막는다.
-        var researchTree = ResearchTreeManager.instance;
-        if (researchTree != null)
-        {
-            float resist = researchTree.GetStatBonus(ResearchStatType.ErosionResistanceBonus);
-            cachedErosionDamageMult *= Mathf.Clamp(1f - resist, 0.1f, 1f);
-        }
 
         // EmployeeData 내장 특성
         if (data?.traits != null)

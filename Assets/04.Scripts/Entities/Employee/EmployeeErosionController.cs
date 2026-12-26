@@ -375,7 +375,7 @@ public class EmployeeErosionController : MonoBehaviour, ITerrainErosionSource
         // 디버그: 침식 축적 차단 (회복 경로는 그대로 둔다)
         if (DebugManager.IsBlocked(DebugFlag.ErosionGain)) return 0f;
 
-        float amount = rawAmount * statsController.CachedErosionDamageMult;
+        float amount = rawAmount * statsController.ErosionDamageMult;
         if (PurifiedRemaining > 0f) amount *= PURIFIED_GAIN_MULT; // 정화 직후 — 덜 쌓인다
         amount = Mathf.Min(amount, maxApplied);
         if (amount <= 0f) return 0f;
