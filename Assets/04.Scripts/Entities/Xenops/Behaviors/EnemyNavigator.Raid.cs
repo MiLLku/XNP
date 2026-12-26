@@ -167,13 +167,8 @@ public partial class EnemyNavigator
         if (IsLured || CanRaidAttackFrom == null || EmployeeManager.instance == null) return;
         Vector2 here = transform.position;
         float radius = EngageRadius;
-        bool CanChase(Employee employee)
-        {
-            if (!CombatTargeting.IsTargetable(employee)) return false;
-            if (IsGuarding && Vector2.Distance(employee.transform.position, GuardAnchor.Value) > GuardRadius)
-                return false;
-            return Vector2.Distance(here, employee.transform.position) <= radius;
-        }
+        bool CanChase(Employee employee) =>
+            CanTargetStaff(employee) && Vector2.Distance(here, employee.transform.position) <= radius;
 
         Employee next = null;
         float closest = float.PositiveInfinity;
@@ -184,8 +179,7 @@ public partial class EnemyNavigator
         }
         foreach (var employee in EmployeeManager.instance.AllEmployees)
         {
-            if (!CombatTargeting.IsTargetable(employee) ||
-                (IsGuarding && Vector2.Distance(employee.transform.position, GuardAnchor.Value) > GuardRadius)) continue;
+            if (!CanTargetStaff(employee)) continue;
             float distance = CombatTargeting.EffectiveDistance(here, employee);
             if (distance >= closest) continue;
             if (UsesRangedAttacks ? !CanRaidAttackFrom(here, employee) :

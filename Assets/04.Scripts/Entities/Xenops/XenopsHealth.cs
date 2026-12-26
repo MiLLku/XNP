@@ -87,7 +87,8 @@ public class XenopsHealth : MonoBehaviour
     /// </summary>
     /// <param name="rawDamage">방어 적용 전 피해량. 0이면 빗나간 공격이므로 아무 일도 하지 않습니다.</param>
     /// <param name="penetration">방어 관통력 (0~1). 대상 방어율에서 이만큼 차감합니다.</param>
-    public void TakeDamage(float rawDamage, float penetration = 0f)
+    /// <param name="attacker">때린 직원 (함정·수류탄처럼 없으면 null). 거점 경비가 반격할 대상입니다.</param>
+    public void TakeDamage(float rawDamage, float penetration = 0f, Employee attacker = null)
     {
         if (_isDead) return;
         if (rawDamage <= 0f) return;   // 빗나감
@@ -101,6 +102,7 @@ public class XenopsHealth : MonoBehaviour
             currentHealth = 0f;
             Die();
         }
+        else if (attacker != null && TryGetComponent<EnemyNavigator>(out var nav)) nav.OnHitBy(attacker);
     }
 
     /// <summary>체력을 직접 회복합니다 (양수만 허용).</summary>

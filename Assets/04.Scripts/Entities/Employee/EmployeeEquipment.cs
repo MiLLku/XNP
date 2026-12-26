@@ -689,7 +689,7 @@ public class EmployeeEquipment : MonoBehaviour
                     var health = xenops.GetComponent<XenopsHealth>();
                     if (health == null || health.IsDead) continue;
 
-                    health.TakeDamage(damage);
+                    health.TakeDamage(damage, attacker: employee);
                     Debug.Log($"[AoEDamage] {xenops.DisplayName}에 {damage} 피해 (남은 HP {health.CurrentHealth})");
                 }
             }

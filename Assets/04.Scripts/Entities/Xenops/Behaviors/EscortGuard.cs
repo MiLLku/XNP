@@ -59,6 +59,7 @@ public class EscortGuard : MonoBehaviour
         _myAnchor = chargePos + new Vector2(side * followDistance, 0f);
         _nav.GuardAnchor = _myAnchor;
         _nav.GuardRadius = guardRadius;
+        _nav.RetaliatesWhenHit = false;
     }
 
     /// <summary>가장 가까운 활성 침식 사수</summary>

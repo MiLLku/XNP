@@ -752,7 +752,7 @@ public class EmployeeCombat : MonoBehaviour
             return;
         }
 
-        health.TakeDamage(damage, GetPenetration());
+        health.TakeDamage(damage, GetPenetration(), employee);
         equipment?.TriggerAbilities(AbilityTriggerType.OnHit);
 
         if (health.IsDead) target = null;

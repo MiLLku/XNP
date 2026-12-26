@@ -1019,7 +1019,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
         var nav = xenops.GetComponent<EnemyNavigator>() ?? xenops.gameObject.AddComponent<EnemyNavigator>();
         nav.PreferBuildings = true;
         if (!activeDisruption) nav.EngageRadius = staffEngageRadius;
-        if (guard) { nav.GuardAnchor = activeOutpostSite.Value; nav.GuardRadius = outpostGuardRadius; }
+        if (guard) { nav.GuardAnchor = activeOutpostSite.Value; nav.GuardRadius = outpostGuardRadius; nav.RetaliatesWhenHit = true; }
     }
 
     /// <summary>거점 구조물을 건설자 곁에 세운다 (진행도 0에서 시작)</summary>
@@ -1201,7 +1201,7 @@ public class RaidManager : DestroySingleton<RaidManager>, ISaveModule
             if (nearest != null && best <= outpostGuardRadius * 3f)
             {
                 if (nav == null) nav = x.gameObject.AddComponent<EnemyNavigator>();
-                nav.GuardAnchor = nearest.transform.position; nav.GuardRadius = outpostGuardRadius;
+                nav.GuardAnchor = nearest.transform.position; nav.GuardRadius = outpostGuardRadius; nav.RetaliatesWhenHit = true;
             }
             else if (nav != null) nav.GuardAnchor = null;
             if (nav != null)

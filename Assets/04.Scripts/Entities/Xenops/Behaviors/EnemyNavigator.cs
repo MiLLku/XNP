@@ -76,6 +76,45 @@ public partial class EnemyNavigator : MonoBehaviour
     public float GuardRadius { get; set; } = 7f;
     public bool IsGuarding => GuardAnchor.HasValue;
 
+    /// <summary>지키는 중에 직원에게 맞으면 반경 밖이라도 그 직원을 노린다 (거점 경비)</summary>
+    public bool RetaliatesWhenHit { get; set; }
+    private const float RETALIATE_SECONDS = 10f;
+    private Employee _attacker;
+    private float _retaliateTimer;
+
+    /// <summary>직원에게 맞았다 — RETALIATE_SECONDS 동안 그 직원을 노린다</summary>
+    public void OnHitBy(Employee attacker)
+    {
+        if (!RetaliatesWhenHit || !IsGuarding || IsLured || !CombatTargeting.IsTargetable(attacker)) return;
+        bool idle = _retaliateTimer <= 0f && _targetEmployee == null;
+        _attacker = attacker;
+        _retaliateTimer = RETALIATE_SECONDS;
+        if (!idle) return;
+        _path.Clear();
+        _repathTimer = 0f;
+    }
+
+    /// <summary>노려도 되는 직원인지 — 지키는 중이면 반경 안이거나 방금 때린 직원만</summary>
+    private bool CanTargetStaff(Employee employee) =>
+        CombatTargeting.IsTargetable(employee) &&
+        (!IsGuarding || (_retaliateTimer > 0f && employee == _attacker) ||
+         Vector2.Distance(employee.transform.position, GuardAnchor.Value) <= GuardRadius);
+
+    private void TickRetaliation(float dt)
+    {
+        if (_retaliateTimer <= 0f) return;
+        _retaliateTimer = CombatTargeting.IsTargetable(_attacker) ? _retaliateTimer - dt : 0f;
+        if (_retaliateTimer > 0f) return;
+        _attacker = null;
+        if (!IsGuarding || (_targetEmployee != null && CanTargetStaff(_targetEmployee))) return;
+        // 쫓기를 그만두고 자리로 돌아간다
+        TargetEmployee = null;
+        TargetBuilding = null;
+        _rangedEngagement = null;
+        _path.Clear();
+        _repathTimer = 0f;
+    }
+
     // 유인(증식 핵 미끼) — 끝날 때까지 지키기를 미끼 지점(반경 0 = 직원을 노리지 않음)으로 덮어쓰고, 끝나면 되돌린다
     private float _lureTimer;
     private Vector2 _lurePoint;
@@ -94,6 +133,7 @@ public partial class EnemyNavigator : MonoBehaviour
         GuardRadius = 0f;
         _path.Clear();
         _rangedEngagement = null;
+        _retaliateTimer = 0f;
         _lureTimer = seconds;
         _repathTimer = 0f;
     }
@@ -169,6 +209,7 @@ public partial class EnemyNavigator : MonoBehaviour
             _path.Clear();
             _repathTimer = 0f;
         }
+        TickRetaliation(dt);
         _repathTimer -= dt;
         var foot = Foot;
         while (_path.Count > 0)
@@ -415,18 +456,27 @@ public partial class EnemyNavigator : MonoBehaviour
             return;
         }
 
-        // 직원을 가까운 순으로 (지키는 중이면 지키는 반경 안의 직원만)
+        var forcedFinder = canBreach ? (canBuild ? _breachBuildFinder : _breachFinder) : (canBuild ? _buildFinder : null);
+
+        // 직원을 가까운 순으로 (지키는 중이면 지키는 반경 안의 직원과 방금 때린 직원만)
         var staff = new List<Employee>();
         foreach (var e in EmployeeManager.instance.AllEmployees)
-            if (CombatTargeting.IsTargetable(e)
-                && (!IsGuarding || Vector2.Distance(e.transform.position, GuardAnchor.Value) <= GuardRadius)) staff.Add(e);
+            if (CanTargetStaff(e)) staff.Add(e);
         if (IsGuarding && staff.Count == 0)
         {
             // 들어온 직원이 없으면 자리로 — 2칸 넘게 벗어났을 때만
             if (Vector2.Distance(transform.position, GuardAnchor.Value) > 2f)
             {
-                var p = FindWalkPath(foot, FootOf(GuardAnchor.Value));
+                var home = FootOf(GuardAnchor.Value);
+                var p = FindWalkPath(foot, home);
                 if (p != null) _path.AddRange(p);
+                else if (RetaliatesWhenHit && forcedFinder != null && (p = FindForcedPath(forcedFinder, foot, home)) != null)
+                {
+                    // 쫓다가 구덩이로 떨어져 걸어서는 못 돌아간다 — 발판을 깔거나 부수며 돌아간다
+                    _routeFinder = forcedFinder;
+                    _path.AddRange(p);
+                    StopBeforeBlocker(foot);
+                }
             }
             if (_path.Count == 0) TryBackAwayFromFloor(foot);
             return;
@@ -450,22 +500,21 @@ public partial class EnemyNavigator : MonoBehaviour
             return;
         }
         // 2. 돌파·발판 경로 — 가장 가까운 직원에게, 처음 막는 건물을 부수고 빈 발밑엔 발판을 깐다
-        var finder = canBreach ? (canBuild ? _breachBuildFinder : _breachFinder) : (canBuild ? _buildFinder : null);
         // 실패한 탐색은 반복 상한까지 돌므로(발판 모드는 하늘도 칸이다) 가까운 몇 명만 본다
-        for (int i = 0; finder != null && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
+        for (int i = 0; forcedFinder != null && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
         {
             var e = staff[i];
-            var p = FindForcedPath(finder, foot, FootOf(e.transform.position));
+            var p = FindForcedPath(forcedFinder, foot, FootOf(e.transform.position));
             if (p == null) continue;
-            _routeFinder = finder;
+            _routeFinder = forcedFinder;
             TargetEmployee = e;
             _path.AddRange(p);
             if (StopBeforeBlocker(foot)) return;
         }
 
-        // 3. 걸어서 닿는 가장 가까운 플레이어 건물
+        // 3. 걸어서 닿는 가장 가까운 플레이어 건물 (지키는 중이면 건물은 노리지 않는다)
         Building best = null; float bestD = float.MaxValue; List<Vector2Int> bestPath = null;
-        foreach (var b in UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
+        foreach (var b in IsGuarding ? System.Array.Empty<Building>() : UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None))
         {
             if (b == null || !b.CanTakeDamage) continue;
             float d = Vector2.Distance(transform.position, b.transform.position);
@@ -476,7 +525,7 @@ public partial class EnemyNavigator : MonoBehaviour
             if (p == null) continue;
             best = b; bestD = d; bestPath = p;
         }
-        if (best != null && !IsGuarding) { TargetBuilding = best; _path.AddRange(bestPath); return; }
+        if (best != null) { TargetBuilding = best; _path.AddRange(bestPath); return; }
 
         // 3-1. 막힌 기지 — 벽·문을 부숴서라도 시설로 (습격은 기지를 부수러 온다 — 굴에 숨은 직원을 파러 가는 것은 그다음)
         if (!IsGuarding && PlanSabotageTarget(foot, canBreach, canBuild)) return;
