@@ -12,8 +12,8 @@ using UnityEngine;
 public class SpawnerStructure : MonoBehaviour, IXenopsBehavior, IPurifyTarget
 {
     // shortcut: 임시 수치 — 밸런스 확정 시 데이터로 뺄 것
-    private const float SPAWN_INTERVAL = 20f;
-    private const int MAX_ALIVE = 8;
+    private const float SPAWN_INTERVAL = 25f;
+    private const int MAX_ALIVE = 6;
     private const int PATTERN_MIN = 4;
     private const int PATTERN_MAX = 8;
 
