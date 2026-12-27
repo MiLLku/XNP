@@ -27,6 +27,8 @@ public partial class EnemyNavigator : MonoBehaviour
 
     // [돌파][발판] 조합별 길찾기
     private static TilePathfinder _walkFinder, _breachFinder, _buildFinder, _breachBuildFinder, _digFinder, _digBuildFinder;
+    // 굴착만 — 건물은 부수지 못하는 적용 (DigsWhenStranded)
+    private static TilePathfinder _digOnlyFinder, _digOnlyBuildFinder;
     private static GameMap _finderMap;
 
     private Xenops _xenops;
@@ -75,6 +77,25 @@ public partial class EnemyNavigator : MonoBehaviour
     public Vector2? GuardAnchor { get; set; }
     public float GuardRadius { get; set; } = 7f;
     public bool IsGuarding => GuardAnchor.HasValue;
+
+    /// <summary>데이터로는 땅을 못 파는 적이 잠시 자연 지형만 팔 수 있게 한다 (사수를 잃은 침식 호위병 — EscortGuard)</summary>
+    public bool DigsWhenStranded
+    {
+        get => _digsWhenStranded;
+        set
+        {
+            if (_digsWhenStranded == value) return;
+            _digsWhenStranded = value;
+            if (!_digPath && !value) return;
+            // 파던 길은 버리고, 새로 팔 수 있게 됐으면 바로 다시 찾는다
+            _digPath = false;
+            _path.Clear();
+            _repathTimer = 0f;
+        }
+    }
+    private bool _digsWhenStranded;
+
+    private bool CanDig => _xenops == null || _xenops.Data == null || _xenops.Data.canDigTerrain || _digsWhenStranded;
 
     /// <summary>지키는 중에 직원에게 맞으면 반경 밖이라도 그 직원을 노린다 (거점 경비)</summary>
     public bool RetaliatesWhenHit { get; set; }
@@ -193,6 +214,8 @@ public partial class EnemyNavigator : MonoBehaviour
             _breachBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, BuildMode = true };
             _digFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, DigMode = true };
             _digBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, BreachMode = true, DigMode = true, BuildMode = true };
+            _digOnlyFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, DigMode = true };
+            _digOnlyBuildFinder = new TilePathfinder(map) { RequirePhysicalClearance = true, DigMode = true, BuildMode = true };
         }
         return true;
     }
@@ -364,7 +387,7 @@ public partial class EnemyNavigator : MonoBehaviour
     private void TryClearHeadroom()
     {
         if (_rb == null || Mathf.Abs(_rb.linearVelocity.y) > 0.05f ||
-            _xenops == null || _xenops.Data == null || !_xenops.Data.canDigTerrain) return;
+            _xenops == null || _xenops.Data == null || !CanDig) return;
         var foot = Foot;
         var head = foot + Vector2Int.up;
         if (!_walkFinder.IsSpaceClear(foot.x, foot.y, allowDestruction: false) && _digFinder.IsDiggable(foot)) DigOut(foot);
@@ -533,13 +556,13 @@ public partial class EnemyNavigator : MonoBehaviour
         if (!IsGuarding && PlanSabotageTarget(foot, canBreach, canBuild)) return;
 
         // 4. 막힌 굴 — 자연 지형을 파며 가장 가까운 직원 쪽으로 (길 위의 건물은 부순다)
-        bool canDig = _xenops == null || _xenops.Data == null || _xenops.Data.canDigTerrain;
-        for (int i = 0; canDig && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
+        var digFinder = canBreach ? _digFinder : _digOnlyFinder;
+        for (int i = 0; CanDig && i < Mathf.Min(staff.Count, MAX_BREACH_TARGETS); i++)
         {
-            var p = _digFinder.FindPath(foot, FootOf(staff[i].transform.position), null, logFailure: false);
+            var p = FindForcedPath(digFinder, foot, FootOf(staff[i].transform.position));
             if (p == null) continue;
             TargetEmployee = staff[i];
-            _routeFinder = _digFinder;
+            _routeFinder = digFinder;
             _path.AddRange(p);
             _digPath = true;
             if (StopBeforeBlocker(foot)) return;

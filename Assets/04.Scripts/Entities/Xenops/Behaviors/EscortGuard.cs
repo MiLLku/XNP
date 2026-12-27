@@ -6,9 +6,9 @@ using UnityEngine;
 /// 이동·공격은 GrapplerBehavior + EnemyNavigator 그대로 쓰고, 이 컴포넌트는 지키기 자리(EnemyNavigator.GuardAnchor)만 옮긴다:
 ///   1. 가장 가까운 침식 사수를 호위 대상으로 삼는다 (chargeSearchRadius 안)
 ///   2. 지키기 자리 = 사수 곁, 사수가 노리는 쪽으로 followDistance만큼 → 그 자리 guardRadius 안에 들어온 직원만 막아선다
-///   3. 호위 대상을 잃으면(전멸) 지키기를 풀어 가장 가까운 직원에게 돌진한다
+///   3. 호위 대상을 잃으면(전멸) 지키기를 풀어 가장 가까운 직원에게 돌진한다 — 굴에 갇혔으면 자연 지형을 파고 나온다
 /// 거점 습격 경비·미끼 유인처럼 다른 쪽이 지키기 자리를 정해 두었으면 손대지 않는다.
-/// 벽을 부수지 않는 것은 데이터(canBreachBuildings·canDigTerrain = false)로 정한다.
+/// 벽을 부수지 않는 것은 데이터(canBreachBuildings·canDigTerrain = false)로 정한다 (땅은 3번일 때만 판다).
 /// </summary>
 public class EscortGuard : MonoBehaviour
 {
@@ -39,9 +39,10 @@ public class EscortGuard : MonoBehaviour
         if (_nav == null && (_nav = GetComponent<EnemyNavigator>()) == null) return;
         if (_nav.IsLured) return;
         // 다른 쪽(거점 경비 등)이 정한 지키기면 그대로 둔다
-        if (_nav.GuardAnchor.HasValue && _nav.GuardAnchor != _myAnchor) { _myAnchor = null; return; }
+        if (_nav.GuardAnchor.HasValue && _nav.GuardAnchor != _myAnchor) { _myAnchor = null; _nav.DigsWhenStranded = false; return; }
 
         if (_charge == null || !_charge.IsActive) _charge = FindCharge();
+        _nav.DigsWhenStranded = _charge == null;
         if (_charge == null)
         {
             // 호위 대상을 잃음 — 돌진

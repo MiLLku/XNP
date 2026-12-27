@@ -74,10 +74,12 @@ public partial class EnemyNavigator
         if (TryBackAwayFromFloor(foot)) return;
 
         // 자연 지형에 갇힌 땅굴 적은 건설물 쪽으로 굴을 낼 수 있다.
-        if (_xenops != null && _xenops.Data != null && _xenops.Data.canDigTerrain)
+        if (_xenops != null && _xenops.Data != null && CanDig)
         {
             // 빈 굴 한가운데 발판 위라면 파기만으로도, 발판만으로도 다가갈 수 없다 — 둘을 함께 쓴다.
-            var finders = canBuild ? new[] { _digFinder, _digBuildFinder } : new[] { _digFinder };
+            bool canBreach = _xenops.Data.canBreachBuildings;
+            var dig = canBreach ? _digFinder : _digOnlyFinder;
+            var finders = canBuild ? new[] { dig, canBreach ? _digBuildFinder : _digOnlyBuildFinder } : new[] { dig };
             foreach (var finder in finders)
                 if (TryDigRoute(finder, foot, SearchRaidArea(finder, foot, radius, approach, null, null).approachPath)) return;
             // 부술 수 없는 바닥 바로 밑이면 어느 쪽으로 파도 건설물에서 멀어져 그 자리에 멈췄다 — 멀리 돌아가는 굴이라도 낸다.
