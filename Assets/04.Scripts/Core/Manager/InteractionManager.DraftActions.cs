@@ -27,7 +27,7 @@ public partial class InteractionManager
 
         var actions = new List<(string label, Action execute)>();
         var cell = Vector3Int.FloorToInt(world);
-        var hits = Physics2D.OverlapPointAll(world);
+        var hits = PickAt(world);
         var enemy = FindHit<Xenops>(hits, e => employee.Combat?.CanOrderAttack(e) == true);
         if (enemy != null)
             AddReachable(actions, "공격", employee.Combat.CanReachToAttack(enemy), () => employee.Combat.OrderAttack(enemy));

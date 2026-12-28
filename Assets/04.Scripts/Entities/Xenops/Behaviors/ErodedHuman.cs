@@ -286,6 +286,18 @@ public class ErodedHuman : MonoBehaviour
         _sr.color = IsDowned ? DownedTint : ErodedTint;
     }
 
+    /// <summary>그 지점에 몸이 그려진 침식된 인간 (없으면 null). 투명 여백과 뻗은 무기는 빼고 몸통 폭만 본다</summary>
+    public static ErodedHuman DrawnAt(Vector2 world)
+    {
+        foreach (var human in FindObjectsByType<ErodedHuman>())
+        {
+            if (human._sr == null) continue;
+            var b = human._sr.bounds;
+            if (Mathf.Abs(world.x - b.center.x) <= b.extents.x * 0.5f && Mathf.Abs(world.y - b.center.y) <= b.extents.y * 0.85f) return human;
+        }
+        return null;
+    }
+
     #region 정보 창
 
     /// <summary>이름·특성·기술·능력치·착용 장비 (읽기 전용)</summary>

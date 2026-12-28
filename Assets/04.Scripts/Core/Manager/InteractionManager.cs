@@ -367,7 +367,7 @@ public partial class InteractionManager : DestroySingleton<InteractionManager>
 
             // 클릭 처리: 모든 콜라이더를 검사해 우선순위 높은 오브젝트부터 처리
             // (TilemapCollider가 BuildingCollider를 가리는 문제 방지)
-            Collider2D[] allHits = Physics2D.OverlapPointAll(mousePos);
+            Collider2D[] allHits = PickAt(mousePos);
             bool consumed = allHits.Length > 0 && HandleNormalModeClickAll(allHits);
 
             // 직원이 아닌 곳 클릭 → 선택 해제
@@ -381,6 +381,19 @@ public partial class InteractionManager : DestroySingleton<InteractionManager>
             CloseDraftMenu();
             if (!overUi) HandleDraftRightClick(mousePos, Input.mousePosition);
         }
+    }
+
+    /// <summary>
+    /// 그 지점의 콜라이더 + 콜라이더 밖에 그려진 몸(누운 직원, 침식된 인간의 몸통·머리).
+    /// 충돌·피격용 콜라이더는 그대로 두고 클릭만 그림에 맞춘다. 직원이 직접 눌렸으면 그쪽이 우선이라 더하지 않는다.
+    /// </summary>
+    private static Collider2D[] PickAt(Vector2 world)
+    {
+        var hits = Physics2D.OverlapPointAll(world);
+        if (FindHit<Employee>(hits) != null || FindHit<ErodedHuman>(hits) != null) return hits;
+        Component drawn = EmployeeLook.LyingAt(world);
+        if (drawn == null) drawn = ErodedHuman.DrawnAt(world);
+        return drawn != null && drawn.TryGetComponent(out Collider2D body) ? hits.Append(body).ToArray() : hits;
     }
 
     private const float LURE_RADIUS = 8f;

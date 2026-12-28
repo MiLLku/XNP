@@ -122,6 +122,23 @@ public class EmployeeLook : MonoBehaviour
         Draw(poses[from], poses[to], t);
     }
 
+    /// <summary>그 지점에 누운 그림이 있는 직원 (없으면 null) — 콜라이더는 누워도 서 있는 모양이라 클릭은 이걸로 찾는다</summary>
+    public static Employee LyingAt(Vector2 world)
+    {
+        foreach (var look in FindObjectsByType<EmployeeLook>())
+        {
+            if (look.body == null || look.drawnPose != poses[SLEEP]) continue;
+            foreach (var part in look.parts)
+            {
+                if (part.sprite == null) continue;
+                var local = part.transform.InverseTransformPoint(world);
+                local.z = part.sprite.bounds.center.z;
+                if (part.sprite.bounds.Contains(local)) return look.employee;
+            }
+        }
+        return null;
+    }
+
     private static float Swing(float phase) => 0.5f - 0.5f * Mathf.Cos(phase);
 
     /// <summary>작업할 칸이 등 뒤에 있는지 (바로 위·아래 칸이면 보던 쪽을 본다)</summary>
