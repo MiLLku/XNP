@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
 
@@ -49,6 +49,8 @@ public class Building : MonoBehaviour, IHeatSource
 
     /// <summary>스프라이트 렌더러</summary>
     private SpriteRenderer _spriteRenderer;
+    private Sprite _idleSprite;
+    private PowerBattery _battery;
 
     /// <summary>콜라이더 (클릭 상호작용용)</summary>
     private Collider2D _collider;
@@ -142,6 +144,7 @@ public class Building : MonoBehaviour, IHeatSource
     void Awake()
     {
         _spriteRenderer = GetComponent<SpriteRenderer>();
+        _idleSprite = _spriteRenderer.sprite;
         _collider = GetComponent<Collider2D>();
 
         // IBuildingFunction을 구현한 모든 컴포넌트 자동 감지
@@ -221,6 +224,7 @@ public class Building : MonoBehaviour, IHeatSource
         _production = GetComponent<ProductionBuilding>();
         _incinerator = GetComponent<Incinerator>();
         _climateUnit = GetComponent<ClimateControlUnit>();
+        _battery = GetComponent<PowerBattery>();
 
         RegisterToGameMap();
         RegisterHeatSource();
@@ -244,10 +248,41 @@ public class Building : MonoBehaviour, IHeatSource
         {
             _instanceId = SaveManager.instance.GenerateInstanceId();
         }
+        // 지형 렌더러가 대신 그리는 바닥은 주기적으로 검사하지 않는다.
+        if (buildingData != null && buildingData.erodedSprite != null && !TryGetComponent<FloorTile>(out _))
+        {
+            RefreshArtwork();
+            InvokeRepeating(nameof(RefreshArtwork), 0.1f + (_instanceId & 15) * 0.025f, 0.5f);
+        }
         if (_instanceId >= 0 && RuntimeIDRegistry.instance != null)
         {
             RuntimeIDRegistry.instance.Register(_instanceId, this);
         }
+    }
+
+    internal void RefreshArtwork()
+    {
+        if (buildingData == null || buildingData.erodedSprite == null ||
+            _spriteRenderer == null || !_spriteRenderer.enabled || _tilesReleased) return;
+        bool eroded = TerrainErosionManager.IsErodedAt(HeatTilePosition + HeatFootprint / 2);
+        bool active = buildingData.activeSprite != null && IsArtworkActive();
+        Sprite next = eroded
+            ? (active && buildingData.erodedActiveSprite != null ? buildingData.erodedActiveSprite : buildingData.erodedSprite)
+            : (active ? buildingData.activeSprite : _idleSprite);
+        if (_spriteRenderer.sprite != next) _spriteRenderer.sprite = next;
+    }
+
+    private bool IsArtworkActive()
+    {
+        if (buildingData is DoorData && TryGetComponent(out Door door)) return door.ShowsOpenSprite;
+        if (!_isFunctional || (_powerConsumer != null && !_powerConsumer.IsPowered)) return false;
+        if (_powerProducer != null) return _powerProducer.CurrentOutput > 0;
+        if (_battery != null) return _battery.CurrentCharge > 0f;
+        if (_climateUnit != null) return _climateUnit.HasFuel && _climateUnit.Load > 0f;
+        foreach (var function in _buildingFunctions)
+            if (function.IsOperating) return true;
+        // 작업등처럼 별도 기능이나 전원 없이 효과를 주는 장식물.
+        return _buildingFunctions.Count == 0;
     }
 
     #endregion

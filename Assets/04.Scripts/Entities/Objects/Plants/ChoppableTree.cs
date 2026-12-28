@@ -21,6 +21,28 @@ public class ChoppableTree : PlantBase
     [SerializeField] private Sprite seedlingSprite;
     [SerializeField] private Sprite youngSprite;
     [SerializeField] private Sprite matureSprite;
+    [SerializeField] private Sprite erodedSeedling;
+    [SerializeField] private Sprite erodedYoung;
+    [SerializeField] private Sprite erodedMature;
+    private bool eroded;
+
+    protected override void Start()
+    {
+        base.Start();
+        if (erodedMature != null)
+        {
+            RefreshErosion();
+            InvokeRepeating(nameof(RefreshErosion), 0.2f + (Cell.x & 15) * 0.05f, 1f);
+        }
+    }
+
+    private void RefreshErosion()
+    {
+        bool next = TerrainErosionManager.IsErodedAt(Cell);
+        if (eroded == next) return;
+        eroded = next;
+        OnGrowthChanged();
+    }
 
     private SpriteRenderer spriteRenderer;
 
@@ -54,6 +76,8 @@ public class ChoppableTree : PlantBase
                  : stage == 0 ? seedlingSprite
                  : youngSprite;
         if (s == null) s = matureSprite;
+        if (eroded)
+            s = stage == LastStage ? erodedMature : stage == 0 ? erodedSeedling : erodedYoung;
         if (s != null) spriteRenderer.sprite = s;
 
         transform.localScale = Vector3.one * stageScales[stage];

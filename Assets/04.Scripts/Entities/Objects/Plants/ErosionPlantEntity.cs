@@ -26,6 +26,17 @@ public class ErosionPlantEntity : PlantBase, IErosionHazardWork
 
     /// <summary>ResourceManager에서 프리팹을 조회할 때 사용하는 엔티티 ID</summary>
     [SerializeField] public int entityId;
+    [SerializeField] private Sprite variantB;
+    [SerializeField] private Sprite variantC;
+
+    protected override void Start()
+    {
+        base.Start();
+        // 같은 좌표에서는 불러오기 후에도 같은 그림을 쓴다.
+        int variant = ((Cell.x * 73 ^ Cell.y * 193) & int.MaxValue) % 3;
+        Sprite sprite = variant == 1 ? variantB : variant == 2 ? variantC : null;
+        if (sprite != null && TryGetComponent(out SpriteRenderer renderer)) renderer.sprite = sprite;
+    }
 
     [Tooltip("제거한 직원이 받는 침식량")]
     [SerializeField] private float workerErosionCost = 12f;

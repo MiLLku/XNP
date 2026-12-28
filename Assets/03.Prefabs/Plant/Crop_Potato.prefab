@@ -121,8 +121,8 @@ MonoBehaviour:
     chance: 0.7
   saplingItem: {fileID: 11400000, guid: d5796d620e761744d868a4d665bd8364, type: 2}
   saplingAmount: 1
-  sproutSprite: {fileID: 0}
-  youngSprite: {fileID: 0}
+  sproutSprite: {fileID: 21300000, guid: 9e3f080a9221474998ed39ebd470e9f7, type: 3}
+  youngSprite: {fileID: 21300000, guid: 18e591b4cc2d4264b7c7440496c7abc6, type: 3}
   matureSprite: {fileID: 21300000, guid: ce7acca7bcf9d72498199f16b5f6dd34, type: 3}
   tint: {r: 1, g: 1, b: 1, a: 1}
   minScale: 0.35

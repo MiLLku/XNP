@@ -23,6 +23,11 @@ public class BuildingData : ScriptableObject
     [Tooltip("UI에 표시될 건물 아이콘")]
     public Sprite icon;
 
+    [Tooltip("가동 중 / 침식 / 침식 중 가동. 기본 그림은 프리팹의 SpriteRenderer를 사용합니다.")]
+    public Sprite activeSprite;
+    public Sprite erodedSprite;
+    public Sprite erodedActiveSprite;
+
     [Tooltip("빌드 메뉴 정렬용 카테고리")]
     public BuildingCategory category;
 

@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   buildingID: 3005
   buildingName: "\uB098\uBB34 \uC0AC\uB2E4\uB9AC"
-  icon: {fileID: -7792188108996414220, guid: 38d6d178faeb62c4a971c654729e1aa6, type: 3}
+  icon: {fileID: 21300000, guid: 6ebbf223fe7acf942b9e95c74eb7fcc5, type: 3}
+  erodedSprite: {fileID: 21300000, guid: bffb42a556e04b9a99713824a8d01437, type: 3}
   category: 3
   description: "\uB098\uBB34\uB85C \uB9CC\uB4E0 \uC0AC\uB2E4\uB9AC. \uC218\uC9C1 \uC774\uB3D9\uC774 \uAC00\uB2A5\uD569\uB2C8\uB2E4."
   buildingPrefab: {fileID: 1000, guid: a1b2c3d4e5f60000a1b2c3d4e5f60004, type: 3}

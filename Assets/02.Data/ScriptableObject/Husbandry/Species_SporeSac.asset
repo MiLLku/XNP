@@ -18,8 +18,8 @@ MonoBehaviour:
     \uBC29\uC5D0\uC11C \uC99D\uC2DD \uD575\uC744 \uB9FA\uB294\uB2E4. \uD654\uB098\uBA74
     \uADF8\uB798\uD50C\uB7EC\uB85C \uB3CC\uBCC0\uD55C\uB2E4."
   tier: 2
-  sprite: {fileID: 21300000, guid: 2de11768763a5f545b39405a3e7ae046, type: 3}
-  tint: {r: 0.9, g: 0.5, b: 0.8, a: 1}
+  sprite: {fileID: 21300000, guid: a390143d41e44f2dace3e6f2f59b2e14, type: 3}
+  tint: {r: 1, g: 1, b: 1, a: 1}
   hatchlingItem: {fileID: 11400000, guid: b836bc5c0781b9c4b96f3de33783da9b, type: 2}
   incubateSeconds: 800
   temperatureRange: {x: 15, y: 30}

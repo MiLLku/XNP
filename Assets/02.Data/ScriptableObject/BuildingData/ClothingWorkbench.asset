@@ -15,6 +15,9 @@ MonoBehaviour:
   buildingID: 3314
   buildingName: "의류 제작대"
   icon: {fileID: 21300000, guid: af60091f4d884874b49f80c0362ca07e, type: 3}
+  erodedSprite: {fileID: 21300000, guid: e645aabb92aa4af0966ef43b3c915656, type: 3}
+  activeSprite: {fileID: 21300000, guid: d1fab68625b4417db7c3ec2ae774f7f3, type: 3}
+  erodedActiveSprite: {fileID: 21300000, guid: aefc41df5f1d4481ae59f2f718002cf7, type: 3}
   category: 1
   description: "기본 복장과 방한복·내열 슈트 I~III를 제작합니다. 상위 장비에는 해당 연구가 필요합니다."
   buildingPrefab: {fileID: 4022647625918866853, guid: 1e90bb4a756f48049a880a87c7ae0d48, type: 3}

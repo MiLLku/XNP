@@ -70,6 +70,7 @@ public class Door : MonoBehaviour, IBuildingFunction
 
     /// <summary>완전히 닫힌 상태</summary>
     public bool IsClosed => _state == DoorState.Closed;
+    public bool ShowsOpenSprite => _state == DoorState.Open || _state == DoorState.Closing;
 
     /// <summary>파손(기능 비활성) 여부 — Building.IsFunctional을 통해 확인</summary>
     public bool IsBroken => _building != null && !_building.IsFunctional;
@@ -334,14 +335,16 @@ public class Door : MonoBehaviour, IBuildingFunction
         if (_spriteRenderer == null) return;
 
         // 스프라이트 교체 (설정된 경우)
-        if (isOpen  && _doorData?.openSprite   != null)
+        if (_doorData != null && _doorData.erodedSprite != null)
+            _building.RefreshArtwork();
+        else if (isOpen  && _doorData?.openSprite   != null)
             _spriteRenderer.sprite = _doorData.openSprite;
         else if (!isOpen && _doorData?.closedSprite != null)
             _spriteRenderer.sprite = _doorData.closedSprite;
 
         // 알파값으로 상태 표현
         Color c = _spriteRenderer.color;
-        c.a = isOpen ? OPEN_ALPHA : CLOSED_ALPHA;
+        c.a = isOpen && _doorData?.openSprite == null ? OPEN_ALPHA : CLOSED_ALPHA;
         _spriteRenderer.color = c;
     }
 

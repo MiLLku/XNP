@@ -17,8 +17,8 @@ MonoBehaviour:
   description: "\uCE68\uC2DD\uC774 \uC9D9\uC740 \uBC29\uC744 \uC6D0\uD558\uACE0 \uC18C\uC74C\uC744
     \uC2EB\uC5B4\uD55C\uB2E4. \uD654\uB098\uBA74 \uC2A4\uD53C\uD130\uB85C \uB3CC\uBCC0\uD55C\uB2E4."
   tier: 2
-  sprite: {fileID: -444769877, guid: 87dca31d0a40bff45ae4612cc4113c61, type: 3}
-  tint: {r: 0.8, g: 1, b: 0.3, a: 1}
+  sprite: {fileID: 21300000, guid: 3049005b91b14690991980d72bb9f063, type: 3}
+  tint: {r: 1, g: 1, b: 1, a: 1}
   hatchlingItem: {fileID: 11400000, guid: 7cd87cc689a2cbd4ea1b9f889c13c2ba, type: 2}
   incubateSeconds: 700
   temperatureRange: {x: 10, y: 35}

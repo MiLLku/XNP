@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BuildingData
   buildingID: 3704
   buildingName: "의료 침대"
-  icon: {fileID: 3386965273782885195, guid: 38d6d178faeb62c4a971c654729e1aa6, type: 3}
+  icon: {fileID: 21300000, guid: 8746bb947be843a799f5d850d9e9a747, type: 3}
+  erodedSprite: {fileID: 21300000, guid: 6d98e3b01b5146a3ae43d29d4bf233ea, type: 3}
   category: 2
   description: "쓰러진 직원을 눕혀 소생시키는 침대. 주인이 없고 한 번에 한 명. 직원을 소집해 쓰러진 동료를 우클릭하고 '이송해 소생 진행'을 고르면 여기로 옮깁니다."
   buildingPrefab: {fileID: 6829916977556707050, guid: 7d28b641d0a34604b28f3846365e44b5, type: 3}

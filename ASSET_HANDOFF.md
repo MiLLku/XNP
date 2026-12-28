@@ -2,13 +2,15 @@
 
 이 파일은 생성된 PNG의 위치와 Unity 연결 순서만 정리한다. ScriptableObject, 프리팹, 씬에는 아무 것도 자동 할당하지 않았다.
 
+> 아래 내용은 제작 당시의 연결 기록이다. 현재 폴더 구조는 [아트 목록](Assets/01.Asset/README.md)에서 확인한다.
+
 ## 폴더
 
-- `Assets/01.Asset/AssetOff/Generated/Items/` — 아이템 아이콘 및 4x4 아틀라스
-- `Assets/01.Asset/AssetOff/Generated/Enemies/` — 적 9종
-- `Assets/01.Asset/AssetOff/Generated/Nature/` — 작물·식물·나무
-- `Assets/01.Asset/AssetOff/Generated/Structures/` — 적 구조물·건설 메뉴 아틀라스
-- `Assets/01.Asset/AssetOff/Generated/Tiles/` — 범용 사다리 타일
+- `Assets/01.Asset/Items/` — 아이템 아이콘 및 4x4 아틀라스
+- `Assets/01.Asset/Xenops/Enemies/` — 적 9종
+- `Assets/01.Asset/Plants/` — 작물·식물·나무
+- `Assets/01.Asset/Xenops/Structures/` 및 `Assets/01.Asset/Buildings/Icons/` — 적 구조물·건설 메뉴 아틀라스
+- `Assets/01.Asset/Tiles/Ladders/` — 범용 사다리 타일
 - `Assets/01.Asset/Texture/` — 셰이더 몸통 재질
 
 ## 빈 ItemData 35종 — 개별 PNG
@@ -81,7 +83,7 @@
 3행: GoldFloor, WoodLadder, MetalLadder, WoodDoorData  
 4행: PowerWire, BasicBed, Forge, ResearchWorkbench
 
-다른 건설 메뉴 아이콘은 이미 있는 `Assets/01.Asset/AssetOff/<BuildingData 이름>.png`를 그대로 아이콘으로 쓸 수 있다. 예외로 `PowerGenerator`는 `WindGenerator.png`, `WoodDoorData`는 `WoodDoor.png`를 쓸 수 있다. `SawMill(101)`은 프리팹이 없는 구 데이터이므로 아이콘을 만들지 않았다.
+다른 건설 메뉴 아이콘은 이미 있는 `Assets/01.Asset/Buildings/Base/<BuildingData 이름>.png`를 그대로 아이콘으로 쓸 수 있다. 예외로 `PowerGenerator`는 `WindGenerator.png`, `WoodDoorData`는 `WoodDoor.png`를 쓸 수 있다. `SawMill(101)`은 프리팹이 없는 구 데이터이므로 아이콘을 만들지 않았다.
 
 ## 월드 스프라이트
 

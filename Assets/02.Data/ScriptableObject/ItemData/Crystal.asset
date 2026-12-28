@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemType: 9
   itemName: "\uC218\uC815"
-  itemIcon: {fileID: -7166371706973388817, guid: 96fb69e62bd182549bc213355b53b5eb, type: 3}
+  itemIcon: {fileID: 21300000, guid: 58da1ba2a5c049c984e6ed5bc822353a, type: 3}
   description: 
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 5649311697720317322, guid: 93976403e4dc327439bfea0091108cd9, type: 3}

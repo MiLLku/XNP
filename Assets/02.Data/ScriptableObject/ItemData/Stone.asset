@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   itemType: 2
   itemName: "\uB3CC"
-  itemIcon: {fileID: 317711084924465178, guid: 96fb69e62bd182549bc213355b53b5eb, type: 3}
+  itemIcon: {fileID: 21300000, guid: a2312c1bccbd49019ead54ac50d44430, type: 3}
   description: 
   plantEntity: {fileID: 0}
   dropPrefab: {fileID: 5649311697720317322, guid: 93976403e4dc327439bfea0091108cd9, type: 3}

@@ -15,6 +15,9 @@ MonoBehaviour:
   buildingID: 3014
   buildingName: "\uC720\uC815"
   icon: {fileID: 21300000, guid: 3ff9f6dd94567af428806ab324e38c2d, type: 3}
+  erodedSprite: {fileID: 21300000, guid: cafe6c7a9d034aea976adcf825d6a955, type: 3}
+  activeSprite: {fileID: 21300000, guid: 16de6f79912d4fb9b52234188e8fa878, type: 3}
+  erodedActiveSprite: {fileID: 21300000, guid: 738c91b80f7d4af2a2f66b86dfc368e2, type: 3}
   category: 1
   description: "\uC11D\uC720 \uBD84\uCD9C\uAD6C \uC704\uC5D0 \uC9C0\uC5B4 \uC804\uB825\uC744 \uC4F0\uBA70 \uC6D0\uC720\uB97C \uBF51\uC544\uB0B8\uB2E4."
   buildingPrefab: {fileID: 1000, guid: 1488c60b8c664533b55c892b143b8d31, type: 3}

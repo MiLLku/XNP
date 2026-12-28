@@ -180,6 +180,7 @@ public class SpikeTrap : MonoBehaviour, IBuildingFunction, IBuildingExtraSeriali
     {
         if (_renderer == null) return;
         _renderer.color = _armed ? _armedColor : _armedColor * disarmedTint;
+        if (_building != null) _building.RefreshArtwork();
     }
 
     #endregion

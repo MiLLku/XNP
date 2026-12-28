@@ -121,6 +121,9 @@ MonoBehaviour:
   - 0.34
   - 0.67
   - 1
-  seedlingSprite: {fileID: 0}
-  youngSprite: {fileID: 0}
+  seedlingSprite: {fileID: 21300000, guid: 217c9b1aa4ff44fab3eab4e3b9cfef75, type: 3}
+  youngSprite: {fileID: 21300000, guid: 93f277851d034d699f1db00d08825969, type: 3}
   matureSprite: {fileID: 21300000, guid: e5decca6216836e48af2093202369bc2, type: 3}
+  erodedSeedling: {fileID: 21300000, guid: 533ba2a7c3364d9c9e657e02f3dac983, type: 3}
+  erodedYoung: {fileID: 21300000, guid: 9c1ad2337ce1422ea31c7aa9e6e616cf, type: 3}
+  erodedMature: {fileID: 21300000, guid: d1ca3766157947f7b67b3803ecef7d8b, type: 3}

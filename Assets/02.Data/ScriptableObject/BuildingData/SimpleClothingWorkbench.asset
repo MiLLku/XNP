@@ -14,7 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BuildingData
   buildingID: 3316
   buildingName: "\uAC04\uC774 \uC758\uB958 \uC81C\uC791\uB300"
-  icon: {fileID: 21300000, guid: af60091f4d884874b49f80c0362ca07e, type: 3}
+  icon: {fileID: 21300000, guid: 18f83c8d1b4b4b5a86c4d7ef9ff8520c, type: 3}
+  erodedSprite: {fileID: 21300000, guid: 31a4a03424b649a6be9bf6f81b0f481b, type: 3}
+  activeSprite: {fileID: 21300000, guid: e35529f94d66411db2a9956a240fa986, type: 3}
+  erodedActiveSprite: {fileID: 21300000, guid: 10504eb464294d77aeb57741df238d72, type: 3}
   category: 1
   description: "\uAE30\uBCF8 \uC637\uAC00\uC9C0\uC640 1\uB2E8\uACC4 \uC791\uC5C5\u00B7\uBC29\uD638 \uC7A5\uBE44\uB97C \uB9CC\uB4ED\uB2C8\uB2E4. \uC758\uB958 \uC81C\uC791\uB300\uBCF4\uB2E4 \uC81C\uC791\uC774 \uB450 \uBC30 \uC624\uB798 \uAC78\uB9BD\uB2C8\uB2E4."
   buildingPrefab: {fileID: 4022647625918866853, guid: e627c4c387a74429a935bd60e103d2c3, type: 3}

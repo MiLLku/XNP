@@ -15,6 +15,9 @@ MonoBehaviour:
   buildingID: 4105
   buildingName: "\uAC04\uC774 \uB0C9\uAC01\uAE30"
   icon: {fileID: 21300000, guid: 5ab554248d09a314b8304806f62dd256, type: 3}
+  erodedSprite: {fileID: 21300000, guid: f07a87a237324d958ce907ecb9174b6d, type: 3}
+  activeSprite: {fileID: 21300000, guid: 87375f2eb208466cab89600c849a0ae6, type: 3}
+  erodedActiveSprite: {fileID: 21300000, guid: 5748abc312ed467aac504f52ffcc1d15, type: 3}
   category: 1
   description: "\uB098\uBB34\uB97C \uD0DC\uC6CC \uBC29\uC744 \uC870\uAE08 \uC2DD\uD799\uB2C8\uB2E4(\uC5F4 \uCD9C\uB825 -15). \uC804\uB825\xB7\uC5F0\uAD6C\uAC00 \uD544\uC694 \uC5C6\uACE0, \uC5F0\uB8CC \uCE78(\uB098\uBB34 5)\uC774 \uBE44\uBA74 \uBA48\uCDA5\uB2C8\uB2E4 \u2014 \uC9C1\uC6D0\uC774 \uCC3D\uACE0\uC5D0\uC11C \uCC44\uC6C1\uB2C8\uB2E4. \uC2DD\uD788\uB294 \uB3D9\uC548 \uC57D 120\uCD08\uC5D0 \uB098\uBB34 1\uAC1C."
   buildingPrefab: {fileID: 6286512156378232310, guid: a5ff140899ca1984c9506080fce5616c, type: 3}

@@ -578,6 +578,14 @@ public class TerrainErosionManager : DestroySingleton<TerrainErosionManager>
     /// <inheritdoc cref="GetRoomErosionAt(int,int)"/>
     public float GetRoomErosionAt(Vector2Int cell) => GetRoomErosionAt(cell.x, cell.y);
 
+    // 건물과 나무의 외형은 지형의 침식 표시 기준을 공유한다.
+    public static bool IsErodedAt(Vector2Int cell)
+    {
+        var rooms = RoomManager.instance;
+        return rooms != null && instance != null &&
+               instance.GetRoomErosionAt(cell) >= rooms.ErodedErosionThreshold;
+    }
+
     /// <summary>해당 방에서 아직 활동 중인(포화에 닿지 않은) 발원지 수</summary>
     public int CountActiveSourcesIn(Room room)
     {

@@ -131,5 +131,7 @@ MonoBehaviour:
   saplingItem: {fileID: 0}
   saplingAmount: 1
   entityId: 20
+  variantB: {fileID: 21300000, guid: e99d9c76688b418d9ddb6170759c00d8, type: 3}
+  variantC: {fileID: 21300000, guid: 2774730aee4e4f6c994e9a13d899470d, type: 3}
   workerErosionCost: 12
   displayName: "\uCE68\uC2DD \uBC1C\uC6D0\uC9C0"

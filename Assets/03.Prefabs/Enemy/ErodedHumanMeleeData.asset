@@ -15,7 +15,7 @@ MonoBehaviour:
   xenopsID: 6106
   xenopsName: "침식된 인간"
   description: "완전히 침식돼 적이 된 사람. 무작위 장비를 입고 온다. 쓰러뜨린 뒤 정화 혈청으로 되돌릴 수 있다."
-  icon: {fileID: -140982544, guid: f510959a14aaa6645bf49a5cd48bc5b5, type: 3}
+  icon: {fileID: 21300000, guid: c851bc613d92fa84b8ebc31da9c794cb, type: 3}
   xenopsType: 1
   grade: 2
   prefab: {fileID: 4465952956501963786, guid: c3b14667f40d42d6b6d56e995796c571, type: 3}

@@ -117,6 +117,6 @@ MonoBehaviour:
     chance: 1
   saplingItem: {fileID: 11400000, guid: 79c8a13b1f75d5a4496e20c0d7abdb71, type: 2}
   saplingAmount: 1
-  emptySprite: {fileID: 21300000, guid: 40bdc81bae5320d48a3b029debe6d1e9, type: 3}
-  halfSprite: {fileID: 21300000, guid: 40bdc81bae5320d48a3b029debe6d1e9, type: 3}
+  emptySprite: {fileID: 21300000, guid: 8337b350234a4940a06e4e9c30efe885, type: 3}
+  halfSprite: {fileID: 21300000, guid: 5081a1d950ce481ab86870bfa7f490d2, type: 3}
   fullSprite: {fileID: 21300000, guid: 40bdc81bae5320d48a3b029debe6d1e9, type: 3}
