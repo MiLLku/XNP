@@ -219,6 +219,14 @@ public class Building : MonoBehaviour, IHeatSource
         if (_collider != null)
             _collider.isTrigger = !data.blocksMovement;
 
+        // 클릭·철거 드래그 범위를 차지하는 칸에 맞춘다 — 프리팹마다 콜라이더가 0이거나 어긋나 있었다.
+        // 통행을 막는 건물은 물리 충돌이 걸려 있어 프리팹 값을 그대로 쓴다. 가시 함정은 일부러 낮다.
+        if (!data.blocksMovement && _collider is BoxCollider2D box && !TryGetComponent<SpikeTrap>(out _))
+        {
+            box.size = data.size;
+            box.offset = (Vector2)data.size * 0.5f;
+        }
+
         _powerConsumer = GetComponent<PowerConsumer>();
         _powerProducer = GetComponent<PowerProducer>();
         _production = GetComponent<ProductionBuilding>();
