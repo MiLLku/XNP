@@ -33,6 +33,7 @@ public class EmployeeLook : MonoBehaviour
     private Employee employee;
     private EmployeeMovement movement;
     private EmployeeWork work;
+    private EmployeeAI ai;
     private SpriteRenderer root;
     private Transform body;
     private SpriteRenderer[] parts;
@@ -58,6 +59,7 @@ public class EmployeeLook : MonoBehaviour
         employee = owner;
         movement = GetComponent<EmployeeMovement>();
         work = GetComponent<EmployeeWork>();
+        ai = GetComponent<EmployeeAI>();
         root = GetComponent<SpriteRenderer>();
 
         var rng = new System.Random(owner.InstanceId);
@@ -113,7 +115,10 @@ public class EmployeeLook : MonoBehaviour
             t = Swing(Time.time * WORK_RADIANS_PER_SECOND + employee.InstanceId);
         }
 
-        body.localScale = new Vector3(working && IsTargetBehind() ? -1f : 1f, 1f, 1f);
+        var bed = from == SLEEP && ai != null ? ai.SleepingIn : null;
+        body.localPosition = new Vector3(0f, bed != null ? bed.LieHeight : 0f, 0f); // 매트리스 위에 눕는다
+        bool flip = bed != null ? transform.localScale.x < 0f : working && IsTargetBehind(); // 침대에서는 늘 베개(왼쪽)에 머리를 둔다
+        body.localScale = new Vector3(flip ? -1f : 1f, 1f, 1f);
         Draw(poses[from], poses[to], t);
     }
 

@@ -852,6 +852,8 @@ public class EmployeeAI : MonoBehaviour
     private const float WAKE_NO_SLEEP_HOURS = 2f;
     private float noSleepUntil;
     private SleepingBed sleepingIn; // 바닥에서 자면 null
+    /// <summary>지금 누워 자는 침대 (깨어 있거나 바닥이면 null)</summary>
+    public SleepingBed SleepingIn => isSleeping ? sleepingIn : null;
 
     /// <summary>
     /// 자다가 체력 피해를 받거나(Employee.TakeDamage에서 호출 — 침식 오라·굶주림은 해당 없음) 자던 침대가 사용 불가가 되면 깬다.

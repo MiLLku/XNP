@@ -20,10 +20,14 @@ public class SleepingBed : MonoBehaviour, IBuildingExtraSerializable
     [Tooltip("누울 위치 (건물 좌측 하단 기준)")]
     [SerializeField] private Vector2 sleepOffset = new Vector2(0.5f, 0f);
 
+    [Tooltip("누운 그림을 바닥에서 올리는 높이 (칸) — 직원의 실제 위치는 그대로 바닥이다")]
+    [SerializeField, Min(0f)] private float lieHeight = 0.4f;
+
     private int ownerId;
     private Employee owner;
 
     public float RecoveryMultiplier => recoveryMultiplier;
+    public float LieHeight => lieHeight;
     public Vector3 SleepPosition => transform.position + (Vector3)sleepOffset;
     public bool IsFunctional => isActiveAndEnabled && TryGetComponent(out Building building) && building.IsFunctional;
 
