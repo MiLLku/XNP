@@ -123,7 +123,7 @@ public class EmployeeLook : MonoBehaviour
     private bool IsTargetBehind()
     {
         var target = work != null ? work.CurrentWorkTarget : null;
-        if (target == null || target is Object o && o == null) return false;
+        if (target == null || target is UnityEngine.Object o && o == null) return false;
         int dx = Mathf.FloorToInt(target.GetWorkPosition().x) - Mathf.FloorToInt(transform.position.x);
         return dx * transform.localScale.x < 0f;
     }
