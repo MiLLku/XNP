@@ -75,12 +75,7 @@ public class CameraController : MonoBehaviour
         var eventSystem = EventSystem.current;
         var focused = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
         if (focused == null || !focused.TryGetComponent(out TMP_InputField field) || !field.isFocused)
-        {
-            // 글자를 넣지 않을 때는 한글 조합을 끈다 — 입력칸은 포커스를 얻을 때 TMP가 스스로 On으로 켠다
-            if (Application.isFocused && Input.imeCompositionMode != IMECompositionMode.Off)
-                Input.imeCompositionMode = IMECompositionMode.Off;
             MoveCamera(ReadMoveKeys());
-        }
 
         // 마우스 휠 줌 — UI 위에서는 패널 스크롤에 양보한다
         float scrollInput = Input.GetAxis("Mouse ScrollWheel");
@@ -93,11 +88,8 @@ public class CameraController : MonoBehaviour
         }
     }
 
-    // 편집기 글자 칸까지 막지 않게 게임이 끝나면 되돌린다
-    void OnDisable() => Input.imeCompositionMode = IMECompositionMode.Auto;
-
     /// <summary>
-    /// WASD·화살표. 키를 막 누르면 뗀 뒤에도 한쪽으로 계속 가는 증상이 있어 옛 입력 대신 새 입력으로 읽는다.
+    /// WASD·화살표. 옛 입력(Input)은 키를 막 누르면 뗀 신호를 놓쳐 한쪽으로 계속 가므로 새 입력으로 읽는다.
     /// </summary>
     private static Vector2 ReadMoveKeys()
     {
