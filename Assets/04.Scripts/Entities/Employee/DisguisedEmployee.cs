@@ -117,17 +117,10 @@ public class DisguisedEmployee : MonoBehaviour, ITerrainErosionSource
         return d;
     }
 
-    /// <summary>원본의 지금 몸·머리 그림 (장비 그림은 게임에 따로 없다) — 그 뒤 원본이 바뀌어도 유지</summary>
+    /// <summary>원본의 지금 모습 (얼굴·머리·입은 옷) — 그 뒤 원본이 바뀌어도 유지</summary>
     private void CopyLook(Employee src)
     {
-        var a = src.GetComponent<SpriteRenderer>();
-        var b = GetComponent<SpriteRenderer>();
-        if (a != null && b != null) { b.sprite = a.sprite; b.color = a.color; }
-        var ah = src.transform.Find("Hair");
-        var bh = transform.Find("Hair");
-        var ahr = ah != null ? ah.GetComponent<SpriteRenderer>() : null;
-        var bhr = bh != null ? bh.GetComponent<SpriteRenderer>() : null;
-        if (ahr != null && bhr != null) { bhr.sprite = ahr.sprite; bhr.color = ahr.color; bhr.enabled = ahr.enabled; }
+        if (TryGetComponent(out EmployeeLook look)) look.CopyFrom(src.GetComponent<EmployeeLook>());
     }
 
     #endregion

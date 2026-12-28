@@ -64,13 +64,65 @@ MonoBehaviour:
   - "\uC218\uBE48"
   - "\uB2E4\uC740"
   - "\uBBFC\uC9C0"
-  hairStylePool: []
+  hairStylePool:
+  - {fileID: 21300000, guid: 92f2572c125248a7b1342c60ba791a5a, type: 3}
+  - {fileID: 21300000, guid: b016bcfc773a4143b9fd8f4f23dc6397, type: 3}
+  - {fileID: 21300000, guid: 61e4f7fb7e5e4c80944f45504c3e984f, type: 3}
+  - {fileID: 21300000, guid: 7f8d4e5ddf92468797f993b1081f390b, type: 3}
+  - {fileID: 21300000, guid: 6c40844b253a4f56b1005a586ce5a15a, type: 3}
+  - {fileID: 21300000, guid: c06697f48ddd405eba9cc16964afa501, type: 3}
+  - {fileID: 21300000, guid: d60f4e5a5bee4419af9f2ccc85a4f3cf, type: 3}
+  - {fileID: 21300000, guid: e97748baf61f4a99acd253137371e254, type: 3}
+  - {fileID: 21300000, guid: 5facaf389d944b609ed18f73e28a4e2a, type: 3}
+  - {fileID: 21300000, guid: c30a7c83bf584b07979e92dd023dc4ac, type: 3}
+  - {fileID: 21300000, guid: d5b32ca890b84e778037e42aab164fee, type: 3}
+  - {fileID: 21300000, guid: 892f0735bb544b56af6a63d9c6efe9ff, type: 3}
+  facePool:
+  - {fileID: 21300000, guid: ba4a822ec448401bb10e5c6317f8c374, type: 3}
+  - {fileID: 21300000, guid: 4bc1a0eac1d9426495a7ef96757f3f96, type: 3}
+  - {fileID: 21300000, guid: 6dfc58639d884b649bfb686c5c408ce3, type: 3}
+  - {fileID: 21300000, guid: 6818236d4f5543c1beaa363802e8534d, type: 3}
+  - {fileID: 21300000, guid: d8b0a131637b4ba2b199be08fc42e5bb, type: 3}
+  - {fileID: 21300000, guid: 3a15b98517514c96a0e53254b039d6cc, type: 3}
+  - {fileID: 21300000, guid: 7b0a6688c8074475b1bc428e561687d7, type: 3}
+  - {fileID: 21300000, guid: 8dd20fe79dc24ff3aa0c5282eda0d992, type: 3}
   hairColorPool:
-  - {r: 0.1, g: 0.08, b: 0.06, a: 1}
-  - {r: 0.55, g: 0.27, b: 0.07, a: 1}
-  - {r: 1, g: 0.9, b: 0.5, a: 1}
-  - {r: 0.6, g: 0.6, b: 0.6, a: 1}
-  - {r: 0.8, g: 0.1, b: 0.1, a: 1}
+  - {r: 0.33, g: 0.31, b: 0.32, a: 1}
+  - {r: 0.51, g: 0.37, b: 0.31, a: 1}
+  - {r: 0.79, g: 0.51, b: 0.34, a: 1}
+  - {r: 1, g: 0.87, b: 0.62, a: 1}
+  - {r: 0.43, g: 0.48, b: 0.56, a: 1}
+  - {r: 0.66, g: 0.46, b: 0.45, a: 1}
+  - {r: 0.92, g: 0.91, b: 0.86, a: 1}
+  - {r: 0.56, g: 0.53, b: 0.48, a: 1}
+  - {r: 0.36, g: 0.39, b: 0.45, a: 1}
+  - {r: 0.71, g: 0.63, b: 0.51, a: 1}
+  partSprites:
+  - {fileID: 21300000, guid: d1cb151089b64e19ab6866d40e995a0e, type: 3}
+  - {fileID: 21300000, guid: ef8609281a014e409c2aafe887b66755, type: 3}
+  - {fileID: 21300000, guid: a4a4d445b92944b9b7658009b28c556f, type: 3}
+  - {fileID: 21300000, guid: 0360f5dceafb40b3982b327d58e71df2, type: 3}
+  - {fileID: 21300000, guid: 9bb46939042b4b2db95fd156d9c6e2d0, type: 3}
+  - {fileID: 21300000, guid: 8cd3a4d4eec34b79ae4a88bdc3e494ce, type: 3}
+  - {fileID: 21300000, guid: 78d1fd3b14024506920930381d03d24a, type: 3}
+  - {fileID: 21300000, guid: ad7f1a4f96b147dfa698df553cb48077, type: 3}
+  - {fileID: 21300000, guid: ee90f601ae924ecb95f519b8c9ac3292, type: 3}
+  - {fileID: 21300000, guid: cf0e36a60b0241659996bf7df9f03a38, type: 3}
+  - {fileID: 21300000, guid: d4ae5e2c49c447458d1cedc3d7c33de8, type: 3}
+  - {fileID: 21300000, guid: ca267b10598d4ef3b54ed0327b30442d, type: 3}
+  - {fileID: 21300000, guid: 011bdb2a0cd2454087998cc8e6f2be6a, type: 3}
+  - {fileID: 21300000, guid: a511e24f2e4e480ba2272edab2ac04f9, type: 3}
+  - {fileID: 21300000, guid: 0060ef8ecf2e49d78678a0f3290a812e, type: 3}
+  - {fileID: 21300000, guid: a107dfbd17b74bcd9081ff7b41b2faf5, type: 3}
+  - {fileID: 21300000, guid: 627a14e9f9f2404aa154a9c4b27fb102, type: 3}
+  - {fileID: 21300000, guid: fe396e64dfe6445c8cad6af9d4fdff87, type: 3}
+  - {fileID: 21300000, guid: 840c0e5e4f7e43b4b4ab0b7f412e9c18, type: 3}
+  - {fileID: 21300000, guid: 1efc0e81ae9545b689d633b17dc7ccab, type: 3}
+  - {fileID: 21300000, guid: 9999e596277f4a8fb47a7886a3f1e80c, type: 3}
+  - {fileID: 21300000, guid: 8bb41cddd2324cad9690d28ad0079925, type: 3}
+  - {fileID: 21300000, guid: 100d7bc9c3644c4b984c4a922bde956e, type: 3}
+  poseTable: {fileID: 4900000, guid: 3977771c18d54b47819bb429eb69e4a4, type: 3}
+  hairTable: {fileID: 4900000, guid: 22088393312e4711b32ec0288df8cdfc, type: 3}
   traitPool:
   - {fileID: 11400000, guid: af5c81abf6c4da949be3206a4571dfc6, type: 2}
   - {fileID: 11400000, guid: ee3bb596ca675114abed6a6e75dfa0fa, type: 2}

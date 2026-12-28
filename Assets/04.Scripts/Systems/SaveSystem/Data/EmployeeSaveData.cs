@@ -448,6 +448,9 @@ public class GeneratedEmployeeSaveData
     /// <summary>특성 에셋 이름 목록 (EmployeeGenerationConfig.traitPool에서 이름으로 조회)</summary>
     public List<string> traitNames = new List<string>();
 
+    /// <summary>얼굴 스프라이트 이름 (EmployeeGenerationConfig.facePool에서 조회, 비어 있으면 직원 ID로 고름)</summary>
+    public string faceSpriteName;
+
     /// <summary>헤어 스프라이트 이름 (EmployeeGenerationConfig.hairStylePool에서 이름으로 조회, 빈 문자열이면 없음)</summary>
     public string hairSpriteName;
 

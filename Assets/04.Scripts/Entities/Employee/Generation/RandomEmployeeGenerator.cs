@@ -125,6 +125,7 @@ public static class RandomEmployeeGenerator
 
         if (data.appearance != null)
         {
+            snap.faceSpriteName = data.appearance.faceSprite != null ? data.appearance.faceSprite.name : "";
             snap.hairSpriteName = data.appearance.hairSprite != null ? data.appearance.hairSprite.name : "";
             Color c = data.appearance.hairColor;
             snap.hairColorR = c.r;
@@ -189,11 +190,12 @@ public static class RandomEmployeeGenerator
         // 외형: 헤어 스프라이트 이름 조회 + 색상 복원
         data.appearance = new EmployeeAppearance
         {
-            hairColor = new Color(snap.hairColorR, snap.hairColorG, snap.hairColorB, snap.hairColorA)
+            hairColor = new Color(snap.hairColorR, snap.hairColorG, snap.hairColorB, snap.hairColorA),
+            faceSprite = FindSpriteByName(config != null ? config.facePool : null, snap.faceSpriteName)
         };
         if (!string.IsNullOrEmpty(snap.hairSpriteName))
         {
-            data.appearance.hairSprite = FindHairSpriteByName(config, snap.hairSpriteName);
+            data.appearance.hairSprite = FindSpriteByName(config != null ? config.hairStylePool : null, snap.hairSpriteName);
             if (data.appearance.hairSprite == null)
                 Debug.LogWarning($"[RandomEmployeeGenerator] 헤어 '{snap.hairSpriteName}'을 hairStylePool에서 찾지 못해 생략 (직원: {snap.employeeName})");
         }
@@ -211,10 +213,10 @@ public static class RandomEmployeeGenerator
         return null;
     }
 
-    private static Sprite FindHairSpriteByName(EmployeeGenerationConfig config, string spriteName)
+    private static Sprite FindSpriteByName(List<Sprite> pool, string spriteName)
     {
-        if (config == null || config.hairStylePool == null || string.IsNullOrEmpty(spriteName)) return null;
-        foreach (Sprite sprite in config.hairStylePool)
+        if (pool == null || string.IsNullOrEmpty(spriteName)) return null;
+        foreach (Sprite sprite in pool)
         {
             if (sprite != null && sprite.name == spriteName) return sprite;
         }
@@ -403,6 +405,9 @@ public static class RandomEmployeeGenerator
     private static EmployeeAppearance GenerateAppearance(EmployeeGenerationConfig config)
     {
         var appearance = new EmployeeAppearance();
+
+        if (config.facePool != null && config.facePool.Count > 0)
+            appearance.faceSprite = config.facePool[Random.Range(0, config.facePool.Count)];
 
         if (config.hairStylePool != null && config.hairStylePool.Count > 0)
             appearance.hairSprite = config.hairStylePool[Random.Range(0, config.hairStylePool.Count)];

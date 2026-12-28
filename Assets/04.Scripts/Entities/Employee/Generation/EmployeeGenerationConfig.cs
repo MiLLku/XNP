@@ -31,9 +31,12 @@ public class EmployeeGenerationConfig : ScriptableObject
 
     #region 외형 풀
 
-    [Header("외형 풀 (헤어 에셋 추가 후 채워주세요)")]
-    [Tooltip("헤어 스타일 스프라이트 목록. 비어있으면 Hair 렌더러를 비활성화합니다.")]
+    [Header("외형 풀")]
+    [Tooltip("헤어 스타일 스프라이트 목록")]
     public List<Sprite> hairStylePool = new List<Sprite>();
+
+    [Tooltip("얼굴 스프라이트 목록")]
+    public List<Sprite> facePool = new List<Sprite>();
 
     [Tooltip("헤어 색상 목록. 비어있으면 기본 검정을 사용합니다.")]
     public Color[] hairColorPool =
@@ -44,6 +47,20 @@ public class EmployeeGenerationConfig : ScriptableObject
         new Color(0.60f, 0.60f, 0.60f), // 은발/회색
         new Color(0.80f, 0.10f, 0.10f), // 적발
     };
+
+    #endregion
+
+    #region 그림 조립 (01.Asset/Employees)
+
+    [Header("그림 조립")]
+    [Tooltip("몸·옷·도구 스프라이트. 이름이 자세 표의 Sprite 칸과 같아야 합니다.")]
+    public List<Sprite> partSprites = new List<Sprite>();
+
+    [Tooltip("자세 표 (Reference/Poses.csv). 비어있으면 프리팹의 그림을 그대로 씁니다.")]
+    public TextAsset poseTable;
+
+    [Tooltip("머리 위치 표 (Reference/Hair.csv)")]
+    public TextAsset hairTable;
 
     #endregion
 

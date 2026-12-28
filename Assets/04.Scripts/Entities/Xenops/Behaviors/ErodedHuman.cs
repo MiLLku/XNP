@@ -42,7 +42,6 @@ public class ErodedHuman : MonoBehaviour
     private XenopsHealth _health;
     private SpriteRenderer _sr;
     private Animator _anim;
-    private SpriteRenderer _hair;
     private Sprite _bodySprite;
 
     /// <summary>원래 사람 (무작위 생성 직원 데이터)</summary>
@@ -205,16 +204,6 @@ public class ErodedHuman : MonoBehaviour
         float move = FxMult(Person, f => f.moveSpeedMult);
         foreach (var b in GetComponents<IWeaponWielder>()) b.ApplyWeapon(dmg, interval, range, move);
 
-        // 원래 사람의 머리 그림
-        var hairSprite = Person != null && Person.appearance != null ? Person.appearance.hairSprite : null;
-        if (hairSprite != null && _hair == null)
-        {
-            var go = new GameObject("Hair", typeof(SpriteRenderer));
-            go.transform.SetParent(transform, false);
-            _hair = go.GetComponent<SpriteRenderer>();
-            _hair.sortingOrder = (_sr != null ? _sr.sortingOrder : 0) + 1;
-        }
-        if (_hair != null) { _hair.sprite = hairSprite; _hair.color = Person.appearance.hairColor * ErodedTint; }
         if (_xenops != null && Person != null) _xenops.name = $"Xenops_침식된 {Person.employeeName}_{_xenops.InstanceId}";
     }
 
@@ -295,7 +284,6 @@ public class ErodedHuman : MonoBehaviour
         if (_bodySprite == null && _xenops != null && _xenops.Data != null) _bodySprite = _xenops.Data.icon; // 데이터는 Awake 뒤 Initialize에서 붙는다
         if (_bodySprite != null) _sr.sprite = _bodySprite;
         _sr.color = IsDowned ? DownedTint : ErodedTint;
-        if (_hair != null) _hair.flipX = _sr.flipX;
     }
 
     #region 정보 창
